@@ -18,8 +18,10 @@ import {
       class="dialog"
       [class.dialog-sm]="size() === 'sm'"
       [attr.aria-labelledby]="headingId"
+      [attr.closedby]="dismissable() ? null : 'none'"
       (close)="onClose()"
       (cancel)="onCancel($event)"
+      (keydown)="onKeydown($event)"
     >
       <header class="dialog-header">
         <h2 [id]="headingId">{{ heading() }}</h2>
@@ -82,6 +84,16 @@ export class Dialog {
 
   protected onCancel(event: Event): void {
     if (!this.dismissable()) {
+      event.preventDefault();
+    }
+  }
+
+  /**
+   * Chrome lets a repeated Escape close a modal dialog even when `cancel` is prevented, so a
+   * non-dismissable dialog also blocks the key itself (and sets `closedby="none"`).
+   */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (!this.dismissable() && event.key === 'Escape') {
       event.preventDefault();
     }
   }

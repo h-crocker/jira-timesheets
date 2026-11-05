@@ -41,8 +41,10 @@ whenever `settings().theme` changes (wire it in `App` with an `effect`).
 `<dialog class="dialog">` (plus `dialog-sm` when `size` is `'sm'`), header with `heading` and a ×
 button (`aria-label="Close"`, hidden when not `dismissable`), projected `[dialog-body]` and
 `[dialog-footer]`. When `open` becomes true call `showModal()`; when false call `close()`. Emit
-`closed` on the dialog's `close` event. When not `dismissable`, prevent the `cancel` event (Escape).
-Label the dialog with the heading (`aria-labelledby`).
+`closed` on the dialog's `close` event. When not `dismissable`, Escape must never close it: prevent
+the `cancel` event, prevent `keydown` Escape and set `closedby="none"` (Chrome closes the dialog on
+a repeated Escape if only `cancel` is prevented). Label the dialog with the heading
+(`aria-labelledby`).
 
 ### 04.6 Budget
 

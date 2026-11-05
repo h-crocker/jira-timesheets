@@ -10,9 +10,10 @@
     "test:tz": "TZ=UTC ng test --watch=false && TZ=Europe/London ng test --watch=false && TZ=America/New_York ng test --watch=false",
     "mock-server": "ts-node mock-servers.ts",
     "lint:styles": "stylelint \"src/**/*.scss\"",
+    "lint:tokens": "node scripts/check-tokens.mjs",
     "e2e": "playwright test",
-    "format:check": "prettier --check src e2e *.ts",
-    "check": "npm run format:check && npm run lint:styles && npm run test:tz && npm run build && npm run e2e"
+    "format:check": "prettier --check src e2e scripts *.ts",
+    "check": "npm run format:check && npm run lint:styles && npm run lint:tokens && npm run test:tz && npm run build && npm run e2e"
   },
   "private": true,
   "packageManager": "npm@10.9.8",

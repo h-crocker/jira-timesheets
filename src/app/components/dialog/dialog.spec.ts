@@ -109,6 +109,47 @@ describe('Dialog', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it('blocks the Escape key and sets closedby="none" when not dismissable', async () => {
+    @Component({
+      template: `
+        <app-dialog [open]="true" heading="Test" [dismissable]="false">
+          <button dialog-body>Inside</button>
+        </app-dialog>
+      `,
+      imports: [Dialog],
+    })
+    class NotDismissableHost {}
+
+    const fixture = TestBed.createComponent(NotDismissableHost);
+    fixture.detectChanges();
+    await settle(fixture);
+
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    const inside: HTMLButtonElement = fixture.nativeElement.querySelector('button[dialog-body]');
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    inside.dispatchEvent(escape);
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    inside.dispatchEvent(enter);
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(enter.defaultPrevented).toBe(false);
+    expect(dialog.getAttribute('closedby')).toBe('none');
+  });
+
+  it('lets the Escape key through when dismissable', async () => {
+    const fixture = TestBed.createComponent(TestHost);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    await settle(fixture);
+
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    dialog.dispatchEvent(escape);
+
+    expect(escape.defaultPrevented).toBe(false);
+    expect(dialog.hasAttribute('closedby')).toBe(false);
+  });
+
   it('does not prevent the cancel event when dismissable', async () => {
     const fixture = TestBed.createComponent(TestHost);
     fixture.componentInstance.open.set(true);

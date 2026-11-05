@@ -8,8 +8,9 @@ Read this before doing anything. The coordinator, implementers and reviewers all
 - Unit tests: `npm test -- --watch=false`; `npm run test:tz` runs them in three time zones (added
   in phase 01).
 - Build: `npm run build` (budgets must pass without new warnings).
-- `npm run check` (added in phase 02) runs everything: formatting, style lint, tests in three zones,
-  build, end-to-end.
+- `npm run check` (added in phase 02) runs everything: formatting, style lint, the token check
+  (`npm run lint:tokens`: tokens match the mockup and meet contrast), tests in three zones, build,
+  end-to-end.
 - Checks that must pass before a phase is finished: Phase 01: `npm test -- --watch=false`, `npm run build` and `npm run test:tz`. Phases 02–19: `npm run check` (phase 02 creates it).
 - Format the files you changed with `npx prettier --write <files>`.
 
