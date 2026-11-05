@@ -24,6 +24,11 @@ const SETTINGS: UserSettings = {
   leaveIssueKey: '',
   placeholderIssueKey: '',
   githubOrgs: [],
+  generalIssueKey: '',
+  testerFieldName: 'Tester',
+  meetingMappings: [],
+  microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
+  theme: 'system',
 };
 
 describe('SettingsPanelComponent', () => {

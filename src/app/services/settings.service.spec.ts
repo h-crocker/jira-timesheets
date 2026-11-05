@@ -16,6 +16,11 @@ const DEFAULTS = {
   leaveIssueKey: '',
   placeholderIssueKey: '',
   githubOrgs: [],
+  generalIssueKey: '',
+  testerFieldName: 'Tester',
+  meetingMappings: [],
+  microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
+  theme: 'system',
 };
 
 const ALLOCATION: PercentageAllocation = {
@@ -237,5 +242,114 @@ describe('SettingsService', () => {
     service.clearGithubCredentials();
     expect(service.githubCredentials()).toBeNull();
     expect(new SettingsService().githubCredentials()).toBeNull();
+  });
+
+  it('loads old settings with only a placeholder ticket, keeping it as the general ticket', () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ placeholderIssueKey: 'GEN-1' }));
+    const settings = new SettingsService().settings();
+    expect(settings.placeholderIssueKey).toBe('GEN-1');
+    expect(settings.generalIssueKey).toBe('GEN-1');
+    expect(settings.testerFieldName).toBe('Tester');
+    expect(settings.meetingMappings).toEqual([]);
+    expect(settings.microsoft).toEqual(DEFAULTS.microsoft);
+    expect(settings.theme).toBe('system');
+  });
+
+  it('prefers the general ticket over the placeholder when both are saved', () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ placeholderIssueKey: 'GEN-1', generalIssueKey: 'GEN-2' }),
+    );
+    expect(new SettingsService().settings().generalIssueKey).toBe('GEN-2');
+  });
+
+  it('drops meeting mappings missing an id, subject or key, keeping the valid ones', () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        meetingMappings: [
+          { id: 'a', subject: 'Deploy', issueKey: 'API-87', updatedAt: '2026-11-05T09:00:00Z' },
+          { id: 'b', issueKey: 'API-87' },
+          { subject: 'Deploy', issueKey: 'API-87' },
+          { id: 'd', subject: 'Deploy' },
+          'junk',
+          42,
+        ],
+      }),
+    );
+    expect(new SettingsService().settings().meetingMappings).toEqual([
+      { id: 'a', subject: 'Deploy', issueKey: 'API-87', updatedAt: '2026-11-05T09:00:00Z' },
+    ]);
+  });
+
+  it('loads the new fields when they are saved, keeping defaults for the rest', () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        testerFieldName: 'QA',
+        theme: 'dark',
+        microsoft: { tenantId: 't-1', clientId: 'c-1', graphUrl: 'https://graph.example.com/v1.0' },
+      }),
+    );
+    const settings = new SettingsService().settings();
+    expect(settings.testerFieldName).toBe('QA');
+    expect(settings.theme).toBe('dark');
+    expect(settings.microsoft).toEqual({
+      tenantId: 't-1',
+      clientId: 'c-1',
+      graphUrl: 'https://graph.example.com/v1.0',
+    });
+    expect(settings.generalIssueKey).toBe('');
+  });
+
+  it('keeps defaults when the new fields are the wrong type, without throwing', () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        generalIssueKey: 42,
+        testerFieldName: 7,
+        meetingMappings: { not: 'an array' },
+        microsoft: 'nope',
+        theme: 'blue',
+      }),
+    );
+    const settings = new SettingsService().settings();
+    expect(settings.generalIssueKey).toBe('');
+    expect(settings.testerFieldName).toBe('Tester');
+    expect(settings.meetingMappings).toEqual([]);
+    expect(settings.microsoft).toEqual(DEFAULTS.microsoft);
+    expect(settings.theme).toBe('system');
+  });
+
+  it("loads the old app's saved settings without error, filling in the new fields", () => {
+    const old = {
+      startTime: '08:30',
+      hoursPerDay: 8,
+      lunchMinutes: 45,
+      workDays: [1, 2, 3, 4, 5],
+      allocations: [{ id: 'a1', issueKey: 'GWP-2070', summary: 'Main work', percentage: 75 }],
+      schedules: [
+        {
+          id: 's1',
+          issueKey: 'GWP-1',
+          summary: 'Standup',
+          weekdays: [1, 3],
+          startTime: '09:30',
+          durationSeconds: 900,
+          enabled: true,
+        },
+      ],
+      spreadPrefixes: ['MT'],
+      weekAllocations: {},
+      leaveIssueKey: 'HR-1',
+      placeholderIssueKey: 'GEN-1',
+      githubOrgs: ['acme'],
+    };
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(old));
+    expect(new SettingsService().settings()).toEqual({
+      ...DEFAULTS,
+      ...old,
+      generalIssueKey: 'GEN-1',
+    });
   });
 });

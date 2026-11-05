@@ -31,6 +31,11 @@ function defaultSettings(overrides: Partial<UserSettings> = {}): UserSettings {
     leaveIssueKey: '',
     placeholderIssueKey: '',
     githubOrgs: [],
+    generalIssueKey: '',
+    testerFieldName: 'Tester',
+    meetingMappings: [],
+    microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
+    theme: 'system',
     ...overrides,
   };
 }

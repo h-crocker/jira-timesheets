@@ -24,14 +24,14 @@ Note: GitHub spec window pinned to UTC; `npm run test:tz` added; 183 tests green
 
 Note: Style lint, Playwright smoke test (3 expected failures across 6 projects) and `npm run check` added; all gates green.
 
-## Phase 03: Settings model v2 · status: todo
+## Phase 03: Settings model v2 · status: done
 
-- [ ] 03.1 New fields
-- [ ] 03.2 Loading old settings
-- [ ] 03.3 Validation
-- [ ] 03.4 Meeting mapping helpers
+- [x] 03.1 New fields
+- [x] 03.2 Loading old settings
+- [x] 03.3 Validation
+- [x] 03.4 Meeting mapping helpers
 
-Note:
+Note: 5 new settings fields with safe old-settings loading, validateSettings and meeting-mapping helpers; 220 tests green in all zones.
 
 ## Phase 04: Design foundation · status: todo
 

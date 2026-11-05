@@ -43,6 +43,18 @@ export interface PercentageAllocation {
   percentage: number;
 }
 
+/** A ticket remembered for a meeting, so the next one is pre-filled. */
+export interface MeetingMapping {
+  id: string;
+  /** Outlook seriesMasterId for recurring meetings; absent for one-offs. */
+  seriesId?: string;
+  /** The meeting's title as shown; matched case-insensitively and trimmed when seriesId is absent. */
+  subject: string;
+  issueKey: string;
+  /** ISO date-time of the last time this mapping was saved. */
+  updatedAt: string;
+}
+
 export interface UserSettings {
   startTime: string;
   /** Working hours per day, not counting lunch. */
@@ -68,6 +80,16 @@ export interface UserSettings {
   placeholderIssueKey: string;
   /** Only look at pull requests in these GitHub organisations; empty means all. */
   githubOrgs: string[];
+  /** General work ticket, for time with no evidence. Replaces placeholderIssueKey. */
+  generalIssueKey: string;
+  /** Name of the Jira user field that says who tests a ticket. */
+  testerFieldName: string;
+  /** Tickets remembered for meetings. */
+  meetingMappings: MeetingMapping[];
+  /** Microsoft 365 connection details, for meetings from Outlook and chats from Teams. */
+  microsoft: { tenantId: string; clientId: string; graphUrl: string };
+  /** The app's appearance; 'system' follows the operating system. */
+  theme: 'system' | 'light' | 'dark';
 }
 
 export interface GithubCredentials {
