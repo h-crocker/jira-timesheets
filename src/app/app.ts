@@ -7,6 +7,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { applyTheme } from './services/theme';
 import type {
   ActivityEvent,
   CalendarEvent,
@@ -242,6 +243,9 @@ export class App {
       this.issueKeys();
       this.credentials();
       untracked(() => void this.loadWeek(week));
+    });
+    effect(() => {
+      applyTheme(this.settings().theme, document.documentElement);
     });
   }
 

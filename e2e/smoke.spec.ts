@@ -17,7 +17,10 @@ const allProjects = [
 
 test.describe('Smoke test', () => {
   test('no sideways scroll', async ({ page }) => {
-    test.fail(allProjects.includes(test.info().project.name), 'Fixed by the redesign (phase 06).');
+    test.fail(
+      ['phone-light', 'phone-dark'].includes(test.info().project.name),
+      'Fixed by the redesign (phase 06).',
+    );
     useMocks(page);
     await page.goto('/');
     await page.locator('app-calendar-grid').waitFor();
@@ -25,7 +28,10 @@ test.describe('Smoke test', () => {
   });
 
   test('controls in view', async ({ page }) => {
-    test.fail(allProjects.includes(test.info().project.name), 'Fixed by the redesign (phase 06).');
+    test.fail(
+      ['phone-light', 'phone-dark'].includes(test.info().project.name),
+      'Fixed by the redesign (phase 06).',
+    );
     useMocks(page);
     await page.goto('/');
     await page.locator('app-calendar-grid').waitFor();

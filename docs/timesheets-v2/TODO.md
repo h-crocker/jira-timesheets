@@ -33,16 +33,16 @@ Note: Style lint, Playwright smoke test (3 expected failures across 6 projects) 
 
 Note: 5 new settings fields with safe old-settings loading, validateSettings and meeting-mapping helpers; 220 tests green in all zones.
 
-## Phase 04: Design foundation · status: todo
+## Phase 04: Design foundation · status: done
 
-- [ ] 04.1 Tokens
-- [ ] 04.2 Base and primitives
-- [ ] 04.3 Icons
-- [ ] 04.4 Theme
-- [ ] 04.5 Dialog component
-- [ ] 04.6 Budget
+- [x] 04.1 Tokens
+- [x] 04.2 Base and primitives
+- [x] 04.3 Icons
+- [x] 04.4 Theme
+- [x] 04.5 Dialog component
+- [x] 04.6 Budget
 
-Note:
+Note: Tokens, base, primitives, icon sprite, theme service and dialog component added; smoke markers narrowed to phone projects (a11y marker kept); 236 tests green.
 
 ## Phase 05: Week calendar · status: todo
 
