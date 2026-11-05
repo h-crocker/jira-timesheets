@@ -1,0 +1,2874 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Timesheets mockup</title>
+    <!--
+      Design reference for docs/timesheets-v2. Everything between "TOKENS START" and "TOKENS END" is
+      copied verbatim into src/styles/_tokens.scss. Class names and DOM structure are the reference
+      for the Angular components (see design.md). The grey bar at the very top (.mock-bar) is only for
+      switching screens in this file and is not part of the design.
+      All data here is invented.
+    -->
+    <style>
+      /* ============================== TOKENS START ============================== */
+      :root {
+        color-scheme: light;
+
+        --font-sans:
+          system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+        --text-xs: 0.75rem;
+        --text-sm: 0.8125rem;
+        --text-md: 0.875rem;
+        --text-lg: 1rem;
+        --text-xl: 1.25rem;
+        --text-2xl: 1.5rem;
+
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-8: 32px;
+
+        --radius-sm: 6px;
+        --radius-md: 10px;
+        --radius-lg: 14px;
+        --radius-full: 999px;
+
+        --header-height: 56px;
+        --cal-gutter: 52px;
+        --cal-hour: 64px;
+        --cal-min-day: 116px;
+        --wizard-panel: 440px;
+
+        --bg: #f5f6f8;
+        --surface: #ffffff;
+        --surface-2: #f1f3f6;
+        --surface-3: #e6e9ee;
+        --border: #e1e4e9;
+        --border-strong: #c9ced6;
+        --text: #15181e;
+        --text-muted: #59616e;
+        --text-faint: #8a929e;
+
+        --accent: #4f46e5;
+        --accent-hover: #4338ca;
+        --accent-soft: #eef0ff;
+        --accent-contrast: #ffffff;
+
+        --success: #15803d;
+        --success-soft: #ecfdf3;
+        --warning: #b45309;
+        --warning-soft: #fff8eb;
+        --danger: #c62828;
+        --danger-soft: #fdf0f0;
+
+        --shadow-sm: 0 1px 2px rgb(16 24 40 / 6%);
+        --shadow-md: 0 4px 12px rgb(16 24 40 / 8%), 0 1px 3px rgb(16 24 40 / 6%);
+        --shadow-lg: 0 20px 48px rgb(16 24 40 / 18%), 0 4px 12px rgb(16 24 40 / 8%);
+        --backdrop: rgb(15 17 21 / 45%);
+
+        --ev-logged-bg: #eef1f5;
+        --ev-logged-border: #8b97a8;
+        --ev-logged-text: #1e293b;
+        --ev-meeting-bg: #f4ebff;
+        --ev-meeting-border: #9333ea;
+        --ev-meeting-text: #4c1d95;
+        --ev-general-bg: #fff4d6;
+        --ev-general-border: #d97706;
+        --ev-general-text: #713f12;
+        --ev-ticket-bg: #dde9ff;
+        --ev-ticket-border: #2563eb;
+        --ev-ticket-text: #1e3a8a;
+        --ev-review-bg: #d5f7f0;
+        --ev-review-border: #0d9488;
+        --ev-review-text: #134e4a;
+        --ev-leave-bg: #ddf7e6;
+        --ev-leave-border: #16a34a;
+        --ev-leave-text: #14532d;
+        --ev-none-bg: #f1f3f6;
+        --ev-none-border: #9aa3af;
+        --ev-none-text: #4b5563;
+        --ev-none-stripe: rgb(100 116 139 / 16%);
+        --lunch-stripe: rgb(100 116 139 / 8%);
+        --now-line: #e11d48;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          color-scheme: dark;
+          --bg: #0e1014;
+          --surface: #161920;
+          --surface-2: #1d2129;
+          --surface-3: #262b35;
+          --border: #2a2f39;
+          --border-strong: #3b4250;
+          --text: #e8ebf0;
+          --text-muted: #a3abb8;
+          --text-faint: #6f7886;
+          --accent: #8b93ff;
+          --accent-hover: #a7adff;
+          --accent-soft: #24264a;
+          --accent-contrast: #0e1014;
+          --success: #4ade80;
+          --success-soft: #11291b;
+          --warning: #fbbf24;
+          --warning-soft: #2c2210;
+          --danger: #f87171;
+          --danger-soft: #2f1517;
+          --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+          --shadow-md: 0 4px 12px rgb(0 0 0 / 45%);
+          --shadow-lg: 0 20px 48px rgb(0 0 0 / 60%);
+          --backdrop: rgb(0 0 0 / 60%);
+          --ev-logged-bg: #222833;
+          --ev-logged-border: #7c8798;
+          --ev-logged-text: #e2e8f0;
+          --ev-meeting-bg: #2c1f45;
+          --ev-meeting-border: #b07cf5;
+          --ev-meeting-text: #ead9ff;
+          --ev-general-bg: #352710;
+          --ev-general-border: #f59e0b;
+          --ev-general-text: #fde68a;
+          --ev-ticket-bg: #18284a;
+          --ev-ticket-border: #5b8cff;
+          --ev-ticket-text: #c9dbff;
+          --ev-review-bg: #0f302c;
+          --ev-review-border: #2dd4bf;
+          --ev-review-text: #a7f3e4;
+          --ev-leave-bg: #12301d;
+          --ev-leave-border: #34d399;
+          --ev-leave-text: #bbf7d0;
+          --ev-none-bg: #1d2129;
+          --ev-none-border: #6b7280;
+          --ev-none-text: #b8c0cc;
+          --ev-none-stripe: rgb(148 163 184 / 14%);
+          --lunch-stripe: rgb(148 163 184 / 7%);
+          --now-line: #fb7185;
+        }
+      }
+
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #0e1014;
+        --surface: #161920;
+        --surface-2: #1d2129;
+        --surface-3: #262b35;
+        --border: #2a2f39;
+        --border-strong: #3b4250;
+        --text: #e8ebf0;
+        --text-muted: #a3abb8;
+        --text-faint: #6f7886;
+        --accent: #8b93ff;
+        --accent-hover: #a7adff;
+        --accent-soft: #24264a;
+        --accent-contrast: #0e1014;
+        --success: #4ade80;
+        --success-soft: #11291b;
+        --warning: #fbbf24;
+        --warning-soft: #2c2210;
+        --danger: #f87171;
+        --danger-soft: #2f1517;
+        --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+        --shadow-md: 0 4px 12px rgb(0 0 0 / 45%);
+        --shadow-lg: 0 20px 48px rgb(0 0 0 / 60%);
+        --backdrop: rgb(0 0 0 / 60%);
+        --ev-logged-bg: #222833;
+        --ev-logged-border: #7c8798;
+        --ev-logged-text: #e2e8f0;
+        --ev-meeting-bg: #2c1f45;
+        --ev-meeting-border: #b07cf5;
+        --ev-meeting-text: #ead9ff;
+        --ev-general-bg: #352710;
+        --ev-general-border: #f59e0b;
+        --ev-general-text: #fde68a;
+        --ev-ticket-bg: #18284a;
+        --ev-ticket-border: #5b8cff;
+        --ev-ticket-text: #c9dbff;
+        --ev-review-bg: #0f302c;
+        --ev-review-border: #2dd4bf;
+        --ev-review-text: #a7f3e4;
+        --ev-leave-bg: #12301d;
+        --ev-leave-border: #34d399;
+        --ev-leave-text: #bbf7d0;
+        --ev-none-bg: #1d2129;
+        --ev-none-border: #6b7280;
+        --ev-none-text: #b8c0cc;
+        --ev-none-stripe: rgb(148 163 184 / 14%);
+        --lunch-stripe: rgb(148 163 184 / 7%);
+        --now-line: #fb7185;
+      }
+      /* =============================== TOKENS END =============================== */
+
+      /* ---------- Base (src/styles/_base.scss) ---------- */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font: 400 var(--text-md) / 1.45 var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .muted {
+        color: var(--text-muted);
+      }
+      .faint {
+        color: var(--text-faint);
+      }
+      .mono {
+        font-family: var(--font-mono);
+        font-size: 0.95em;
+      }
+      .icon {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* ---------- Primitives (src/styles/_components.scss) ---------- */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-2);
+        height: 34px;
+        padding: 0 var(--space-3);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          background 120ms,
+          border-color 120ms;
+      }
+      .btn:hover {
+        background: var(--surface-2);
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-contrast);
+      }
+      .btn-primary:hover {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+      .btn-ghost {
+        background: transparent;
+        border-color: transparent;
+      }
+      .btn-ghost:hover {
+        background: var(--surface-2);
+      }
+      .btn-danger {
+        color: var(--danger);
+      }
+      .btn-lg {
+        height: 40px;
+        padding: 0 var(--space-4);
+        font-size: var(--text-lg);
+      }
+      .btn-sm {
+        height: 28px;
+        padding: 0 var(--space-2);
+        font-size: var(--text-sm);
+      }
+      .icon-btn {
+        display: inline-grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+      }
+      .icon-btn:hover {
+        background: var(--surface-2);
+        color: var(--text);
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .field {
+        display: grid;
+        gap: var(--space-1);
+        min-width: 0;
+      }
+      .field > label,
+      .field-label {
+        font-size: var(--text-sm);
+        font-weight: 500;
+      }
+      .field-hint {
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+      }
+      .field-error {
+        font-size: var(--text-xs);
+        color: var(--danger);
+      }
+      .input,
+      .select {
+        width: 100%;
+        min-width: 0;
+        height: 34px;
+        padding: 0 var(--space-3);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+      }
+      .input:focus,
+      .select:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+      }
+      .input.is-invalid {
+        border-color: var(--danger);
+      }
+      .input-sm {
+        height: 28px;
+        font-size: var(--text-sm);
+      }
+      .field-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: var(--space-3);
+      }
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        cursor: pointer;
+      }
+      .check input {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: var(--accent);
+      }
+
+      .segmented {
+        display: inline-flex;
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      .segmented button {
+        height: 28px;
+        padding: 0 var(--space-3);
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: var(--text-sm);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .segmented button[aria-pressed='true'] {
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: var(--shadow-sm);
+        font-weight: 500;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        height: 20px;
+        padding: 0 var(--space-2);
+        border-radius: var(--radius-full);
+        background: var(--surface-3);
+        color: var(--text-muted);
+        font-size: var(--text-xs);
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .badge-accent {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .badge-success {
+        background: var(--success-soft);
+        color: var(--success);
+      }
+      .badge-warning {
+        background: var(--warning-soft);
+        color: var(--warning);
+      }
+      .badge-danger {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .key {
+        font-family: var(--font-mono);
+        font-size: var(--text-sm);
+        font-weight: 600;
+      }
+
+      .banner {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-4);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+      }
+      .banner-warning {
+        background: var(--warning-soft);
+        border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+      }
+      .banner-error {
+        background: var(--danger-soft);
+        border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+      }
+      .banner .icon {
+        margin-top: 2px;
+      }
+      .banner-warning .icon {
+        color: var(--warning);
+      }
+      .banner-error .icon {
+        color: var(--danger);
+      }
+
+      .progress {
+        height: 8px;
+        border-radius: var(--radius-full);
+        background: var(--surface-3);
+        overflow: hidden;
+      }
+      .progress > i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--accent);
+        transition: width 200ms;
+      }
+      .progress.is-done > i {
+        background: var(--success);
+      }
+
+      .dialog {
+        width: min(880px, calc(100vw - 32px));
+        max-height: min(760px, calc(100dvh - 32px));
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: var(--shadow-lg);
+      }
+      .dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      .dialog::backdrop {
+        background: var(--backdrop);
+      }
+      .dialog-sm {
+        width: min(460px, calc(100vw - 32px));
+      }
+      .dialog-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-4) var(--space-5);
+        border-bottom: 1px solid var(--border);
+      }
+      .dialog-header h2 {
+        font-size: var(--text-xl);
+        font-weight: 600;
+      }
+      .dialog-body {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: var(--space-5);
+      }
+      .dialog-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--space-2);
+        padding: var(--space-3) var(--space-5);
+        border-top: 1px solid var(--border);
+        background: var(--surface-2);
+        border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+      }
+
+      /* ---------- App shell (app.scss) ---------- */
+      .app-header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: var(--space-4);
+        min-height: var(--header-height);
+        padding: var(--space-2) var(--space-6);
+        background: color-mix(in srgb, var(--surface) 92%, transparent);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-weight: 600;
+        font-size: var(--text-lg);
+      }
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--accent-contrast);
+      }
+      .week-nav {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+        margin-inline: auto;
+      }
+      .week-label {
+        min-width: 13ch;
+        text-align: center;
+        font-size: var(--text-lg);
+        font-weight: 600;
+      }
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+      .page {
+        display: grid;
+        gap: var(--space-4);
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: var(--space-5) var(--space-6) var(--space-8);
+      }
+
+      /* ---------- Home ---------- */
+      .week-summary {
+        display: flex;
+        align-items: center;
+        gap: var(--space-6);
+        padding: var(--space-4) var(--space-5);
+        flex-wrap: wrap;
+      }
+      .week-summary-figures {
+        display: grid;
+        gap: var(--space-2);
+        flex: 1 1 280px;
+        min-width: 0;
+      }
+      .week-total {
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+      }
+      .week-total strong {
+        color: var(--text);
+        font-size: var(--text-2xl);
+        font-weight: 600;
+        margin-right: var(--space-1);
+      }
+      .week-summary-status {
+        display: flex;
+        gap: var(--space-2);
+        flex-wrap: wrap;
+      }
+      .empty-state {
+        display: grid;
+        justify-items: center;
+        gap: var(--space-3);
+        padding: var(--space-8) var(--space-6);
+        text-align: center;
+      }
+      .empty-state .icon {
+        width: 32px;
+        height: 32px;
+        color: var(--accent);
+      }
+      .empty-state h2 {
+        font-size: var(--text-xl);
+      }
+
+      /* ---------- Week calendar (components/week-calendar) ---------- */
+      .cal-card {
+        overflow: hidden;
+      }
+      .cal-scroll {
+        overflow-x: auto;
+      }
+      .cal {
+        --days: 5;
+        min-width: calc(var(--cal-gutter) + var(--days) * var(--cal-min-day));
+        user-select: none;
+      }
+      .cal-compact {
+        --cal-hour: 48px;
+        --cal-min-day: 96px;
+      }
+      .cal-head {
+        display: grid;
+        grid-template-columns: var(--cal-gutter) repeat(
+            var(--days),
+            minmax(var(--cal-min-day), 1fr)
+          );
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        position: sticky;
+        top: 0;
+        z-index: 2;
+      }
+      .cal-day-head {
+        display: grid;
+        gap: 2px;
+        padding: var(--space-2) var(--space-3);
+        border-left: 1px solid var(--border);
+        min-width: 0;
+      }
+      .cal-day-head .cal-dow {
+        font-size: var(--text-xs);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+      }
+      .cal-day-head .cal-date {
+        font-size: var(--text-lg);
+        font-weight: 600;
+      }
+      .cal-day-head.is-today .cal-date {
+        color: var(--accent);
+      }
+      .cal-day-total {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-2);
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+      }
+      .cal-day-total.is-full {
+        color: var(--success);
+      }
+      .cal-day-total.is-over {
+        color: var(--danger);
+        font-weight: 600;
+      }
+      .cal-day-total.is-under {
+        color: var(--warning);
+      }
+      .cal-meter {
+        height: 4px;
+        border-radius: var(--radius-full);
+        background: var(--surface-3);
+        overflow: hidden;
+      }
+      .cal-meter > i {
+        display: block;
+        height: 100%;
+        background: var(--warning);
+      }
+      .is-full + .cal-meter > i {
+        background: var(--success);
+      }
+      .is-over + .cal-meter > i {
+        background: var(--danger);
+      }
+      .cal-body {
+        display: grid;
+        grid-template-columns: var(--cal-gutter) repeat(
+            var(--days),
+            minmax(var(--cal-min-day), 1fr)
+          );
+        position: relative;
+      }
+      .cal-gutter {
+        position: relative;
+      }
+      .cal-hour-label {
+        position: absolute;
+        right: var(--space-2);
+        transform: translateY(-50%);
+        font-size: var(--text-xs);
+        color: var(--text-faint);
+        font-variant-numeric: tabular-nums;
+      }
+      .cal-col {
+        position: relative;
+        border-left: 1px solid var(--border);
+        background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+        background-size: 100% var(--cal-hour);
+      }
+      .cal-col.is-off {
+        background-color: var(--surface-2);
+      }
+      .cal-lunch {
+        position: absolute;
+        left: 0;
+        right: 0;
+        background: repeating-linear-gradient(
+          -45deg,
+          var(--lunch-stripe) 0 6px,
+          transparent 6px 12px
+        );
+        font-size: var(--text-xs);
+        color: var(--text-faint);
+        padding: 2px var(--space-2);
+      }
+      .cal-outside {
+        position: absolute;
+        left: 0;
+        right: 0;
+        background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+      }
+      .cal-now {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--now-line);
+        z-index: 3;
+      }
+      .cal-now::before {
+        content: '';
+        position: absolute;
+        left: -4px;
+        top: -3px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--now-line);
+      }
+
+      .cal-event {
+        --ev-bg: var(--ev-ticket-bg);
+        --ev-border: var(--ev-ticket-border);
+        --ev-text: var(--ev-ticket-text);
+        position: absolute;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding: 2px var(--space-2) 2px calc(var(--space-2) + 2px);
+        overflow: hidden;
+        border-radius: var(--radius-sm);
+        border: 1px solid color-mix(in srgb, var(--ev-border) 35%, transparent);
+        border-left: 3px solid var(--ev-border);
+        background: var(--ev-bg);
+        color: var(--ev-text);
+        font-size: var(--text-xs);
+        line-height: 1.3;
+        cursor: default;
+      }
+      .cal-event:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+        z-index: 2;
+      }
+      .cal.is-editable .cal-event {
+        cursor: grab;
+      }
+      .cal.is-editable .cal-event:hover {
+        box-shadow: var(--shadow-md);
+        z-index: 2;
+      }
+      .cal-event .ev-key {
+        font-family: var(--font-mono);
+        font-weight: 700;
+      }
+      .cal-event .ev-label,
+      .cal-event .ev-time {
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .cal-event .ev-time {
+        opacity: 0.8;
+        font-variant-numeric: tabular-nums;
+      }
+      .cal-event.is-short {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--space-1);
+        padding-block: 0;
+      }
+      .cal-event.is-short .ev-time {
+        display: none;
+      }
+      .cal-event.is-tiny {
+        font-size: 10px;
+        line-height: 1;
+        min-height: 0;
+        border-radius: 4px;
+      }
+      .ev-logged {
+        --ev-bg: var(--ev-logged-bg);
+        --ev-border: var(--ev-logged-border);
+        --ev-text: var(--ev-logged-text);
+      }
+      .ev-meeting {
+        --ev-bg: var(--ev-meeting-bg);
+        --ev-border: var(--ev-meeting-border);
+        --ev-text: var(--ev-meeting-text);
+      }
+      .ev-general {
+        --ev-bg: var(--ev-general-bg);
+        --ev-border: var(--ev-general-border);
+        --ev-text: var(--ev-general-text);
+      }
+      .ev-review {
+        --ev-bg: var(--ev-review-bg);
+        --ev-border: var(--ev-review-border);
+        --ev-text: var(--ev-review-text);
+      }
+      .ev-leave {
+        --ev-bg: var(--ev-leave-bg);
+        --ev-border: var(--ev-leave-border);
+        --ev-text: var(--ev-leave-text);
+      }
+      .ev-none {
+        --ev-bg: var(--ev-none-bg);
+        --ev-border: var(--ev-none-border);
+        --ev-text: var(--ev-none-text);
+        background-image: repeating-linear-gradient(
+          -45deg,
+          var(--ev-none-stripe) 0 6px,
+          transparent 6px 12px
+        );
+      }
+      .cal-event.is-estimated {
+        border-style: dashed;
+        border-left-style: solid;
+      }
+      .cal-event.is-new::after,
+      .cal-event.is-edited::after {
+        content: '';
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .cal-event.is-edited::after {
+        background: var(--warning);
+      }
+      .cal-event.is-deleted {
+        opacity: 0.55;
+        text-decoration: line-through;
+        border-color: var(--danger);
+        background-image: none;
+      }
+      .cal-event.is-draft {
+        border: 2px dashed var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .ev-handle {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 6px;
+        cursor: ns-resize;
+      }
+      .ev-handle-top {
+        top: 0;
+      }
+      .ev-handle-bottom {
+        bottom: 0;
+      }
+      .cal.is-editable .cal-event:hover .ev-handle-bottom::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: 1px;
+        width: 18px;
+        height: 3px;
+        margin-left: -9px;
+        border-radius: 2px;
+        background: var(--ev-border);
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .legend i {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        border-left: 3px solid var(--ev-border);
+        background: var(--ev-bg);
+      }
+
+      /* ---------- Settings dialog ---------- */
+      .settings-layout {
+        display: grid;
+        grid-template-columns: 180px 1fr;
+        gap: var(--space-6);
+      }
+      .settings-nav {
+        display: grid;
+        align-content: start;
+        gap: 2px;
+        position: sticky;
+        top: 0;
+      }
+      .settings-nav a {
+        padding: var(--space-2) var(--space-3);
+        border-radius: var(--radius-sm);
+        color: var(--text-muted);
+        text-decoration: none;
+      }
+      .settings-nav a[aria-current='true'] {
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 500;
+      }
+      .settings-section {
+        display: grid;
+        gap: var(--space-4);
+        padding-bottom: var(--space-6);
+        margin-bottom: var(--space-6);
+        border-bottom: 1px solid var(--border);
+        min-width: 0;
+      }
+      .settings-section:last-child {
+        border-bottom: 0;
+      }
+      .settings-section h3 {
+        font-size: var(--text-lg);
+        font-weight: 600;
+      }
+      .connection {
+        display: grid;
+        gap: var(--space-3);
+        padding: var(--space-4);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+      }
+      .connection-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        flex-wrap: wrap;
+      }
+      .connection-head strong {
+        font-weight: 600;
+      }
+      .mapping-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 120px auto;
+        gap: var(--space-3);
+        align-items: center;
+        padding: var(--space-2) 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      /* ---------- Wizard ---------- */
+      .wizard {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+        min-height: 100dvh;
+      }
+      .wizard-header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: var(--space-4);
+        padding: var(--space-2) var(--space-6);
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
+      }
+      .wizard-title {
+        display: grid;
+        line-height: 1.2;
+      }
+      .wizard-title strong {
+        font-size: var(--text-lg);
+      }
+      .wizard-title span {
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+      }
+      .stepper {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+        margin: 0 auto;
+        padding: 0;
+        list-style: none;
+        overflow-x: auto;
+        max-width: 100%;
+        min-width: 0;
+      }
+      .stepper li {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+      .stepper li + li::before {
+        content: '';
+        width: 20px;
+        height: 1px;
+        background: var(--border-strong);
+      }
+      .step {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        height: 32px;
+        padding: 0 var(--space-3) 0 var(--space-1);
+        border: 0;
+        border-radius: var(--radius-full);
+        background: transparent;
+        color: var(--text-muted);
+        font-size: var(--text-sm);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .step-num {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 1px solid var(--border-strong);
+        font-size: var(--text-xs);
+        font-weight: 600;
+      }
+      .step[aria-current='step'] {
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .step[aria-current='step'] .step-num {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-contrast);
+      }
+      .step.is-done .step-num {
+        background: var(--success-soft);
+        border-color: var(--success);
+        color: var(--success);
+      }
+      .wizard-body {
+        display: grid;
+        grid-template-columns: minmax(340px, var(--wizard-panel)) minmax(0, 1fr);
+        min-height: 0;
+      }
+      .wizard-panel {
+        display: grid;
+        grid-template-rows: 1fr auto;
+        border-right: 1px solid var(--border);
+        background: var(--surface);
+        min-height: 0;
+        min-width: 0;
+      }
+      .wizard-panel-scroll {
+        overflow: auto;
+        padding: var(--space-6);
+        display: grid;
+        align-content: start;
+        gap: var(--space-5);
+        min-width: 0;
+      }
+      .wizard-panel-head h2 {
+        font-size: var(--text-xl);
+        font-weight: 600;
+      }
+      .wizard-panel-head p {
+        margin-top: var(--space-1);
+        color: var(--text-muted);
+      }
+      .wizard-nav {
+        position: sticky;
+        bottom: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-2);
+        padding: var(--space-3) var(--space-6);
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+      }
+      .wizard-preview {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: var(--space-3);
+        padding: var(--space-5) var(--space-6);
+        min-width: 0;
+      }
+      .preview-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        flex-wrap: wrap;
+      }
+      .preview-head h3 {
+        font-size: var(--text-md);
+        font-weight: 600;
+      }
+      .group-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        font-size: var(--text-xs);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+      }
+      .stack {
+        display: grid;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+      .row {
+        display: grid;
+        gap: var(--space-2);
+        padding: var(--space-3);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        min-width: 0;
+      }
+      .row.is-off {
+        background: var(--surface-2);
+      }
+      .row.is-off .row-title {
+        color: var(--text-muted);
+      }
+      .row-main {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--space-3);
+        min-width: 0;
+      }
+      .row-main > .check {
+        margin-top: 2px;
+      }
+      .row-text {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+        flex: 1;
+      }
+      .row-title {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .row-meta {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        flex-wrap: wrap;
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+      }
+      .row-time {
+        font-variant-numeric: tabular-nums;
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .row-controls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--space-2);
+        align-items: center;
+        padding-left: 28px;
+      }
+      .row-controls > .badge {
+        justify-self: start;
+      }
+      .day-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        flex-wrap: wrap;
+      }
+      .day-row strong {
+        min-width: 7ch;
+      }
+      details.collapsible > summary {
+        cursor: pointer;
+        color: var(--text-muted);
+        font-size: var(--text-sm);
+        list-style: none;
+      }
+      details.collapsible > summary::before {
+        content: '▸ ';
+      }
+      details.collapsible[open] > summary::before {
+        content: '▾ ';
+      }
+      .summary-card {
+        display: grid;
+        gap: var(--space-2);
+        padding: var(--space-4);
+        border-radius: var(--radius-md);
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+      .summary-card strong {
+        color: var(--accent);
+      }
+      .ticket-card {
+        display: grid;
+        gap: var(--space-3);
+        padding: var(--space-4);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        min-width: 0;
+      }
+      .ticket-card-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-3);
+      }
+      .ticket-hours {
+        font-size: var(--text-lg);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .day-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1);
+      }
+      .day-chip {
+        padding: 2px var(--space-2);
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+        font-size: var(--text-xs);
+        font-variant-numeric: tabular-nums;
+      }
+      .day-chip b {
+        font-weight: 600;
+      }
+      .evidence {
+        display: grid;
+        gap: var(--space-1);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--text-sm);
+      }
+      .evidence li {
+        display: grid;
+        grid-template-columns: 16px 74px minmax(0, 1fr);
+        gap: var(--space-2);
+        align-items: start;
+      }
+      .evidence time {
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .evidence li span:last-child {
+        overflow-wrap: anywhere;
+      }
+      .evidence .icon {
+        width: 14px;
+        height: 14px;
+        margin-top: 2px;
+        color: var(--text-muted);
+      }
+      .change-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: var(--space-3);
+        align-items: center;
+        padding: var(--space-2) 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .change-row .row-meta {
+        margin-top: 2px;
+      }
+      .totals {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--text-sm);
+      }
+      .totals th,
+      .totals td {
+        padding: var(--space-2) var(--space-2);
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+      }
+      .totals td:last-child,
+      .totals th:last-child {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .save-bar {
+        display: grid;
+        gap: var(--space-2);
+      }
+      .save-figures {
+        display: flex;
+        justify-content: space-between;
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+      }
+      .save-figures strong {
+        color: var(--text);
+      }
+      .check-item {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr);
+        gap: var(--space-2);
+        align-items: start;
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+      }
+      .check-item .icon {
+        margin-top: 2px;
+      }
+      .check-item.is-warning {
+        color: var(--text);
+      }
+      .check-item.is-warning .icon {
+        color: var(--warning);
+      }
+      .failure {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--space-2);
+        align-items: center;
+        padding: var(--space-2) var(--space-3);
+        border-radius: var(--radius-sm);
+        background: var(--danger-soft);
+        font-size: var(--text-sm);
+      }
+
+      @media (max-width: 1100px) {
+        .wizard-body {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .wizard-panel {
+          border-right: 0;
+          border-bottom: 1px solid var(--border);
+        }
+      }
+      @media (max-width: 720px) {
+        .app-header,
+        .wizard-header {
+          padding-inline: var(--space-4);
+        }
+        .page,
+        .wizard-preview,
+        .wizard-panel-scroll {
+          padding-inline: var(--space-4);
+        }
+        .week-nav {
+          order: 3;
+          width: 100%;
+          justify-content: space-between;
+        }
+        .settings-layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .settings-nav {
+          display: none;
+        }
+        .copy-label {
+          display: none;
+        }
+        .row-controls {
+          grid-template-columns: minmax(0, 1fr);
+          padding-left: 0;
+        }
+        .step-label {
+          display: none;
+        }
+        .stepper {
+          order: 3;
+          width: 100%;
+          justify-content: space-between;
+        }
+        .stepper li + li::before {
+          width: 8px;
+        }
+        .step[aria-current='step'] .step-label {
+          display: inline;
+        }
+      }
+
+      /* ---------- Mockup-only switcher (not part of the design) ---------- */
+      .mock-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        padding: 6px 12px;
+        background: #2b2f36;
+        color: #f2f2f2;
+        font: 12px/1.2 var(--font-sans);
+      }
+      .mock-bar button,
+      .mock-bar select {
+        height: 26px;
+        padding: 0 8px;
+        border: 1px solid #50565f;
+        border-radius: 4px;
+        background: #3a3f47;
+        color: #f2f2f2;
+        cursor: pointer;
+      }
+      .mock-bar button[aria-pressed='true'] {
+        background: #f2f2f2;
+        color: #15181e;
+      }
+      .screen[hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+        />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="13" height="13" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+        <path d="M12 9v4M12 17h.01" />
+      </symbol>
+      <symbol id="i-commit" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M3 12h6M15 12h6" />
+      </symbol>
+      <symbol id="i-push" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" /></symbol>
+      <symbol id="i-pr" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="2.5" />
+        <circle cx="6" cy="18" r="2.5" />
+        <circle cx="18" cy="18" r="2.5" />
+        <path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-3M14 3.5 11.5 6 14 8.5" />
+      </symbol>
+      <symbol id="i-comment" viewBox="0 0 24 24">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </symbol>
+      <symbol id="i-move" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
+      <symbol id="i-review" viewBox="0 0 24 24">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <path d="M16 2v4M8 2v4M3 10h18" />
+      </symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24">
+        <path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+        <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+      </symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24">
+        <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+        <path d="M21 3v5h-5" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 16v-4M12 8h.01" />
+      </symbol>
+    </svg>
+
+    <div class="mock-bar" role="toolbar" aria-label="Mockup screens">
+      <strong>Mockup:</strong>
+      <button data-show="home" aria-pressed="true">Home</button>
+      <button data-show="home-empty">Home (not set up)</button>
+      <button data-show="settings">Settings dialog</button>
+      <button data-show="w1">1 Time off</button>
+      <button data-show="w2">2 Meetings</button>
+      <button data-show="w3">3 General work</button>
+      <button data-show="w4">4 Ticket work</button>
+      <button data-show="w5">5 Review &amp; save</button>
+      <button data-show="saving">Saving</button>
+      <label
+        >Theme
+        <select id="mock-theme">
+          <option value="">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
+
+    <!-- ============================== HOME ============================== -->
+    <div class="screen" data-screen="home home-empty settings saving">
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark"
+            ><svg class="icon"><use href="#i-clock" /></svg
+          ></span>
+          Timesheets
+        </div>
+        <nav class="week-nav" aria-label="Week">
+          <button class="icon-btn" aria-label="Previous week">
+            <svg class="icon"><use href="#i-left" /></svg>
+          </button>
+          <h1 class="week-label">2 – 6 Nov 2026</h1>
+          <button class="icon-btn" aria-label="Next week">
+            <svg class="icon"><use href="#i-right" /></svg>
+          </button>
+          <button class="btn btn-ghost btn-sm">This week</button>
+        </nav>
+        <div class="header-actions">
+          <button class="btn btn-ghost" title="Copy this week as a table">
+            <svg class="icon"><use href="#i-copy" /></svg><span class="copy-label">Copy</span>
+          </button>
+          <button class="icon-btn" aria-label="Settings" id="open-settings">
+            <svg class="icon"><use href="#i-settings" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page" data-part="home-ready">
+        <div class="banner banner-warning" role="status">
+          <svg class="icon"><use href="#i-alert" /></svg>
+          <div>
+            <strong>Your browser is on Europe/London but Jira uses Europe/Lisbon.</strong>
+            <div class="muted">
+              Times match for 2026, so nothing is wrong. Days are worked out in Jira’s time zone.
+            </div>
+          </div>
+        </div>
+
+        <section class="card week-summary" aria-label="This week">
+          <div class="week-summary-figures">
+            <div class="week-total"><strong id="home-total">–</strong> of 37h 30m logged</div>
+            <div class="progress" aria-hidden="true">
+              <i id="home-progress" style="width: 50%"></i>
+            </div>
+            <div class="week-summary-status">
+              <span class="badge badge-danger">Mon over by 1h</span>
+              <span class="badge badge-warning">Wed 3h 45m to go</span>
+              <span class="badge">Thu, Fri not started</span>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-lg">Do my timesheet</button>
+        </section>
+
+        <section class="card cal-card" aria-label="Worklogs in Jira">
+          <div class="cal-scroll"><div class="cal" data-cal="home"></div></div>
+        </section>
+        <div class="legend">
+          <span style="--ev-bg: var(--ev-logged-bg); --ev-border: var(--ev-logged-border)"
+            ><i></i>Logged in Jira</span
+          >
+          <span
+            >Click a worklog to see its details. Change worklogs in
+            <strong>Do my timesheet</strong>.</span
+          >
+        </div>
+      </main>
+
+      <main class="page" data-part="home-empty" hidden>
+        <section class="card empty-state">
+          <svg class="icon"><use href="#i-plug" /></svg>
+          <h2>Connect to Jira to see your week</h2>
+          <p class="muted">Your Jira site, email and API token stay in this browser.</p>
+          <button class="btn btn-primary btn-lg">Open settings</button>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================== SETTINGS DIALOG ============================== -->
+    <dialog class="dialog" id="settings-dialog" aria-labelledby="settings-title">
+      <div class="dialog-header">
+        <h2 id="settings-title">Settings</h2>
+        <button class="icon-btn" aria-label="Close settings" data-close>
+          <svg class="icon"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="Settings sections">
+            <a href="#s-connections" aria-current="true">Connections</a>
+            <a href="#s-week">Working week</a>
+            <a href="#s-tickets">Tickets</a>
+            <a href="#s-meetings">Meeting tickets</a>
+            <a href="#s-appearance">Appearance</a>
+          </nav>
+          <div>
+            <section class="settings-section" id="s-connections">
+              <h3>Connections</h3>
+              <div class="connection">
+                <div class="connection-head">
+                  <strong>Jira</strong
+                  ><span class="badge badge-success"
+                    ><svg class="icon"><use href="#i-check" /></svg>Connected as Alex Example</span
+                  >
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="jira-site">Site</label
+                    ><input class="input" id="jira-site" value="https://example.atlassian.net" />
+                  </div>
+                  <div class="field">
+                    <label for="jira-email">Email</label
+                    ><input class="input" id="jira-email" value="alex@example.com" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="jira-token">API token</label>
+                  <input class="input" id="jira-token" type="password" value="••••••••••••••••" />
+                  <span class="field-hint"
+                    >Saved in this browser only. Create one at id.atlassian.com → Security → API
+                    tokens.</span
+                  >
+                </div>
+              </div>
+              <div class="connection">
+                <div class="connection-head">
+                  <strong>GitHub</strong
+                  ><span class="badge badge-success"
+                    ><svg class="icon"><use href="#i-check" /></svg>Connected as alex-example</span
+                  >
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="gh-api">API URL</label
+                    ><input class="input" id="gh-api" value="https://api.github.com" />
+                  </div>
+                  <div class="field">
+                    <label for="gh-token">Token</label
+                    ><input class="input" id="gh-token" type="password" value="••••••••••••" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="gh-orgs">Organisations</label>
+                  <input
+                    class="input"
+                    id="gh-orgs"
+                    placeholder="All repositories your token can see"
+                  />
+                  <span class="field-hint"
+                    >Optional. Comma-separated; leave empty to search every repository.</span
+                  >
+                </div>
+              </div>
+              <div class="connection">
+                <div class="connection-head">
+                  <strong>Microsoft 365 (Outlook and Teams)</strong
+                  ><span class="badge">Not signed in</span>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="ms-tenant">Tenant ID</label
+                    ><input
+                      class="input"
+                      id="ms-tenant"
+                      placeholder="00000000-0000-0000-0000-000000000000"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="ms-client">Application (client) ID</label
+                    ><input
+                      class="input"
+                      id="ms-client"
+                      placeholder="00000000-0000-0000-0000-000000000000"
+                    />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="ms-graph">Graph API URL</label
+                  ><input class="input" id="ms-graph" value="https://graph.microsoft.com/v1.0" />
+                  <span class="field-hint"
+                    >Leave as it is. To try the app with the mock Outlook and Teams, use
+                    http://localhost:3002/v1.0.</span
+                  >
+                </div>
+                <div><button class="btn">Sign in with Microsoft</button></div>
+                <span class="field-hint"
+                  >Reads your calendar and the times of Teams chat messages you sent. Message text
+                  is only scanned for ticket keys and never stored.</span
+                >
+              </div>
+            </section>
+            <section class="settings-section" id="s-week">
+              <h3>Working week</h3>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="w-start">Start time</label
+                  ><input class="input" id="w-start" type="time" value="09:00" step="900" />
+                </div>
+                <div class="field">
+                  <label for="w-hours">Hours a day</label
+                  ><input class="input" id="w-hours" type="number" value="7.5" step="0.25" />
+                </div>
+                <div class="field">
+                  <label for="w-lunch">Lunch (minutes)</label
+                  ><input class="input" id="w-lunch" type="number" value="60" step="15" />
+                </div>
+              </div>
+              <div class="field">
+                <span class="field-label">Working days</span>
+                <div class="segmented" role="group" aria-label="Working days">
+                  <button aria-pressed="true">Mon</button><button aria-pressed="true">Tue</button
+                  ><button aria-pressed="true">Wed</button><button aria-pressed="true">Thu</button
+                  ><button aria-pressed="true">Fri</button><button aria-pressed="false">Sat</button
+                  ><button aria-pressed="false">Sun</button>
+                </div>
+              </div>
+            </section>
+            <section class="settings-section" id="s-tickets">
+              <h3>Tickets</h3>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="t-leave">Leave ticket</label
+                  ><input class="input" id="t-leave" value="LEAVE-1" /><span class="field-hint"
+                    >Annual and sick leave.</span
+                  >
+                </div>
+                <div class="field">
+                  <label for="t-general">General work ticket</label
+                  ><input class="input" id="t-general" value="GEN-1" /><span class="field-hint"
+                    >Used when there’s no evidence.</span
+                  >
+                </div>
+                <div class="field">
+                  <label for="t-tester">Tester field</label
+                  ><input class="input" id="t-tester" value="Tester" /><span class="field-hint"
+                    >Name of the Jira field that says who tests a ticket.</span
+                  >
+                </div>
+              </div>
+            </section>
+            <section class="settings-section" id="s-meetings">
+              <h3>Meeting tickets</h3>
+              <p class="muted">
+                Remembered when you choose a ticket for a meeting. Recurring meetings are matched by
+                series, others by title.
+              </p>
+              <div>
+                <div class="mapping-row">
+                  <span
+                    >Daily stand-up
+                    <span class="badge"
+                      ><svg class="icon"><use href="#i-repeat" /></svg>Series</span
+                    ></span
+                  ><span class="key">OPS-12</span
+                  ><button class="btn btn-ghost btn-sm btn-danger">Forget</button>
+                </div>
+                <div class="mapping-row">
+                  <span
+                    >Sprint planning
+                    <span class="badge"
+                      ><svg class="icon"><use href="#i-repeat" /></svg>Series</span
+                    ></span
+                  ><span class="key">OPS-12</span
+                  ><button class="btn btn-ghost btn-sm btn-danger">Forget</button>
+                </div>
+                <div class="mapping-row">
+                  <span>1:1 with Sam</span><span class="key">GEN-1</span
+                  ><button class="btn btn-ghost btn-sm btn-danger">Forget</button>
+                </div>
+              </div>
+              <div>
+                <button class="btn btn-sm">Export</button>
+                <button class="btn btn-sm">Import</button>
+              </div>
+            </section>
+            <section class="settings-section" id="s-appearance">
+              <h3>Appearance</h3>
+              <div class="segmented" role="group" aria-label="Theme">
+                <button aria-pressed="true">System</button
+                ><button aria-pressed="false">Light</button
+                ><button aria-pressed="false">Dark</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button class="btn" data-close>Cancel</button>
+        <button class="btn btn-primary" data-close>Save</button>
+      </div>
+    </dialog>
+
+    <!-- ============================== WIZARD ============================== -->
+    <div class="screen wizard" data-screen="w1 w2 w3 w4 w5" hidden>
+      <header class="wizard-header">
+        <button class="btn btn-ghost">
+          <svg class="icon"><use href="#i-left" /></svg>Week
+        </button>
+        <div class="wizard-title"><strong>Do my timesheet</strong><span>2 – 6 Nov 2026</span></div>
+        <ol class="stepper" aria-label="Steps">
+          <li>
+            <button class="step" data-step="1">
+              <span class="step-num">1</span><span class="step-label">Time off</span>
+            </button>
+          </li>
+          <li>
+            <button class="step" data-step="2">
+              <span class="step-num">2</span><span class="step-label">Meetings</span>
+            </button>
+          </li>
+          <li>
+            <button class="step" data-step="3">
+              <span class="step-num">3</span><span class="step-label">General work</span>
+            </button>
+          </li>
+          <li>
+            <button class="step" data-step="4">
+              <span class="step-num">4</span><span class="step-label">Ticket work</span>
+            </button>
+          </li>
+          <li>
+            <button class="step" data-step="5">
+              <span class="step-num">5</span><span class="step-label">Review &amp; save</span>
+            </button>
+          </li>
+        </ol>
+        <div class="header-actions">
+          <span class="faint" style="font-size: var(--text-xs)">Draft saved</span>
+          <button class="icon-btn" aria-label="Reload data">
+            <svg class="icon"><use href="#i-refresh" /></svg>
+          </button>
+          <button class="btn btn-ghost btn-sm">Discard draft</button>
+        </div>
+      </header>
+
+      <div class="wizard-body">
+        <section class="wizard-panel">
+          <div class="wizard-panel-scroll">
+            <!-- Step 1: Time off -->
+            <div class="stack" data-step-panel="1">
+              <div class="wizard-panel-head">
+                <h2>Any time off this week?</h2>
+                <p>Leave goes to <span class="key">LEAVE-1</span> in the free time of each day.</p>
+              </div>
+              <div class="stack">
+                <div class="row">
+                  <div class="day-row">
+                    <strong>Mon 2</strong>
+                    <div class="segmented" role="group" aria-label="Monday">
+                      <button aria-pressed="true">Working</button
+                      ><button aria-pressed="false">Morning off</button
+                      ><button aria-pressed="false">Afternoon off</button
+                      ><button aria-pressed="false">Day off</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="day-row">
+                    <strong>Tue 3</strong>
+                    <div class="segmented" role="group" aria-label="Tuesday">
+                      <button aria-pressed="true">Working</button
+                      ><button aria-pressed="false">Morning off</button
+                      ><button aria-pressed="false">Afternoon off</button
+                      ><button aria-pressed="false">Day off</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="day-row">
+                    <strong>Wed 4</strong>
+                    <div class="segmented" role="group" aria-label="Wednesday">
+                      <button aria-pressed="true">Working</button
+                      ><button aria-pressed="false">Morning off</button
+                      ><button aria-pressed="false">Afternoon off</button
+                      ><button aria-pressed="false">Day off</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="day-row">
+                    <strong>Thu 5</strong>
+                    <div class="segmented" role="group" aria-label="Thursday">
+                      <button aria-pressed="true">Working</button
+                      ><button aria-pressed="false">Morning off</button
+                      ><button aria-pressed="false">Afternoon off</button
+                      ><button aria-pressed="false">Day off</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="day-row">
+                    <strong>Fri 6</strong>
+                    <div class="segmented" role="group" aria-label="Friday">
+                      <button aria-pressed="false">Working</button
+                      ><button aria-pressed="false">Morning off</button
+                      ><button aria-pressed="true">Afternoon off</button
+                      ><button aria-pressed="false">Day off</button>
+                    </div>
+                  </div>
+                  <div class="row-meta">
+                    <span class="badge badge-accent"
+                      ><svg class="icon"><use href="#i-calendar" /></svg>Out of office in Outlook
+                      from 13:00</span
+                    >
+                  </div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="leave-kind">Leave comment</label>
+                <select class="select" id="leave-kind">
+                  <option>Annual leave</option>
+                  <option>Sick leave</option>
+                  <option>Other leave</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Step 2: Meetings -->
+            <div class="stack" data-step-panel="2" hidden>
+              <div class="wizard-panel-head">
+                <h2>Which meetings did you go to?</h2>
+                <p>From your Outlook calendar. Tickets you choose are remembered for next time.</p>
+              </div>
+              <div class="group-title">Wednesday 4<span>2 meetings</span></div>
+              <div class="stack">
+                <div class="row">
+                  <div class="row-main">
+                    <label class="check"
+                      ><input type="checkbox" checked aria-label="Attended Sprint planning"
+                    /></label>
+                    <div class="row-text">
+                      <span class="row-title">Sprint planning</span
+                      ><span class="row-meta"
+                        ><span class="row-time">14:00–15:00</span
+                        ><svg class="icon"><use href="#i-repeat" /></svg>Accepted</span
+                      >
+                    </div>
+                  </div>
+                  <div class="row-controls">
+                    <input
+                      class="input input-sm"
+                      list="tickets"
+                      value="OPS-12"
+                      aria-label="Ticket for Sprint planning"
+                    /><span class="badge badge-success">Remembered</span>
+                  </div>
+                </div>
+                <div class="row is-off">
+                  <div class="row-main">
+                    <label class="check"
+                      ><input type="checkbox" aria-label="Attended Lunch and learn"
+                    /></label>
+                    <div class="row-text">
+                      <span class="row-title">Lunch &amp; learn: accessibility</span
+                      ><span class="row-meta"
+                        ><span class="row-time">12:45–13:45</span>Tentative · during lunch</span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="group-title">Thursday 5<span>3 meetings</span></div>
+              <div class="stack">
+                <div class="row">
+                  <div class="row-main">
+                    <label class="check"
+                      ><input type="checkbox" checked aria-label="Attended Daily stand-up"
+                    /></label>
+                    <div class="row-text">
+                      <span class="row-title">Daily stand-up</span
+                      ><span class="row-meta"
+                        ><span class="row-time">09:30–09:45</span
+                        ><svg class="icon"><use href="#i-repeat" /></svg>Accepted</span
+                      >
+                    </div>
+                  </div>
+                  <div class="row-controls">
+                    <input
+                      class="input input-sm"
+                      list="tickets"
+                      value="OPS-12"
+                      aria-label="Ticket for Daily stand-up"
+                    /><span class="badge badge-success">Remembered</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="row-main">
+                    <label class="check"
+                      ><input type="checkbox" checked aria-label="Attended Design review"
+                    /></label>
+                    <div class="row-text">
+                      <span class="row-title">Design review: checkout</span
+                      ><span class="row-meta"
+                        ><span class="row-time">11:00–11:30</span>Organiser</span
+                      >
+                    </div>
+                  </div>
+                  <div class="row-controls">
+                    <input
+                      class="input input-sm"
+                      list="tickets"
+                      value="WEB-151"
+                      aria-label="Ticket for Design review"
+                    /><label class="check" style="font-size: var(--text-xs)"
+                      ><input type="checkbox" checked />Remember</label
+                    >
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="row-main">
+                    <label class="check"
+                      ><input type="checkbox" checked aria-label="Attended 1:1 with Sam"
+                    /></label>
+                    <div class="row-text">
+                      <span class="row-title">1:1 with Sam</span
+                      ><span class="row-meta"
+                        ><span class="row-time">16:00–16:30</span
+                        ><svg class="icon"><use href="#i-repeat" /></svg>Accepted</span
+                      >
+                    </div>
+                  </div>
+                  <div class="row-controls">
+                    <input
+                      class="input input-sm is-invalid"
+                      list="tickets"
+                      placeholder="Choose a ticket"
+                      aria-label="Ticket for 1:1 with Sam"
+                    /><label class="check" style="font-size: var(--text-xs)"
+                      ><input type="checkbox" checked />Remember</label
+                    >
+                  </div>
+                  <span class="field-error" style="padding-left: 28px"
+                    >Choose a ticket, or untick the meeting.</span
+                  >
+                </div>
+              </div>
+              <details class="collapsible">
+                <summary>Declined (1) and cancelled (0)</summary>
+                <div class="row is-off" style="margin-top: 8px">
+                  <div class="row-text">
+                    <span class="row-title">Town hall</span
+                    ><span class="row-meta"
+                      ><span class="row-time">Thu 15:00–16:00</span>Declined</span
+                    >
+                  </div>
+                </div>
+              </details>
+              <datalist id="tickets">
+                <option value="OPS-12">Team ceremonies</option>
+                <option value="GEN-1">General project work</option>
+                <option value="WEB-151">Saved cards list</option>
+              </datalist>
+            </div>
+
+            <!-- Step 3: General work -->
+            <div class="stack" data-step-panel="3" hidden>
+              <div class="wizard-panel-head">
+                <h2>What else did you do?</h2>
+                <p>
+                  Chats with no ticket mentioned, training, support, admin. Drag on the calendar to
+                  add a block.
+                </p>
+              </div>
+              <div class="group-title">From your Teams messages</div>
+              <div class="stack">
+                <div class="row">
+                  <div class="row-main">
+                    <label class="check"
+                      ><input type="checkbox" checked aria-label="Log Thursday chat"
+                    /></label>
+                    <div class="row-text">
+                      <span class="row-title">Thu 14:00–14:30</span
+                      ><span class="row-meta">12 messages in 3 chats, no ticket mentioned</span>
+                    </div>
+                  </div>
+                  <div class="row-controls">
+                    <input
+                      class="input input-sm"
+                      list="tickets"
+                      value="GEN-1"
+                      aria-label="Ticket for Thursday chat"
+                    /><span></span>
+                  </div>
+                </div>
+                <div class="row is-off">
+                  <div class="row-main">
+                    <label class="check"
+                      ><input type="checkbox" aria-label="Log Tuesday chat"
+                    /></label>
+                    <div class="row-text">
+                      <span class="row-title">Tue 10:05–10:20</span
+                      ><span class="row-meta">3 messages in 1 chat · overlaps logged work</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="group-title">
+                Other work<button class="btn btn-sm">
+                  <svg class="icon"><use href="#i-plus" /></svg>Add work
+                </button>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-text">
+                    <span class="row-title">Security training</span
+                    ><span class="row-meta"
+                      ><span class="row-time">Wed 15:00–16:00</span
+                      ><span class="key">TRAIN-3</span></span
+                    >
+                  </div>
+                  <button class="icon-btn" aria-label="Remove Security training">
+                    <svg class="icon"><use href="#i-x" /></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="row">
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="gw-kind">Kind</label
+                    ><select class="select" id="gw-kind">
+                      <option>Training</option>
+                      <option>Support</option>
+                      <option>Admin</option>
+                      <option>Other</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="gw-day">Day</label
+                    ><select class="select" id="gw-day">
+                      <option>Thu 5</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="gw-from">From</label
+                    ><input class="input" id="gw-from" type="time" step="900" value="16:30" />
+                  </div>
+                  <div class="field">
+                    <label for="gw-to">To</label
+                    ><input class="input" id="gw-to" type="time" step="900" value="17:00" />
+                  </div>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="gw-ticket">Ticket</label
+                    ><input class="input" id="gw-ticket" list="tickets" value="GEN-1" />
+                  </div>
+                  <div class="field">
+                    <label for="gw-desc">Description</label
+                    ><input class="input" id="gw-desc" placeholder="What was it?" />
+                  </div>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 8px">
+                  <button class="btn btn-sm">Cancel</button
+                  ><button class="btn btn-sm btn-primary">Add</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 4: Ticket work -->
+            <div class="stack" data-step-panel="4" hidden>
+              <div class="wizard-panel-head">
+                <h2>Your ticket work</h2>
+                <p>
+                  Estimated from commits, pushes, pull requests, reviews, comments and status
+                  changes. Drag blocks on the calendar to correct them.
+                </p>
+              </div>
+              <div class="summary-card">
+                <div><strong>15h 30m</strong> on 4 tickets, filling the rest of your week.</div>
+                <div class="muted" style="font-size: var(--text-sm)">
+                  1h with no evidence went to <span class="key">GEN-1</span> (striped).
+                </div>
+              </div>
+              <article class="ticket-card">
+                <div class="ticket-card-head">
+                  <div class="row-text">
+                    <span
+                      ><span class="key">WEB-151</span> <span class="badge">Developer</span></span
+                    ><span class="row-title">Saved cards list</span>
+                  </div>
+                  <span class="ticket-hours">13h 15m</span>
+                </div>
+                <div class="day-chips">
+                  <span class="day-chip">Wed <b>1h 45m</b></span
+                  ><span class="day-chip">Thu <b>5h</b></span
+                  ><span class="day-chip">Fri <b>2h 30m</b></span
+                  ><span class="day-chip faint">+ 3h 45m logged before</span>
+                </div>
+                <ul class="evidence">
+                  <li>
+                    <svg class="icon"><use href="#i-move" /></svg><time>Wed 09:05</time
+                    ><span>Moved to In Progress</span>
+                  </li>
+                  <li>
+                    <svg class="icon"><use href="#i-commit" /></svg><time>Thu 10:40</time
+                    ><span>Commit · card list skeleton</span>
+                  </li>
+                  <li>
+                    <svg class="icon"><use href="#i-push" /></svg><time>Thu 12:20</time
+                    ><span>Pushed to <span class="mono">web-151-saved-cards</span></span>
+                  </li>
+                  <li>
+                    <svg class="icon"><use href="#i-pr" /></svg><time>Fri 11:30</time
+                    ><span>Opened acme/web#212</span>
+                  </li>
+                </ul>
+                <details class="collapsible">
+                  <summary>Why this estimate?</summary>
+                  <p class="muted" style="margin-top: 6px; font-size: var(--text-sm)">
+                    Based on: Moved to In Progress Wed 09:05, Commit Thu 10:40, Pushed Thu 12:20,
+                    Opened acme/web#212 Fri 11:30. Free time goes to the ticket whose evidence is
+                    nearest; striped blocks had no evidence.
+                  </p>
+                </details>
+                <label class="check"><input type="checkbox" checked />Include this ticket</label>
+              </article>
+              <article class="ticket-card">
+                <div class="ticket-card-head">
+                  <div class="row-text">
+                    <span><span class="key">API-90</span> <span class="badge">Reviewer</span></span
+                    ><span class="row-title">Rate limit headers</span>
+                  </div>
+                  <span class="ticket-hours">30m</span>
+                </div>
+                <ul class="evidence">
+                  <li>
+                    <svg class="icon"><use href="#i-comment" /></svg><time>Thu 14:35</time
+                    ><span>First review comment on acme/api#88</span>
+                  </li>
+                  <li>
+                    <svg class="icon"><use href="#i-review" /></svg><time>Thu 14:55</time
+                    ><span>Approved acme/api#88</span>
+                  </li>
+                </ul>
+                <label class="check"><input type="checkbox" checked />Include this ticket</label>
+              </article>
+              <article class="ticket-card">
+                <div class="ticket-card-head">
+                  <div class="row-text">
+                    <span><span class="key">APP-33</span> <span class="badge">Tester</span></span
+                    ><span class="row-title">Login lockout after five attempts</span>
+                  </div>
+                  <span class="ticket-hours">15m</span>
+                </div>
+                <ul class="evidence">
+                  <li>
+                    <svg class="icon"><use href="#i-comment" /></svg><time>Thu 13:50</time
+                    ><span>Commented in Jira</span>
+                  </li>
+                  <li>
+                    <svg class="icon"><use href="#i-move" /></svg><time>Thu 13:58</time
+                    ><span>Moved In Test → Done</span>
+                  </li>
+                </ul>
+                <label class="check"><input type="checkbox" checked />Include this ticket</label>
+              </article>
+              <article class="ticket-card">
+                <div class="ticket-card-head">
+                  <div class="row-text">
+                    <span><span class="badge badge-warning">No ticket</span></span
+                    ><span class="row-title">acme/infra#40 Bump node image</span>
+                  </div>
+                  <span class="ticket-hours">–</span>
+                </div>
+                <div class="row-controls" style="padding: 0">
+                  <input
+                    class="input input-sm"
+                    list="tickets"
+                    placeholder="Link to a ticket"
+                    aria-label="Ticket for acme/infra#40"
+                  /><span class="faint" style="font-size: var(--text-xs)"
+                    >Until linked, its time goes to GEN-1</span
+                  >
+                </div>
+              </article>
+              <details class="collapsible">
+                <summary>In progress with no activity this week (1)</summary>
+                <div class="row" style="margin-top: 8px">
+                  <div class="row-main">
+                    <div class="row-text">
+                      <span><span class="key">WEB-160</span></span
+                      ><span class="row-meta">Address autocomplete · In Progress since 21 Oct</span>
+                    </div>
+                    <button class="btn btn-sm">Add time</button>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <!-- Step 5: Review & save -->
+            <div class="stack" data-step-panel="5" hidden>
+              <div class="wizard-panel-head">
+                <h2>Review and save</h2>
+                <p>Drag or resize anything on the calendar. Only ticked changes are saved.</p>
+              </div>
+              <div class="stack">
+                <div class="group-title">Daily totals</div>
+                <table class="totals">
+                  <thead>
+                    <tr>
+                      <th>Day</th>
+                      <th>Status</th>
+                      <th>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="totals-body"></tbody>
+                </table>
+              </div>
+              <div class="stack">
+                <div class="group-title">Checks (1)</div>
+                <!-- Warnings use class="check-item is-warning" and the alert icon. -->
+                <div class="check-item">
+                  <svg class="icon"><use href="#i-info" /></svg>
+                  <span>Fri has 1h with no evidence, on GEN-1</span>
+                </div>
+              </div>
+              <div class="stack">
+                <div class="group-title">
+                  <span>New worklogs (<span id="new-count">0</span>)</span
+                  ><label class="check" style="text-transform: none; letter-spacing: 0"
+                    ><input type="checkbox" checked />All</label
+                  >
+                </div>
+                <div id="new-list"></div>
+              </div>
+              <div class="stack">
+                <div class="group-title">Changed (1)</div>
+                <div class="change-row">
+                  <input type="checkbox" checked aria-label="Save change" />
+                  <div>
+                    <div><span class="key">API-87</span> Tue 13:45–17:00</div>
+                    <div class="row-meta">Was 13:45–17:30 · you resized it</div>
+                  </div>
+                  <span class="row-time">3h 15m</span>
+                </div>
+              </div>
+              <div class="stack">
+                <div class="group-title">Deleted (1)</div>
+                <div class="change-row">
+                  <input type="checkbox" checked aria-label="Delete worklog" />
+                  <div>
+                    <div><span class="key">WEB-142</span> Mon 16:30–17:30</div>
+                    <div class="row-meta">Overlapped another WEB-142 worklog · you deleted it</div>
+                  </div>
+                  <span class="row-time">1h</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wizard-nav">
+            <button class="btn" id="wizard-back">Back</button>
+            <button class="btn btn-primary" id="wizard-next">Next: Meetings</button>
+          </div>
+        </section>
+
+        <section class="wizard-preview" aria-label="Preview">
+          <div class="preview-head">
+            <h3>Preview</h3>
+            <div class="legend">
+              <span style="--ev-bg: var(--ev-logged-bg); --ev-border: var(--ev-logged-border)"
+                ><i></i>In Jira</span
+              >
+              <span style="--ev-bg: var(--ev-leave-bg); --ev-border: var(--ev-leave-border)"
+                ><i></i>Leave</span
+              >
+              <span style="--ev-bg: var(--ev-meeting-bg); --ev-border: var(--ev-meeting-border)"
+                ><i></i>Meeting</span
+              >
+              <span style="--ev-bg: var(--ev-general-bg); --ev-border: var(--ev-general-border)"
+                ><i></i>General</span
+              >
+              <span style="--ev-bg: var(--ev-ticket-bg); --ev-border: var(--ev-ticket-border)"
+                ><i></i>Ticket</span
+              >
+              <span style="--ev-bg: var(--ev-review-bg); --ev-border: var(--ev-review-border)"
+                ><i></i>Review</span
+              >
+              <span style="--ev-bg: var(--ev-none-bg); --ev-border: var(--ev-none-border)"
+                ><i></i>No evidence</span
+              >
+            </div>
+          </div>
+          <div class="card cal-card">
+            <div class="cal-scroll"><div class="cal cal-compact" data-cal="wizard"></div></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ============================== SAVING DIALOG ============================== -->
+    <dialog class="dialog dialog-sm" id="saving-dialog" aria-labelledby="saving-title">
+      <div class="dialog-header"><h2 id="saving-title">Saving to Jira</h2></div>
+      <div class="dialog-body">
+        <div class="stack" style="gap: 16px">
+          <div class="save-bar">
+            <div class="save-figures">
+              <span><strong>16</strong> of 23 saved</span><span>7 left · 4 at a time</span>
+            </div>
+            <div
+              class="progress"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="23"
+              aria-valuenow="16"
+              aria-label="Saved"
+            >
+              <i style="width: 69.6%"></i>
+            </div>
+          </div>
+          <div class="stack">
+            <div class="group-title">Not saved (1)</div>
+            <div class="failure">
+              <span
+                ><span class="key">OPS-7</span> Thu 11:00–11:30 · Jira said this issue is locked for
+                time tracking</span
+              ><button class="btn btn-sm">Retry</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button class="btn" disabled>Cancel remaining</button
+        ><button class="btn btn-primary" disabled>Back to week</button>
+      </div>
+    </dialog>
+
+    <script>
+      // ---- Mockup data (invented) ----
+      const DAYS = [
+        { dow: 'Mon', date: 2 },
+        { dow: 'Tue', date: 3 },
+        { dow: 'Wed', date: 4 },
+        { dow: 'Thu', date: 5, today: true },
+        { dow: 'Fri', date: 6 },
+      ];
+      const TARGET = 450; // minutes a day
+      const ev = (day, start, end, kind, key, title, extra = {}) => ({
+        day,
+        start,
+        end,
+        kind,
+        key,
+        title,
+        ...extra,
+      });
+      const logged = [
+        ev(0, '09:00', '09:30', 'logged', 'WEB-142', 'Checkout address validation'),
+        ev(0, '09:30', '09:45', 'logged', 'OPS-12', 'Daily stand-up'),
+        ev(0, '09:45', '12:45', 'logged', 'WEB-142', 'Checkout address validation'),
+        ev(0, '13:45', '17:30', 'logged', 'WEB-142', 'Checkout address validation'),
+        ev(0, '16:30', '17:30', 'logged', 'WEB-142', 'Checkout address validation', { dup: true }),
+        ev(1, '09:00', '09:30', 'logged', 'WEB-142', 'Checkout address validation'),
+        ev(1, '09:30', '09:45', 'logged', 'OPS-12', 'Daily stand-up'),
+        ev(1, '09:45', '12:45', 'logged', 'WEB-142', 'Checkout address validation'),
+        ev(1, '13:45', '17:30', 'logged', 'API-87', 'Rate limit headers', { resized: true }),
+        ev(2, '09:00', '09:30', 'logged', 'WEB-151', 'Saved cards list'),
+        ev(2, '09:30', '09:45', 'logged', 'OPS-12', 'Daily stand-up'),
+        ev(2, '09:45', '12:45', 'logged', 'WEB-151', 'Saved cards list'),
+      ];
+      const leave = [ev(4, '13:45', '17:30', 'leave', 'LEAVE-1', 'Annual leave', { isNew: true })];
+      const meetings = [
+        ev(2, '14:00', '15:00', 'meeting', 'OPS-12', 'Sprint planning', { isNew: true }),
+        ev(3, '09:30', '09:45', 'meeting', 'OPS-12', 'Daily stand-up', { isNew: true }),
+        ev(3, '11:00', '11:30', 'meeting', 'WEB-151', 'Design review: checkout', { isNew: true }),
+        ev(3, '16:00', '16:30', 'meeting', 'GEN-1', '1:1 with Sam', { isNew: true }),
+        ev(4, '09:30', '09:45', 'meeting', 'OPS-12', 'Daily stand-up', { isNew: true }),
+      ];
+      const general = [
+        ev(2, '15:00', '16:00', 'general', 'TRAIN-3', 'Security training', { isNew: true }),
+        ev(3, '14:00', '14:30', 'general', 'GEN-1', 'Teams chats', { isNew: true }),
+      ];
+      const tickets = [
+        ev(2, '13:45', '14:00', 'ticket', 'WEB-151', 'Saved cards list', {
+          isNew: true,
+          estimated: true,
+        }),
+        ev(2, '16:00', '17:30', 'ticket', 'WEB-151', 'Saved cards list', {
+          isNew: true,
+          estimated: true,
+        }),
+        ev(3, '09:00', '09:30', 'ticket', 'WEB-151', 'Saved cards list', {
+          isNew: true,
+          estimated: true,
+        }),
+        ev(3, '09:45', '11:00', 'ticket', 'WEB-151', 'Saved cards list', { isNew: true }),
+        ev(3, '11:30', '12:45', 'ticket', 'WEB-151', 'Saved cards list', { isNew: true }),
+        ev(3, '13:45', '14:00', 'ticket', 'APP-33', 'Testing: login lockout', { isNew: true }),
+        ev(3, '14:30', '15:00', 'review', 'API-90', 'Review: acme/api#88', { isNew: true }),
+        ev(3, '15:00', '16:00', 'ticket', 'WEB-151', 'Saved cards list', {
+          isNew: true,
+          estimated: true,
+        }),
+        ev(3, '16:30', '17:30', 'ticket', 'WEB-151', 'Saved cards list', {
+          isNew: true,
+          estimated: true,
+        }),
+        ev(4, '09:00', '09:30', 'ticket', 'WEB-151', 'Saved cards list', {
+          isNew: true,
+          estimated: true,
+        }),
+        ev(4, '09:45', '11:45', 'ticket', 'WEB-151', 'Saved cards list', { isNew: true }),
+        ev(4, '11:45', '12:45', 'none', 'GEN-1', 'No evidence', { isNew: true }),
+      ];
+      const reviewExtras = [
+        ev(1, '17:00', '17:30', 'review', 'API-90', 'Review: acme/api#85', { isNew: true }),
+      ];
+
+      const toMin = (t) => {
+        const [h, m] = t.split(':').map(Number);
+        return h * 60 + m;
+      };
+      const fmt = (min) => {
+        const h = Math.floor(min / 60);
+        const m = min % 60;
+        return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
+      };
+
+      // Overlapping events share the column side by side (lanes).
+      function layout(events) {
+        const sorted = [...events].sort(
+          (a, b) => toMin(a.start) - toMin(b.start) || toMin(b.end) - toMin(a.end),
+        );
+        let cluster = [];
+        let clusterEnd = -1;
+        const flush = () => {
+          const lanes = [];
+          for (const e of cluster) {
+            let lane = lanes.findIndex((end) => end <= toMin(e.start));
+            if (lane < 0) {
+              lane = lanes.length;
+              lanes.push(0);
+            }
+            lanes[lane] = toMin(e.end);
+            e.lane = lane;
+          }
+          for (const e of cluster) e.lanes = lanes.length;
+        };
+        for (const e of sorted) {
+          if (cluster.length && toMin(e.start) >= clusterEnd) {
+            flush();
+            cluster = [];
+            clusterEnd = -1;
+          }
+          cluster.push(e);
+          clusterEnd = Math.max(clusterEnd, toMin(e.end));
+        }
+        if (cluster.length) flush();
+        return sorted;
+      }
+
+      function renderCalendar(el, events, { editable = false, compact = false } = {}) {
+        const from = 8 * 60;
+        const to = 18 * 60;
+        const hourPx = compact ? 48 : 64;
+        const px = (min) => ((min - from) / 60) * hourPx;
+        el.classList.toggle('is-editable', editable);
+        el.style.setProperty('--days', DAYS.length);
+        const totals = DAYS.map((_, d) =>
+          events
+            .filter((e) => e.day === d && !e.deleted)
+            .reduce((sum, e) => sum + toMin(e.end) - toMin(e.start), 0),
+        );
+        const head = DAYS.map((day, d) => {
+          const total = totals[d];
+          const state =
+            total > TARGET ? 'is-over' : total === TARGET ? 'is-full' : total > 0 ? 'is-under' : '';
+          const width = Math.min(100, (total / TARGET) * 100);
+          return `<div class="cal-day-head ${day.today ? 'is-today' : ''}">
+              <span class="cal-dow">${day.dow}</span><span class="cal-date">${day.date}</span>
+              <span class="cal-day-total ${state}"><span>${total ? fmt(total) : '–'}</span><span>${fmt(TARGET)}</span></span>
+              <div class="cal-meter"><i style="width:${width}%"></i></div>
+            </div>`;
+        }).join('');
+        let gutter = '';
+        for (let h = 9; h < 18; h++)
+          gutter += `<span class="cal-hour-label" style="top:${px(h * 60)}px">${String(h).padStart(2, '0')}:00</span>`;
+        const cols = DAYS.map((day, d) => {
+          const dayEvents = layout(events.filter((e) => e.day === d));
+          const items = dayEvents
+            .map((e) => {
+              const top = px(toMin(e.start)) + 1;
+              const height = px(toMin(e.end)) - px(toMin(e.start)) - 2;
+              const tiny = toMin(e.end) - toMin(e.start) <= 15;
+              const short = toMin(e.end) - toMin(e.start) < 45;
+              const width = 100 / e.lanes;
+              const classes = [
+                'cal-event',
+                `ev-${e.kind}`,
+                short ? 'is-short' : '',
+                tiny ? 'is-tiny' : '',
+                e.estimated ? 'is-estimated' : '',
+                e.isNew && editable ? 'is-new' : '',
+                e.edited ? 'is-edited' : '',
+                e.deleted ? 'is-deleted' : '',
+              ].join(' ');
+              const handles = editable
+                ? '<span class="ev-handle ev-handle-top"></span><span class="ev-handle ev-handle-bottom"></span>'
+                : '';
+              return `<div class="${classes}" tabindex="0" role="button"
+                  aria-label="${e.key} ${e.title}, ${DAYS[d].dow} ${e.start} to ${e.end}"
+                  style="top:${top}px;height:${height}px;left:calc(${e.lane * width}% + 2px);width:calc(${width}% - 4px)">
+                  <span class="ev-label"><span class="ev-key">${e.key}</span> <span class="ev-title">${e.title}</span></span>
+                  <span class="ev-time">${e.start}–${e.end}</span>${handles}
+                </div>`;
+            })
+            .join('');
+          const lunch = `<div class="cal-lunch" style="top:${px(toMin('12:45'))}px;height:${px(toMin('13:45')) - px(toMin('12:45'))}px">Lunch</div>`;
+          const outside = `<div class="cal-outside" style="top:0;height:${px(9 * 60)}px"></div><div class="cal-outside" style="top:${px(toMin('17:30'))}px;height:${px(to) - px(toMin('17:30'))}px"></div>`;
+          const now = day.today
+            ? `<div class="cal-now" style="top:${px(toMin('14:40'))}px"></div>`
+            : '';
+          return `<div class="cal-col" style="height:${px(to)}px">${outside}${lunch}${items}${now}</div>`;
+        }).join('');
+        el.innerHTML = `<div class="cal-head"><div></div>${head}</div>
+          <div class="cal-body"><div class="cal-gutter" style="height:${px(to)}px">${gutter}</div>${cols}</div>`;
+        return totals;
+      }
+
+      // ---- Screens ----
+      const home = document.querySelector('[data-cal="home"]');
+      const homeTotals = renderCalendar(home, logged);
+      const homeSum = homeTotals.reduce((a, b) => a + b, 0);
+      document.getElementById('home-total').textContent = fmt(homeSum);
+      document.getElementById('home-progress').style.width = `${(homeSum / (TARGET * 5)) * 100}%`;
+
+      const wizardCal = document.querySelector('[data-cal="wizard"]');
+      const stepEvents = (step) => {
+        const base = logged.map((e) => ({ ...e }));
+        if (step < 5)
+          return [
+            ...base.filter((e) => !e.dup),
+            ...(step >= 1 ? leave : []),
+            ...(step >= 2 ? meetings : []),
+            ...(step >= 3 ? general : []),
+            ...(step >= 4 ? tickets : []),
+          ].map((e) => ({ ...e }));
+        for (const e of base) {
+          if (e.dup) e.deleted = true;
+          if (e.resized) {
+            e.end = '17:00';
+            e.edited = true;
+          }
+        }
+        return [...base, ...leave, ...meetings, ...general, ...tickets, ...reviewExtras].map(
+          (e) => ({ ...e }),
+        );
+      };
+      // Before step 5 the duplicate is hidden only to keep the preview readable in this mockup.
+      const NEXT = [
+        '',
+        'Next: Meetings',
+        'Next: General work',
+        'Next: Ticket work',
+        'Next: Review',
+        'Save changes',
+      ];
+
+      function showStep(step) {
+        document
+          .querySelectorAll('[data-step-panel]')
+          .forEach((p) => (p.hidden = p.dataset.stepPanel !== String(step)));
+        document.querySelectorAll('.step').forEach((s) => {
+          const n = Number(s.dataset.step);
+          s.classList.toggle('is-done', n < step);
+          if (n === step) s.setAttribute('aria-current', 'step');
+          else s.removeAttribute('aria-current');
+          s.querySelector('.step-num').textContent = n < step ? '✓' : n;
+        });
+        document.getElementById('wizard-next').textContent = NEXT[step];
+        document.getElementById('wizard-back').disabled = step === 1;
+        const events = stepEvents(step);
+        const totals = renderCalendar(wizardCal, events, { editable: true, compact: true });
+        if (step === 5) {
+          const body = document.getElementById('totals-body');
+          body.innerHTML = DAYS.map((d, i) => {
+            const t = totals[i];
+            const status =
+              t === TARGET
+                ? '<span class="badge badge-success">Full</span>'
+                : t > TARGET
+                  ? '<span class="badge badge-danger">Over</span>'
+                  : '<span class="badge badge-warning">Under</span>';
+            return `<tr><td>${d.dow} ${d.date}</td><td>${status}</td><td>${fmt(t)}</td></tr>`;
+          }).join('');
+          const added = events.filter((e) => e.isNew);
+          document.getElementById('new-count').textContent = added.length;
+          // 21 new + 1 changed + 1 deleted
+          document.getElementById('wizard-next').textContent = `Save ${added.length + 2} changes`;
+          document.getElementById('new-list').innerHTML =
+            added
+              .slice(0, 6)
+              .map(
+                (e) =>
+                  `<div class="change-row"><input type="checkbox" checked aria-label="Save ${e.key}" /><div><div><span class="key">${e.key}</span> ${DAYS[e.day].dow} ${e.start}–${e.end}</div><div class="row-meta">${e.title}${e.estimated ? ' · estimated' : ''}</div></div><span class="row-time">${fmt(toMin(e.end) - toMin(e.start))}</span></div>`,
+              )
+              .join('') +
+            `<details class="collapsible" style="margin-top:8px"><summary>Show ${added.length - 6} more</summary></details>`;
+        }
+      }
+
+      function show(name) {
+        document
+          .querySelectorAll('.mock-bar [data-show]')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.show === name)));
+        document
+          .querySelectorAll('.screen')
+          .forEach((s) => (s.hidden = !s.dataset.screen.split(' ').includes(name)));
+        document.querySelector('[data-part="home-ready"]').hidden = name === 'home-empty';
+        document.querySelector('[data-part="home-empty"]').hidden = name !== 'home-empty';
+        for (const id of ['settings-dialog', 'saving-dialog']) {
+          const d = document.getElementById(id);
+          if (d.open) d.close();
+        }
+        if (name === 'settings') document.getElementById('settings-dialog').showModal();
+        if (name === 'saving') document.getElementById('saving-dialog').showModal();
+        if (name.startsWith('w')) showStep(Number(name.slice(1)));
+      }
+
+      document
+        .querySelectorAll('.mock-bar [data-show]')
+        .forEach((b) => b.addEventListener('click', () => show(b.dataset.show)));
+      document
+        .querySelectorAll('.step')
+        .forEach((s) => s.addEventListener('click', () => show(`w${s.dataset.step}`)));
+      document.getElementById('open-settings').addEventListener('click', () => show('settings'));
+      document
+        .querySelectorAll('[data-close]')
+        .forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+      document.getElementById('mock-theme').addEventListener('change', (e) => {
+        if (e.target.value) document.documentElement.dataset.theme = e.target.value;
+        else delete document.documentElement.dataset.theme;
+      });
+      document.querySelectorAll('.segmented').forEach((group) =>
+        group.addEventListener('click', (e) => {
+          const button = e.target.closest('button');
+          if (!button || group.getAttribute('aria-label') === 'Working days') {
+            if (button)
+              button.setAttribute(
+                'aria-pressed',
+                String(button.getAttribute('aria-pressed') !== 'true'),
+              );
+            return;
+          }
+          group
+            .querySelectorAll('button')
+            .forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+        }),
+      );
+      let current = 1;
+      document.getElementById('wizard-next').addEventListener('click', () => {
+        if (current < 5) show(`w${++current}`);
+        else show('saving');
+      });
+      document.getElementById('wizard-back').addEventListener('click', () => {
+        if (current > 1) show(`w${--current}`);
+      });
+      document
+        .querySelectorAll('.step')
+        .forEach((s) => s.addEventListener('click', () => (current = Number(s.dataset.step))));
+      document.querySelectorAll('.mock-bar [data-show]').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (b.dataset.show.startsWith('w')) current = Number(b.dataset.show.slice(1));
+        }),
+      );
+      show('home');
+    </script>
+  </body>
+</html>

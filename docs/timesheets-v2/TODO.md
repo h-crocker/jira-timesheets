@@ -1,0 +1,186 @@
+# Timesheets v2: to-do
+
+The single list of what's done and what's left. **Implementers** tick a task (`[x]`) as soon as it's
+finished. **The coordinator** sets each phase's status (`todo` → `in progress` → `done`) and fills in
+the note after the phase is verified and committed. Nobody else edits this file.
+
+Branch: `timesheet-improvements`. One commit per phase: `Phase NN: <title>`.
+
+## Phase 01: Test baseline · status: todo
+
+- [ ] 01.1 Fix the time-zone-dependent GitHub test
+- [ ] 01.2 Add `npm run test:tz`
+- [ ] 01.3 Make every test pass in all three zones
+
+Note:
+
+## Phase 02: Check tooling · status: todo
+
+- [ ] 02.1 Style lint that forbids raw colours
+- [ ] 02.2 Playwright with the mocks
+- [ ] 02.3 Layout and accessibility helpers
+- [ ] 02.4 A smoke test of today's app
+- [ ] 02.5 `npm run check`
+
+Note:
+
+## Phase 03: Settings model v2 · status: todo
+
+- [ ] 03.1 New fields
+- [ ] 03.2 Loading old settings
+- [ ] 03.3 Validation
+- [ ] 03.4 Meeting mapping helpers
+
+Note:
+
+## Phase 04: Design foundation · status: todo
+
+- [ ] 04.1 Tokens
+- [ ] 04.2 Base and primitives
+- [ ] 04.3 Icons
+- [ ] 04.4 Theme
+- [ ] 04.5 Dialog component
+- [ ] 04.6 Budget
+
+Note:
+
+## Phase 05: Week calendar · status: todo
+
+- [ ] 05.1 Types and pure geometry
+- [ ] 05.2 Rendering
+- [ ] 05.3 Pointer interaction
+- [ ] 05.4 Keyboard and announcements
+- [ ] 05.5 Showcase page
+
+Note:
+
+## Phase 06: App shell and home · status: todo
+
+- [ ] 06.1 Routing and shell
+- [ ] 06.2 Header
+- [ ] 06.3 Home content
+- [ ] 06.4 Loading without lag
+- [ ] 06.5 Time-zone banner
+- [ ] 06.6 Retire the old screen
+- [ ] 06.7 Calendar checks
+
+Note:
+
+## Phase 07: Settings dialog · status: todo
+
+- [ ] 07.1 The dialog
+- [ ] 07.2 Connections
+- [ ] 07.3 Working week, tickets, appearance
+- [ ] 07.4 Meeting tickets
+- [ ] 07.5 Wire it up
+
+Note:
+
+## Phase 08: Safe, parallel Jira writes · status: todo
+
+- [ ] 08.1 Worklog writes with safe parameters
+- [ ] 08.2 Mock support
+- [ ] 08.3 The queue
+
+Note:
+
+## Phase 09: Jira evidence · status: todo
+
+- [ ] 09.1 Estimation types
+- [ ] 09.2 Jira reads
+- [ ] 09.3 Mapping to evidence
+- [ ] 09.4 Mock
+
+Note:
+
+## Phase 10: GitHub evidence · status: todo
+
+- [ ] 10.1 Fetch more
+- [ ] 10.2 Mapping to evidence
+- [ ] 10.3 Mock
+
+Note:
+
+## Phase 11: Microsoft 365 (Outlook and Teams) · status: todo
+
+- [ ] 11.1 Sign-in
+- [ ] 11.2 Graph reads
+- [ ] 11.3 Mock Graph server
+- [ ] 11.4 Settings wiring
+- [ ] 11.5 Budget
+
+Note:
+
+## Phase 12: The estimate · status: todo
+
+- [ ] 12.1 Write the contract tests first
+- [ ] 12.2 Timeline and slots
+- [ ] 12.3 Classify, claims and spans
+- [ ] 12.4 Estimate, no evidence and blocks
+- [ ] 12.5 All examples pass
+
+Note:
+
+## Phase 13: Wizard shell and step 1 (Time off) · status: todo
+
+- [ ] 13.1 Draft
+- [ ] 13.2 Store
+- [ ] 13.3 Loading evidence
+- [ ] 13.4 Page, header, stepper, panel, preview
+- [ ] 13.5 Step 1: Time off
+
+Note:
+
+## Phase 14: Step 2, Meetings · status: todo
+
+- [ ] 14.1 Meeting rows
+- [ ] 14.2 Meeting blocks
+- [ ] 14.3 The step
+- [ ] 14.4 Preview
+
+Note:
+
+## Phase 15: Step 3, General work · status: todo
+
+- [ ] 15.1 Teams bursts
+- [ ] 15.2 Other work
+- [ ] 15.3 The step
+
+Note:
+
+## Phase 16: Step 4, Ticket work · status: todo
+
+- [ ] 16.1 Estimate input
+- [ ] 16.2 Ticket cards
+- [ ] 16.3 The step
+- [ ] 16.4 Editing in the preview
+
+Note:
+
+## Phase 17: Step 5, Review and save · status: todo
+
+- [ ] 17.1 Changes
+- [ ] 17.2 Week checks
+- [ ] 17.3 The step
+- [ ] 17.4 Saving
+
+Note:
+
+## Phase 18: Remove the old app and update the docs · status: todo
+
+- [ ] 18.1 Delete the old planner and UI
+- [ ] 18.2 Old settings fields
+- [ ] 18.3 Style lint list empty
+- [ ] 18.4 README
+- [ ] 18.5 Old plan docs
+
+Note:
+
+## Phase 19: End-to-end flow and polish · status: todo
+
+- [ ] 19.1 The full journey
+- [ ] 19.2 Robustness
+- [ ] 19.3 Every screen, every size
+- [ ] 19.4 Fix what fails
+
+Note:
