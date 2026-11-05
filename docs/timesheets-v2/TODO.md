@@ -6,13 +6,13 @@ the note after the phase is verified and committed. Nobody else edits this file.
 
 Branch: `timesheet-improvements`. One commit per phase: `Phase NN: <title>`.
 
-## Phase 01: Test baseline · status: todo
+## Phase 01: Test baseline · status: done
 
-- [ ] 01.1 Fix the time-zone-dependent GitHub test
-- [ ] 01.2 Add `npm run test:tz`
-- [ ] 01.3 Make every test pass in all three zones
+- [x] 01.1 Fix the time-zone-dependent GitHub test
+- [x] 01.2 Add `npm run test:tz`
+- [x] 01.3 Make every test pass in all three zones
 
-Note:
+Note: GitHub spec window pinned to UTC; `npm run test:tz` added; 183 tests green in UTC, London and New York.
 
 ## Phase 02: Check tooling · status: todo
 

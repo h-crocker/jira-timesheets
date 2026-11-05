@@ -7,6 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:tz": "TZ=UTC ng test --watch=false && TZ=Europe/London ng test --watch=false && TZ=America/New_York ng test --watch=false",
     "mock-server": "ts-node mock-servers.ts"
   },
   "private": true,

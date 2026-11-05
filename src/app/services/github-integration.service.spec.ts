@@ -108,8 +108,8 @@ describe('GithubIntegrationService', () => {
 
   it('keeps your own pull request even when you only commented on it that week', async () => {
     const pulls = await service().fetchMyPullRequestActivity(
-      new Date(2026, 8, 30, 13, 15),
-      new Date(2026, 8, 30, 14),
+      new Date(Date.UTC(2026, 8, 30, 13, 15)),
+      new Date(Date.UTC(2026, 8, 30, 14)),
     );
     expect(Object.keys(describePulls(pulls))).toEqual(['acme/tools#7']);
     expect(pulls[0].actions.map((action) => action.kind)).toEqual(['comment']);
