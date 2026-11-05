@@ -8,7 +8,11 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:tz": "TZ=UTC ng test --watch=false && TZ=Europe/London ng test --watch=false && TZ=America/New_York ng test --watch=false",
-    "mock-server": "ts-node mock-servers.ts"
+    "mock-server": "ts-node mock-servers.ts",
+    "lint:styles": "stylelint \"src/**/*.scss\"",
+    "e2e": "playwright test",
+    "format:check": "prettier --check src e2e *.ts",
+    "check": "npm run format:check && npm run lint:styles && npm run test:tz && npm run build && npm run e2e"
   },
   "private": true,
   "packageManager": "npm@10.9.8",
@@ -27,9 +31,13 @@
     "@angular/build": "^22.2.0",
     "@angular/cli": "^22.2.0",
     "@angular/compiler-cli": "^22.2.0",
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.3",
     "jsdom": "^30.0.0",
+    "postcss-scss": "^4.0.9",
     "prettier": "^3.8.1",
+    "stylelint": "^18.0.0",
     "ts-node": "^10.9.2",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"

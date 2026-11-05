@@ -1,0 +1,25 @@
+{
+  "customSyntax": "postcss-scss",
+  "rules": {
+    "color-no-hex": true,
+    "color-named": "never",
+    "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla"],
+    "declaration-property-value-allowed-list": { "font-family": ["/^var\\(/", "inherit"] }
+  },
+  "overrides": [
+    {
+      "files": ["src/styles/_tokens.scss"],
+      "rules": {
+        "color-no-hex": null,
+        "function-disallowed-list": null,
+        "declaration-property-value-allowed-list": null
+      }
+    }
+  ],
+  "ignoreFiles": [
+    "src/app/app.scss",
+    "src/app/components/settings-panel/settings-panel.scss",
+    "src/app/components/calendar-grid/calendar-grid.scss",
+    "src/app/components/week-selector/week-selector.scss"
+  ]
+}

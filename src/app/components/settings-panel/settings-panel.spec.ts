@@ -9,7 +9,15 @@ const SETTINGS: UserSettings = {
   workDays: [1, 2, 3, 4, 5],
   allocations: [{ id: 'a1', issueKey: 'GWP-2070', summary: 'Main work', percentage: 75 }],
   schedules: [
-    { id: 's1', issueKey: 'GWP-1', summary: 'Standup', weekdays: [1, 3], startTime: '09:30', durationSeconds: 900, enabled: true },
+    {
+      id: 's1',
+      issueKey: 'GWP-1',
+      summary: 'Standup',
+      weekdays: [1, 3],
+      startTime: '09:30',
+      durationSeconds: 900,
+      enabled: true,
+    },
   ],
   spreadPrefixes: ['MT'],
   weekAllocations: {},
@@ -27,7 +35,10 @@ describe('SettingsPanelComponent', () => {
     return fixture;
   }
 
-  function q<T extends HTMLElement = HTMLElement>(fixture: { nativeElement: unknown }, testId: string): T {
+  function q<T extends HTMLElement = HTMLElement>(
+    fixture: { nativeElement: unknown },
+    testId: string,
+  ): T {
     return (fixture.nativeElement as HTMLElement).querySelector<T>(`[data-testid="${testId}"]`)!;
   }
 
@@ -95,7 +106,9 @@ describe('SettingsPanelComponent', () => {
     };
 
     change('40');
-    expect(emitted).toEqual([{ id: 'a1', issueKey: 'GWP-2070', summary: 'Main work', percentage: 40 }]);
+    expect(emitted).toEqual([
+      { id: 'a1', issueKey: 'GWP-2070', summary: 'Main work', percentage: 40 },
+    ]);
 
     // Blank, negative or unchanged: nothing is emitted, and a bad value is put back.
     change('');
@@ -128,7 +141,12 @@ describe('SettingsPanelComponent', () => {
 
   it('emits scheduleAdded with converted duration', () => {
     const fixture = create();
-    const emitted: { weekdays: number[]; durationSeconds: number; startTime: string; enabled: boolean }[] = [];
+    const emitted: {
+      weekdays: number[];
+      durationSeconds: number;
+      startTime: string;
+      enabled: boolean;
+    }[] = [];
     fixture.componentInstance.scheduleAdded.subscribe((v) => emitted.push(v));
 
     type(q<HTMLInputElement>(fixture, 'sched-issue-key'), 'GWP-3');
@@ -140,7 +158,13 @@ describe('SettingsPanelComponent', () => {
     q(fixture, 'schedule-form').dispatchEvent(new Event('submit', { cancelable: true }));
 
     expect(emitted).toEqual([
-      expect.objectContaining({ weekdays: [2, 4], startTime: '14:00', durationSeconds: 5400, enabled: true, repeat: 'weekly' }),
+      expect.objectContaining({
+        weekdays: [2, 4],
+        startTime: '14:00',
+        durationSeconds: 5400,
+        enabled: true,
+        repeat: 'weekly',
+      }),
     ]);
   });
 
@@ -180,8 +204,28 @@ describe('SettingsPanelComponent', () => {
       ...SETTINGS,
       schedules: [
         ...SETTINGS.schedules,
-        { id: 's2', issueKey: 'GWP-2', summary: 'Review', weekdays: [3], startTime: '14:00', durationSeconds: 3600, enabled: true, repeat: 'fortnightly', anchorWeek: '2026-09-28' },
-        { id: 's3', issueKey: 'GWP-3', summary: 'All hands', weekdays: [2], startTime: '11:00', durationSeconds: 3600, enabled: true, repeat: 'monthly', weekOfMonth: -1 },
+        {
+          id: 's2',
+          issueKey: 'GWP-2',
+          summary: 'Review',
+          weekdays: [3],
+          startTime: '14:00',
+          durationSeconds: 3600,
+          enabled: true,
+          repeat: 'fortnightly',
+          anchorWeek: '2026-09-28',
+        },
+        {
+          id: 's3',
+          issueKey: 'GWP-3',
+          summary: 'All hands',
+          weekdays: [2],
+          startTime: '11:00',
+          durationSeconds: 3600,
+          enabled: true,
+          repeat: 'monthly',
+          weekOfMonth: -1,
+        },
       ],
     });
     expect(q(fixture, 'schedule-s1').textContent).toContain('every week');
@@ -216,7 +260,9 @@ describe('SettingsPanelComponent', () => {
     type(q<HTMLInputElement>(fixture, 'sched-anchor-date'), '2026-10-08');
     submit();
 
-    expect(emitted.map((schedule) => [schedule.repeat, schedule.anchorWeek, schedule.weekOfMonth])).toEqual([
+    expect(
+      emitted.map((schedule) => [schedule.repeat, schedule.anchorWeek, schedule.weekOfMonth]),
+    ).toEqual([
       ['fortnightly', '2026-09-28', undefined],
       ['fortnightly', '2026-10-05', undefined],
     ]);
@@ -246,7 +292,11 @@ describe('SettingsPanelComponent', () => {
   });
 
   it('prefills credentials and emits changes / clear', () => {
-    const creds: JiraCredentials = { email: 'a@b.c', apiToken: 'tok', host: 'https://x.atlassian.net' };
+    const creds: JiraCredentials = {
+      email: 'a@b.c',
+      apiToken: 'tok',
+      host: 'https://x.atlassian.net',
+    };
     const fixture = create(SETTINGS, creds);
     const emitted: (JiraCredentials | null)[] = [];
     fixture.componentInstance.credentialsChanged.subscribe((v) => emitted.push(v));
@@ -258,7 +308,10 @@ describe('SettingsPanelComponent', () => {
     q(fixture, 'credentials-form').dispatchEvent(new Event('submit', { cancelable: true }));
     q(fixture, 'clear-credentials').click();
 
-    expect(emitted).toEqual([{ email: 'a@b.c', apiToken: 'new-token', host: 'https://x.atlassian.net' }, null]);
+    expect(emitted).toEqual([
+      { email: 'a@b.c', apiToken: 'new-token', host: 'https://x.atlassian.net' },
+      null,
+    ]);
   });
 
   it('emits the activity settings', () => {
@@ -299,7 +352,9 @@ describe('SettingsPanelComponent', () => {
     fixture.detectChanges();
     expect(q(fixture, 'allocations-scope').textContent).toContain('Your usual allocations');
     expect(q(fixture, 'allocation-a1').textContent).toContain('GWP-2070');
-    expect(q(fixture, 'fill-from-activity').textContent).toContain('Fill Sep 28 – Oct 4 from activity');
+    expect(q(fixture, 'fill-from-activity').textContent).toContain(
+      'Fill Sep 28 – Oct 4 from activity',
+    );
     expect(q(fixture, 'use-usual-allocations')).toBeNull();
 
     fixture.componentRef.setInput('weekAllocations', [

@@ -49,7 +49,12 @@
         </label>
       }
     </fieldset>
-    <button type="button" class="save-button" data-testid="save-work-hours" (click)="saveWorkHours()">
+    <button
+      type="button"
+      class="save-button"
+      data-testid="save-work-hours"
+      (click)="saveWorkHours()"
+    >
       Save
     </button>
   </section>
@@ -101,11 +106,13 @@
     <h2>Allocations</h2>
     @if (weekAllocations() !== null) {
       <p class="hint" data-testid="allocations-scope">
-        For {{ weekLabel() }} only, filled from your activity. Syncing replaces the worklogs Jira added
-        automatically.
+        For {{ weekLabel() }} only, filled from your activity. Syncing replaces the worklogs Jira
+        added automatically.
       </p>
     } @else {
-      <p class="hint" data-testid="allocations-scope">Your usual allocations, used by every week.</p>
+      <p class="hint" data-testid="allocations-scope">
+        Your usual allocations, used by every week.
+      </p>
     }
     @if (shownAllocations().length === 0) {
       <p class="empty">No allocations</p>
@@ -154,7 +161,8 @@
       }
       @if (allocationTotal() > 100) {
         <p class="hint" data-testid="allocations-total">
-          These add up to {{ allocationTotal() }}%, so each gets its share of the week in proportion.
+          These add up to {{ allocationTotal() }}%, so each gets its share of the week in
+          proportion.
         </p>
       } @else if (allocationTotal() < 100) {
         <p class="hint" data-testid="allocations-total">
@@ -233,8 +241,12 @@
           <li class="list-row" [attr.data-testid]="'schedule-' + schedule.id">
             <span class="issue-key">{{ schedule.issueKey }}</span>
             <span class="summary">{{ schedule.summary }}</span>
-            <span class="weekdays">{{ schedule.weekdays.map(d => weekdayNames[d - 1]).join(', ') }}</span>
-            <span class="time">{{ schedule.startTime }} · {{ schedule.durationSeconds / 3600 }}h</span>
+            <span class="weekdays">{{
+              schedule.weekdays.map((d) => weekdayNames[d - 1]).join(', ')
+            }}</span>
+            <span class="time"
+              >{{ schedule.startTime }} · {{ schedule.durationSeconds / 3600 }}h</span
+            >
             <span class="repeat" data-testid="schedule-repeat">{{ repeatLabel(schedule) }}</span>
             <button
               type="button"
@@ -291,7 +303,11 @@
       />
       <label class="repeat-picker">
         <span>Repeats</span>
-        <select data-testid="sched-repeat" [value]="schedRepeat()" (change)="onSchedRepeatInput($event)">
+        <select
+          data-testid="sched-repeat"
+          [value]="schedRepeat()"
+          (change)="onSchedRepeatInput($event)"
+        >
           <option value="weekly">every week</option>
           <option value="fortnightly">every other week</option>
           <option value="monthly">monthly</option>
@@ -352,7 +368,12 @@
       />
       <button type="submit">Save</button>
     </form>
-    <button type="button" class="clear-button" data-testid="clear-credentials" (click)="clearCredentials()">
+    <button
+      type="button"
+      class="clear-button"
+      data-testid="clear-credentials"
+      (click)="clearCredentials()"
+    >
       Clear credentials
     </button>
   </section>

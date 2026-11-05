@@ -70,16 +70,16 @@ export class CalendarGridComponent {
     const start = this.weekStart();
     const events = this.events();
     const { first, last } = this.hourRange();
-    return [0, 1, 2, 3, 4].map(offset => {
+    return [0, 1, 2, 3, 4].map((offset) => {
       const day = new Date(start);
       day.setDate(day.getDate() + offset);
       return {
         day,
         weekday: offset + 1,
         events: events
-          .filter(event => isSameDay(event.start, day))
+          .filter((event) => isSameDay(event.start, day))
           .sort((a, b) => a.start.getTime() - b.start.getTime())
-          .map(event => position(event, first, last)),
+          .map((event) => position(event, first, last)),
       };
     });
   });
@@ -126,7 +126,11 @@ function position(event: CalendarEvent, firstHour: number, lastHour: number): Po
 }
 
 function isSameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
 }
 
 function formatTime(date: Date): string {

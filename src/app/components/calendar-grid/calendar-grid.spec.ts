@@ -4,7 +4,13 @@ import { CalendarGridComponent } from './calendar-grid';
 
 const WEEK_START = new Date(2026, 8, 28); // Monday
 
-function event(id: string, dayOffset: number, hour: number, hours: number, source: CalendarEvent['source']): CalendarEvent {
+function event(
+  id: string,
+  dayOffset: number,
+  hour: number,
+  hours: number,
+  source: CalendarEvent['source'],
+): CalendarEvent {
   const start = new Date(2026, 8, 28 + dayOffset, hour, 0);
   return {
     id,
@@ -32,9 +38,13 @@ describe('CalendarGridComponent', () => {
 
   it('renders five day columns Monday to Friday', () => {
     const el = root(create([]));
-    const days = Array.from(el.querySelectorAll('[data-testid="weekday"]')).map((n) => n.textContent?.trim());
+    const days = Array.from(el.querySelectorAll('[data-testid="weekday"]')).map((n) =>
+      n.textContent?.trim(),
+    );
     expect(days).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
-    const dates = Array.from(el.querySelectorAll('[data-testid="date-label"]')).map((n) => n.textContent?.trim());
+    const dates = Array.from(el.querySelectorAll('[data-testid="date-label"]')).map((n) =>
+      n.textContent?.trim(),
+    );
     expect(dates).toEqual(['Sep 28', 'Sep 29', 'Sep 30', 'Oct 1', 'Oct 2']);
   });
 
@@ -44,9 +54,17 @@ describe('CalendarGridComponent', () => {
   });
 
   it('places events in the correct day column, sorted chronologically', () => {
-    const el = root(create([event('b', 1, 13, 1, 'recurring'), event('a', 1, 9, 2, 'allocated'), event('c', 0, 10, 1, 'jira')]));
+    const el = root(
+      create([
+        event('b', 1, 13, 1, 'recurring'),
+        event('a', 1, 9, 2, 'allocated'),
+        event('c', 0, 10, 1, 'jira'),
+      ]),
+    );
     const tuesday = el.querySelector('[data-date="2026-09-29"]')!;
-    const ids = Array.from(tuesday.querySelectorAll('.event-row')).map((n) => n.getAttribute('data-testid'));
+    const ids = Array.from(tuesday.querySelectorAll('.event-row')).map((n) =>
+      n.getAttribute('data-testid'),
+    );
     expect(ids).toEqual(['event-a', 'event-b']);
     const monday = el.querySelector('[data-date="2026-09-28"]')!;
     expect(monday.querySelectorAll('.event-row').length).toBe(1);
@@ -81,11 +99,16 @@ describe('CalendarGridComponent', () => {
     expect(labels()[0]).toBe('08:00');
     expect(labels().at(-1)).toBe('17:00');
 
-    fixture.componentRef.setInput('events', [event('early', 0, 6, 1, 'jira'), event('late', 1, 19, 1.5, 'jira')]);
+    fixture.componentRef.setInput('events', [
+      event('early', 0, 6, 1, 'jira'),
+      event('late', 1, 19, 1.5, 'jira'),
+    ]);
     fixture.detectChanges();
     expect(labels()[0]).toBe('06:00');
     expect(labels().at(-1)).toBe('20:00');
-    expect(root(fixture).querySelector<HTMLElement>('[data-testid="event-early"]')!.style.top).toBe('0rem');
+    expect(root(fixture).querySelector<HTMLElement>('[data-testid="event-early"]')!.style.top).toBe(
+      '0rem',
+    );
   });
 
   it('re-renders when the events input changes', () => {
@@ -112,7 +135,13 @@ describe('CalendarGridComponent', () => {
     fixture.detectChanges();
     const tick = (weekday: number) =>
       root(fixture).querySelector<HTMLInputElement>(`[data-testid="leave-${weekday}"]`)!;
-    expect([1, 2, 3, 4, 5].map((weekday) => tick(weekday).checked)).toEqual([false, true, false, false, true]);
+    expect([1, 2, 3, 4, 5].map((weekday) => tick(weekday).checked)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      true,
+    ]);
     expect(tick(5).disabled).toBe(true);
 
     const toggled: number[] = [];

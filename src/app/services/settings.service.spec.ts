@@ -39,11 +39,21 @@ describe('SettingsService', () => {
   it('loads persisted settings and credentials on construction', () => {
     localStorage.setItem(
       SETTINGS_KEY,
-      JSON.stringify({ startTime: '08:30', hoursPerDay: 8, workDays: [1, 2], allocations: [], schedules: [] }),
+      JSON.stringify({
+        startTime: '08:30',
+        hoursPerDay: 8,
+        workDays: [1, 2],
+        allocations: [],
+        schedules: [],
+      }),
     );
     localStorage.setItem(
       CREDENTIALS_KEY,
-      JSON.stringify({ email: 'dev@example.com', apiToken: 'token-123', host: 'https://example.atlassian.net' }),
+      JSON.stringify({
+        email: 'dev@example.com',
+        apiToken: 'token-123',
+        host: 'https://example.atlassian.net',
+      }),
     );
 
     const service = new SettingsService();

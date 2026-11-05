@@ -1,0 +1,25 @@
+import type { Page } from '@playwright/test';
+
+/**
+ * Writes the settings and credentials the app reads from localStorage so it talks to the
+ * mock servers (Jira on port 3000, GitHub on port 3001).
+ */
+export function useMocks(page: Page): void {
+  page.addInitScript(() => {
+    localStorage.setItem(
+      'jira-timesheets:credentials',
+      JSON.stringify({
+        email: 'dev@example.com',
+        apiToken: 'test-token',
+        host: 'http://localhost:3000',
+      }),
+    );
+    localStorage.setItem(
+      'jira-timesheets:github',
+      JSON.stringify({
+        token: 'test-token',
+        apiUrl: 'http://localhost:3001',
+      }),
+    );
+  });
+}

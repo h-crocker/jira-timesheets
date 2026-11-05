@@ -35,7 +35,12 @@ function defaultSettings(overrides: Partial<UserSettings> = {}): UserSettings {
   };
 }
 
-function worklog(id: string, started: Date, timeSpentSeconds: number, issueKey = 'GWP-2070'): JiraWorklog {
+function worklog(
+  id: string,
+  started: Date,
+  timeSpentSeconds: number,
+  issueKey = 'GWP-2070',
+): JiraWorklog {
   return { id, issueKey, started, timeSpentSeconds, generated: false };
 }
 
@@ -52,7 +57,12 @@ function applied(worklogs: JiraWorklog[], plan: ExecutionPlan): JiraWorklog[] {
   return [
     ...worklogs.filter((entry) => !deleted.has(entry.id)),
     ...plan.creations.map((creation) =>
-      ours(`new-${synced++}`, new Date(creation.started), creation.timeSpentSeconds, creation.issueKey),
+      ours(
+        `new-${synced++}`,
+        new Date(creation.started),
+        creation.timeSpentSeconds,
+        creation.issueKey,
+      ),
     ),
   ];
 }
@@ -76,13 +86,19 @@ function toSpans(creations: WorklogCreation[]): Span[] {
 function expectNoOverlaps(spans: Span[], label: string): void {
   const sorted = [...spans].sort((a, b) => a.start - b.start);
   for (let i = 1; i < sorted.length; i++) {
-    expect(sorted[i].start, `${label}: span starting at ${new Date(sorted[i].start).toISOString()} overlaps the previous span`).toBeGreaterThanOrEqual(sorted[i - 1].end);
+    expect(
+      sorted[i].start,
+      `${label}: span starting at ${new Date(sorted[i].start).toISOString()} overlaps the previous span`,
+    ).toBeGreaterThanOrEqual(sorted[i - 1].end);
   }
 }
 
 /** Each weekday's lunch hour, 12:45–13:45 for 7.5 hours from 09:00. */
 function lunches(): Span[] {
-  return [0, 1, 2, 3, 4].map((day) => ({ start: at(day, 12, 45).getTime(), end: at(day, 13, 45).getTime() }));
+  return [0, 1, 2, 3, 4].map((day) => ({
+    start: at(day, 12, 45).getTime(),
+    end: at(day, 13, 45).getTime(),
+  }));
 }
 
 function seconds(creations: WorklogCreation[], issueKey: string): number {
@@ -99,7 +115,11 @@ function inHalf(creation: WorklogCreation, day: number, half: 'morning' | 'after
     : start >= at(day, 13, 45) && start < at(day + 1, 0);
 }
 
-function expectNoOverlapWithOccupied(creations: WorklogCreation[], occupied: Span[], label: string): void {
+function expectNoOverlapWithOccupied(
+  creations: WorklogCreation[],
+  occupied: Span[],
+  label: string,
+): void {
   expectNoOverlaps([...toSpans(creations), ...occupied], label);
 }
 
@@ -129,8 +149,20 @@ describe('TimesheetEngineService', () => {
 
     expect(plan.deletions).toEqual([]);
     expect(plan.creations).toEqual([
-      { issueKey: 'GWP-1', started: at(0, 10).toISOString(), timeSpentSeconds: 3600, comment: 'Standup', source: 'recurring' },
-      { issueKey: 'GWP-1', started: at(2, 10).toISOString(), timeSpentSeconds: 3600, comment: 'Standup', source: 'recurring' },
+      {
+        issueKey: 'GWP-1',
+        started: at(0, 10).toISOString(),
+        timeSpentSeconds: 3600,
+        comment: 'Standup',
+        source: 'recurring',
+      },
+      {
+        issueKey: 'GWP-1',
+        started: at(2, 10).toISOString(),
+        timeSpentSeconds: 3600,
+        comment: 'Standup',
+        source: 'recurring',
+      },
     ]);
   });
 
@@ -149,13 +181,21 @@ describe('TimesheetEngineService', () => {
       ],
     });
 
-    const plan = engine.computePlan(input({ settings, worklogs: [worklog('w1', at(0, 10), 3600)] }));
+    const plan = engine.computePlan(
+      input({ settings, worklogs: [worklog('w1', at(0, 10), 3600)] }),
+    );
 
     expect(plan.deletions).toEqual([
       { worklogId: 'w1', issueKey: 'GWP-2070', reason: 'overlap-with-recurring' },
     ]);
     expect(plan.creations).toEqual([
-      { issueKey: 'GWP-1', started: at(0, 10, 30).toISOString(), timeSpentSeconds: 3600, comment: 'Standup', source: 'recurring' },
+      {
+        issueKey: 'GWP-1',
+        started: at(0, 10, 30).toISOString(),
+        timeSpentSeconds: 3600,
+        comment: 'Standup',
+        source: 'recurring',
+      },
     ]);
   });
 
@@ -174,13 +214,21 @@ describe('TimesheetEngineService', () => {
       ],
     });
 
-    const plan = engine.computePlan(input({ settings, worklogs: [worklog('w1', at(0, 10), 3600)] }));
+    const plan = engine.computePlan(
+      input({ settings, worklogs: [worklog('w1', at(0, 10), 3600)] }),
+    );
 
     expect(plan.deletions).toEqual([
       { worklogId: 'w1', issueKey: 'GWP-2070', reason: 'overlap-with-recurring' },
     ]);
     expect(plan.creations).toEqual([
-      { issueKey: 'GWP-1', started: at(0, 10, 30).toISOString(), timeSpentSeconds: 7200, comment: 'Review', source: 'recurring' },
+      {
+        issueKey: 'GWP-1',
+        started: at(0, 10, 30).toISOString(),
+        timeSpentSeconds: 7200,
+        comment: 'Review',
+        source: 'recurring',
+      },
     ]);
   });
 
@@ -203,7 +251,13 @@ describe('TimesheetEngineService', () => {
 
     expect(plan.deletions).toEqual([]);
     expect(plan.creations).toEqual([
-      { issueKey: 'GWP-1', started: at(0, 10).toISOString(), timeSpentSeconds: 3600, comment: 'Standup', source: 'recurring' },
+      {
+        issueKey: 'GWP-1',
+        started: at(0, 10).toISOString(),
+        timeSpentSeconds: 3600,
+        comment: 'Standup',
+        source: 'recurring',
+      },
     ]);
   });
 
@@ -223,7 +277,9 @@ describe('TimesheetEngineService', () => {
       allocations: [{ id: 'a1', issueKey: 'GWP-9', summary: 'Allocation', percentage: 75 }],
     });
 
-    const plan = engine.computePlan(input({ settings, worklogs: [worklog('w1', at(0, 9), 10800)] }));
+    const plan = engine.computePlan(
+      input({ settings, worklogs: [worklog('w1', at(0, 9), 10800)] }),
+    );
 
     expect(plan.deletions).toEqual([]);
     const allocationCreations = plan.creations.filter((creation) => creation.issueKey === 'GWP-9');
@@ -232,7 +288,10 @@ describe('TimesheetEngineService', () => {
     expect(allocationCreations[0].started).toBe(at(0, 12).toISOString());
     for (const day of [0, 1, 2, 3, 4]) {
       for (const half of ['morning', 'afternoon'] as const) {
-        expect(allocationCreations.some((creation) => inHalf(creation, day, half)), `day ${day} ${half}`).toBe(true);
+        expect(
+          allocationCreations.some((creation) => inHalf(creation, day, half)),
+          `day ${day} ${half}`,
+        ).toBe(true);
       }
     }
     expectNoOverlapWithOccupied(
@@ -252,8 +311,20 @@ describe('TimesheetEngineService', () => {
     // 7.5 hours from 09:00, with lunch after the first half: 09:00–12:45 and 13:45–17:30.
     expect(plan.creations).toEqual(
       [0, 1, 2, 3, 4].flatMap((day) => [
-        { issueKey: 'GWP-9', started: at(day, 9).toISOString(), timeSpentSeconds: 13500, comment: 'Allocation', source: 'allocated' },
-        { issueKey: 'GWP-9', started: at(day, 13, 45).toISOString(), timeSpentSeconds: 13500, comment: 'Allocation', source: 'allocated' },
+        {
+          issueKey: 'GWP-9',
+          started: at(day, 9).toISOString(),
+          timeSpentSeconds: 13500,
+          comment: 'Allocation',
+          source: 'allocated',
+        },
+        {
+          issueKey: 'GWP-9',
+          started: at(day, 13, 45).toISOString(),
+          timeSpentSeconds: 13500,
+          comment: 'Allocation',
+          source: 'allocated',
+        },
       ]),
     );
     expectNoOverlaps(toSpans(plan.creations), '100% allocation');
@@ -267,7 +338,15 @@ describe('TimesheetEngineService', () => {
         .creations.map((creation) => [creation.started, creation.timeSpentSeconds]);
 
     expect(
-      times(defaultSettings({ workDays: [1], startTime: '08:00', hoursPerDay: 8, lunchMinutes: 30, allocations })),
+      times(
+        defaultSettings({
+          workDays: [1],
+          startTime: '08:00',
+          hoursPerDay: 8,
+          lunchMinutes: 30,
+          allocations,
+        }),
+      ),
     ).toEqual([
       [at(0, 8).toISOString(), 4 * 3600],
       [at(0, 12, 30).toISOString(), 4 * 3600],
@@ -281,14 +360,28 @@ describe('TimesheetEngineService', () => {
     const settings = defaultSettings({
       workDays: [1],
       schedules: [
-        { id: 's1', issueKey: 'GWP-1', summary: 'Lunch and learn', weekdays: [1], startTime: '12:30', durationSeconds: 3600, enabled: true },
+        {
+          id: 's1',
+          issueKey: 'GWP-1',
+          summary: 'Lunch and learn',
+          weekdays: [1],
+          startTime: '12:30',
+          durationSeconds: 3600,
+          enabled: true,
+        },
       ],
       allocations: [{ id: 'a1', issueKey: 'GWP-9', summary: 'Allocation', percentage: 100 }],
     });
 
     const plan = engine.computePlan(input({ settings }));
 
-    expect(plan.creations.map((creation) => [creation.issueKey, creation.started, creation.timeSpentSeconds])).toEqual([
+    expect(
+      plan.creations.map((creation) => [
+        creation.issueKey,
+        creation.started,
+        creation.timeSpentSeconds,
+      ]),
+    ).toEqual([
       ['GWP-9', at(0, 9).toISOString(), 3.5 * 3600],
       ['GWP-1', at(0, 12, 30).toISOString(), 3600],
       ['GWP-9', at(0, 13, 45).toISOString(), 3 * 3600],
@@ -301,7 +394,9 @@ describe('TimesheetEngineService', () => {
     });
 
     // A day's worth from 09:00 ends at 16:30, an hour before the working day does.
-    const plan = engine.computePlan(input({ settings, worklogs: [worklog('w1', at(4, 9), 27000)] }));
+    const plan = engine.computePlan(
+      input({ settings, worklogs: [worklog('w1', at(4, 9), 27000)] }),
+    );
 
     expect(plan.creations.filter((creation) => new Date(creation.started) >= at(4, 0))).toEqual([]);
     expect(seconds(plan.creations, 'GWP-9')).toBe(4 * 27000);
@@ -312,7 +407,9 @@ describe('TimesheetEngineService', () => {
       allocations: [{ id: 'a1', issueKey: 'GWP-9', summary: 'Allocation', percentage: 100 }],
     });
 
-    const plan = engine.computePlan(input({ settings, worklogs: [worklog('w1', at(0, 9), 135000)] }));
+    const plan = engine.computePlan(
+      input({ settings, worklogs: [worklog('w1', at(0, 9), 135000)] }),
+    );
 
     expect(plan.deletions).toEqual([]);
     expect(plan.creations).toEqual([]);
@@ -324,7 +421,10 @@ describe('TimesheetEngineService', () => {
     });
 
     const plan = engine.computePlan(
-      input({ settings, worklogs: [worklog('w1', at(0, 9), 70000), worklog('w2', at(1, 9), 70000)] }),
+      input({
+        settings,
+        worklogs: [worklog('w1', at(0, 9), 70000), worklog('w2', at(1, 9), 70000)],
+      }),
     );
 
     expect(plan.creations).toEqual([]);
@@ -335,7 +435,9 @@ describe('TimesheetEngineService', () => {
       allocations: [{ id: 'a1', issueKey: 'GWP-9', summary: 'Allocation', percentage: 100 }],
     });
 
-    const plan = engine.computePlan(input({ settings, worklogs: [worklog('w1', at(0, 9), 10890)] }));
+    const plan = engine.computePlan(
+      input({ settings, worklogs: [worklog('w1', at(0, 9), 10890)] }),
+    );
 
     expect(plan.creations[0]).toEqual({
       issueKey: 'GWP-9',
@@ -368,16 +470,27 @@ describe('TimesheetEngineService', () => {
 
     // The first allocation takes the first 75 blocks of the week, the second the next 45, and the
     // 20% left over is left empty at the end of each morning and afternoon.
-    expect([seconds(plan.creations, 'GWP-9'), seconds(plan.creations, 'GWP-10')]).toEqual([75 * 900, 45 * 900]);
+    expect([seconds(plan.creations, 'GWP-9'), seconds(plan.creations, 'GWP-10')]).toEqual([
+      75 * 900,
+      45 * 900,
+    ]);
     const keys = plan.creations.map((creation) => creation.issueKey);
     expect(keys.lastIndexOf('GWP-9')).toBeLessThan(keys.indexOf('GWP-10'));
-    expect(plan.creations.slice(0, 3).map((creation) => [creation.issueKey, creation.started, creation.timeSpentSeconds])).toEqual([
+    expect(
+      plan.creations
+        .slice(0, 3)
+        .map((creation) => [creation.issueKey, creation.started, creation.timeSpentSeconds]),
+    ).toEqual([
       ['GWP-9', at(0, 9).toISOString(), 12 * 900],
       ['GWP-9', at(0, 13, 45).toISOString(), 12 * 900],
       ['GWP-9', at(1, 9).toISOString(), 12 * 900],
     ]);
-    const ends = plan.creations.map((creation) => new Date(creation.started).getTime() + creation.timeSpentSeconds * 1000);
-    expect(ends.some((end) => end === at(0, 12, 45).getTime() || end === at(0, 17, 30).getTime())).toBe(false);
+    const ends = plan.creations.map(
+      (creation) => new Date(creation.started).getTime() + creation.timeSpentSeconds * 1000,
+    );
+    expect(
+      ends.some((end) => end === at(0, 12, 45).getTime() || end === at(0, 17, 30).getTime()),
+    ).toBe(false);
     expectNoOverlaps(toSpans(plan.creations), 'multiple allocations');
   });
 
@@ -385,7 +498,15 @@ describe('TimesheetEngineService', () => {
     const settings = defaultSettings({
       spreadPrefixes: ['mt'],
       schedules: [
-        { id: 's1', issueKey: 'GWP-1', summary: 'Standup', weekdays: [1, 2, 3, 4, 5], startTime: '09:30', durationSeconds: 900, enabled: true },
+        {
+          id: 's1',
+          issueKey: 'GWP-1',
+          summary: 'Standup',
+          weekdays: [1, 2, 3, 4, 5],
+          startTime: '09:30',
+          durationSeconds: 900,
+          enabled: true,
+        },
       ],
       allocations: [
         { id: 'a1', issueKey: 'GWP-7', summary: 'Main', percentage: 40 },
@@ -398,17 +519,29 @@ describe('TimesheetEngineService', () => {
     const plan = engine.computePlan(input({ settings }));
 
     // 145 free blocks: 58, 43, 29 and 14, and the block left over goes to the largest.
-    expect(['GWP-7', 'GWP-8', 'MT-9', 'MT-10'].map((key) => seconds(plan.creations, key) / 900)).toEqual([59, 43, 29, 14]);
+    expect(
+      ['GWP-7', 'GWP-8', 'MT-9', 'MT-10'].map((key) => seconds(plan.creations, key) / 900),
+    ).toEqual([59, 43, 29, 14]);
     // The MT tickets turn up every day, 15 to 30 minutes at a time (case doesn't matter).
     for (const key of ['MT-9', 'MT-10']) {
       const scattered = plan.creations.filter((creation) => creation.issueKey === key);
-      expect(scattered.every((creation) => creation.timeSpentSeconds <= 1800), key).toBe(true);
+      expect(
+        scattered.every((creation) => creation.timeSpentSeconds <= 1800),
+        key,
+      ).toBe(true);
       for (const day of [0, 1, 2, 3, 4]) {
-        expect(scattered.some((creation) => inHalf(creation, day, 'morning') || inHalf(creation, day, 'afternoon')), `${key} day ${day}`).toBe(true);
+        expect(
+          scattered.some(
+            (creation) => inHalf(creation, day, 'morning') || inHalf(creation, day, 'afternoon'),
+          ),
+          `${key} day ${day}`,
+        ).toBe(true);
       }
     }
     // The others are logged one after the other, GWP-7 first, around the scattered ones.
-    const keys = plan.creations.filter((creation) => creation.source === 'allocated').map((creation) => creation.issueKey);
+    const keys = plan.creations
+      .filter((creation) => creation.source === 'allocated')
+      .map((creation) => creation.issueKey);
     expect(keys.lastIndexOf('GWP-7')).toBeLessThan(keys.indexOf('GWP-8'));
     expectNoOverlapWithOccupied(plan.creations, lunches(), 'scattered allocations');
 
@@ -416,10 +549,19 @@ describe('TimesheetEngineService', () => {
     // but differs from week to week.
     expect(engine.computePlan(input({ settings }))).toEqual(plan);
     const synced = applied([], plan);
-    expect(engine.computePlan(input({ settings, worklogs: synced }))).toEqual({ deletions: [], creations: [], absorb: [] });
+    expect(engine.computePlan(input({ settings, worklogs: synced }))).toEqual({
+      deletions: [],
+      creations: [],
+      absorb: [],
+    });
     const nextWeek = engine.computePlan(input({ settings, weekStart: new Date(2026, 9, 5) }));
     const starts = (creations: WorklogCreation[]) =>
-      creations.filter((creation) => creation.issueKey === 'MT-10').map((creation) => new Date(creation.started).getDay() * 24 + new Date(creation.started).getHours());
+      creations
+        .filter((creation) => creation.issueKey === 'MT-10')
+        .map(
+          (creation) =>
+            new Date(creation.started).getDay() * 24 + new Date(creation.started).getHours(),
+        );
     expect(starts(nextWeek.creations)).not.toEqual(starts(plan.creations));
   });
 
@@ -431,7 +573,10 @@ describe('TimesheetEngineService', () => {
     const plan = engine.computePlan(
       input({
         settings,
-        worklogs: [worklog('w-before', new Date(2026, 8, 27, 9, 0), 3600), worklog('w-after', new Date(2026, 9, 5, 9, 0), 3600)],
+        worklogs: [
+          worklog('w-before', new Date(2026, 8, 27, 9, 0), 3600),
+          worklog('w-after', new Date(2026, 9, 5, 9, 0), 3600),
+        ],
       }),
     );
 
@@ -455,7 +600,11 @@ describe('TimesheetEngineService', () => {
       ],
     });
 
-    expect(engine.computePlan(input({ settings }))).toEqual({ deletions: [], creations: [], absorb: [] });
+    expect(engine.computePlan(input({ settings }))).toEqual({
+      deletions: [],
+      creations: [],
+      absorb: [],
+    });
   });
 
   it('keeps a worklog that already records a recurring event rather than re-creating it', () => {
@@ -549,7 +698,15 @@ describe('TimesheetEngineService', () => {
   it('fills every free block: blocks left over by rounding go to the largest allocation', () => {
     const settings = defaultSettings({
       schedules: [
-        { id: 's1', issueKey: 'GWP-1', summary: 'Standup', weekdays: [1, 2, 3, 4, 5], startTime: '09:30', durationSeconds: 900, enabled: true },
+        {
+          id: 's1',
+          issueKey: 'GWP-1',
+          summary: 'Standup',
+          weekdays: [1, 2, 3, 4, 5],
+          startTime: '09:30',
+          durationSeconds: 900,
+          enabled: true,
+        },
       ],
       allocations: [
         { id: 'a1', issueKey: 'GWP-7', summary: 'Rate limiting', percentage: 28 },
@@ -568,7 +725,9 @@ describe('TimesheetEngineService', () => {
         .reduce((sum, creation) => sum + creation.timeSpentSeconds, 0) / 900;
     expect([blocks('GWP-7'), blocks('GWP-8'), blocks('GWP-9')]).toEqual([40, 72, 33]);
     const last = plan.creations[plan.creations.length - 1];
-    expect(new Date(new Date(last.started).getTime() + last.timeSpentSeconds * 1000)).toEqual(at(4, 17, 30));
+    expect(new Date(new Date(last.started).getTime() + last.timeSpentSeconds * 1000)).toEqual(
+      at(4, 17, 30),
+    );
     expectNoOverlaps(toSpans(plan.creations), 'leftover blocks');
   });
 
@@ -584,10 +743,17 @@ describe('TimesheetEngineService', () => {
     const plan = engine.computePlan(input({ settings }));
 
     // 30 blocks: 13.5 and 13.5 round down to 13 each; 90% of 30 is 27, so one block is left over.
-    expect([seconds(plan.creations, 'GWP-7') / 900, seconds(plan.creations, 'GWP-8') / 900]).toEqual([14, 13]);
+    expect([
+      seconds(plan.creations, 'GWP-7') / 900,
+      seconds(plan.creations, 'GWP-8') / 900,
+    ]).toEqual([14, 13]);
     // The other three blocks are left empty at the ends of the morning and the afternoon.
-    const ends = plan.creations.map((creation) => new Date(creation.started).getTime() + creation.timeSpentSeconds * 1000);
-    expect(ends.some((end) => end === at(0, 12, 45).getTime() || end === at(0, 17, 30).getTime())).toBe(false);
+    const ends = plan.creations.map(
+      (creation) => new Date(creation.started).getTime() + creation.timeSpentSeconds * 1000,
+    );
+    expect(
+      ends.some((end) => end === at(0, 12, 45).getTime() || end === at(0, 17, 30).getTime()),
+    ).toBe(false);
   });
 
   it('spreads a 10% allocation on its own through the week rather than logging it in one go', () => {
@@ -600,8 +766,20 @@ describe('TimesheetEngineService', () => {
     // 15 blocks a week: 30 minutes each morning and 15 each afternoon.
     expect(plan.creations).toEqual(
       [0, 1, 2, 3, 4].flatMap((day) => [
-        { issueKey: 'GWP-9', started: at(day, 9).toISOString(), timeSpentSeconds: 1800, comment: 'Allocation', source: 'allocated' },
-        { issueKey: 'GWP-9', started: at(day, 13, 45).toISOString(), timeSpentSeconds: 900, comment: 'Allocation', source: 'allocated' },
+        {
+          issueKey: 'GWP-9',
+          started: at(day, 9).toISOString(),
+          timeSpentSeconds: 1800,
+          comment: 'Allocation',
+          source: 'allocated',
+        },
+        {
+          issueKey: 'GWP-9',
+          started: at(day, 13, 45).toISOString(),
+          timeSpentSeconds: 900,
+          comment: 'Allocation',
+          source: 'allocated',
+        },
       ]),
     );
   });
@@ -618,7 +796,9 @@ describe('TimesheetEngineService', () => {
     const plan = engine.computePlan(input({ settings }));
 
     // 30 blocks shared 100:50, so the allocation added last still gets its third of the day.
-    expect(plan.creations.map((creation) => [creation.issueKey, creation.timeSpentSeconds / 900])).toEqual([
+    expect(
+      plan.creations.map((creation) => [creation.issueKey, creation.timeSpentSeconds / 900]),
+    ).toEqual([
       ['GWP-7', 15],
       ['GWP-7', 5],
       ['GWP-8', 10],
@@ -628,8 +808,24 @@ describe('TimesheetEngineService', () => {
   it('keeps only the longest of overlapping recurring events, and frees the rest of the day', () => {
     const settings = defaultSettings({
       schedules: [
-        { id: 's1', issueKey: 'GWP-1', summary: 'Standup', weekdays: [1, 2, 3, 4, 5], startTime: '09:30', durationSeconds: 900, enabled: true },
-        { id: 's2', issueKey: 'GWP-2', summary: 'Planning', weekdays: [1], startTime: '09:00', durationSeconds: 7200, enabled: true },
+        {
+          id: 's1',
+          issueKey: 'GWP-1',
+          summary: 'Standup',
+          weekdays: [1, 2, 3, 4, 5],
+          startTime: '09:30',
+          durationSeconds: 900,
+          enabled: true,
+        },
+        {
+          id: 's2',
+          issueKey: 'GWP-2',
+          summary: 'Planning',
+          weekdays: [1],
+          startTime: '09:00',
+          durationSeconds: 7200,
+          enabled: true,
+        },
       ],
       allocations: [{ id: 'a1', issueKey: 'GWP-9', summary: 'Allocation', percentage: 100 }],
     });
@@ -638,12 +834,20 @@ describe('TimesheetEngineService', () => {
 
     const recurring = plan.creations.filter((creation) => creation.source === 'recurring');
     expect(recurring.filter((creation) => new Date(creation.started) < at(1, 0))).toEqual([
-      { issueKey: 'GWP-2', started: at(0, 9).toISOString(), timeSpentSeconds: 7200, comment: 'Planning', source: 'recurring' },
+      {
+        issueKey: 'GWP-2',
+        started: at(0, 9).toISOString(),
+        timeSpentSeconds: 7200,
+        comment: 'Planning',
+        source: 'recurring',
+      },
     ]);
     expect(seconds(plan.creations, 'GWP-1')).toBe(4 * 900);
     // Monday's standup is neither logged nor counted: the allocation fills the rest of the day.
     expect(seconds(plan.creations, 'GWP-9')).toBe(5 * 27000 - 7200 - 4 * 900);
-    expect(plan.creations.find((creation) => creation.issueKey === 'GWP-9')?.started).toBe(at(0, 11).toISOString());
+    expect(plan.creations.find((creation) => creation.issueKey === 'GWP-9')?.started).toBe(
+      at(0, 11).toISOString(),
+    );
     expectNoOverlaps(toSpans(plan.creations), 'overlapping schedules');
   });
 
@@ -651,23 +855,58 @@ describe('TimesheetEngineService', () => {
     const settings = defaultSettings({
       workDays: [1],
       schedules: [
-        { id: 's1', issueKey: 'GWP-1', summary: 'Older', weekdays: [1], startTime: '10:00', durationSeconds: 3600, enabled: true },
-        { id: 's2', issueKey: 'GWP-2', summary: 'Newer', weekdays: [1], startTime: '10:30', durationSeconds: 3600, enabled: true },
+        {
+          id: 's1',
+          issueKey: 'GWP-1',
+          summary: 'Older',
+          weekdays: [1],
+          startTime: '10:00',
+          durationSeconds: 3600,
+          enabled: true,
+        },
+        {
+          id: 's2',
+          issueKey: 'GWP-2',
+          summary: 'Newer',
+          weekdays: [1],
+          startTime: '10:30',
+          durationSeconds: 3600,
+          enabled: true,
+        },
       ],
     });
 
     expect(engine.computePlan(input({ settings })).creations).toEqual([
-      { issueKey: 'GWP-2', started: at(0, 10, 30).toISOString(), timeSpentSeconds: 3600, comment: 'Newer', source: 'recurring' },
+      {
+        issueKey: 'GWP-2',
+        started: at(0, 10, 30).toISOString(),
+        timeSpentSeconds: 3600,
+        comment: 'Newer',
+        source: 'recurring',
+      },
     ]);
   });
 
   it('logs a fortnightly schedule every other week from its anchor week', () => {
-    const schedule = { id: 's1', issueKey: 'GWP-1', summary: 'Sprint review', weekdays: [3], startTime: '14:00', durationSeconds: 3600, enabled: true };
+    const schedule = {
+      id: 's1',
+      issueKey: 'GWP-1',
+      summary: 'Sprint review',
+      weekdays: [3],
+      startTime: '14:00',
+      durationSeconds: 3600,
+      enabled: true,
+    };
     const weeks = (anchorWeek: string) =>
       [new Date(2026, 8, 28), new Date(2026, 9, 5), new Date(2026, 9, 12)].map(
         (weekStart) =>
           engine.computePlan(
-            input({ weekStart, settings: defaultSettings({ schedules: [{ ...schedule, repeat: 'fortnightly', anchorWeek }] }) }),
+            input({
+              weekStart,
+              settings: defaultSettings({
+                schedules: [{ ...schedule, repeat: 'fortnightly', anchorWeek }],
+              }),
+            }),
           ).creations.length,
       );
 
@@ -680,13 +919,27 @@ describe('TimesheetEngineService', () => {
   });
 
   it('logs a monthly schedule on the given weekday of the month', () => {
-    const schedule = { id: 's1', issueKey: 'GWP-1', summary: 'All hands', weekdays: [2], startTime: '11:00', durationSeconds: 3600, enabled: true };
+    const schedule = {
+      id: 's1',
+      issueKey: 'GWP-1',
+      summary: 'All hands',
+      weekdays: [2],
+      startTime: '11:00',
+      durationSeconds: 3600,
+      enabled: true,
+    };
     const weeks = (weekOfMonth: number) =>
-      [new Date(2026, 8, 21), new Date(2026, 8, 28), new Date(2026, 9, 5)].map(
-        (weekStart) =>
-          engine.computePlan(
-            input({ weekStart, settings: defaultSettings({ schedules: [{ ...schedule, repeat: 'monthly', weekOfMonth }] }) }),
-          ).creations.map((creation) => creation.started),
+      [new Date(2026, 8, 21), new Date(2026, 8, 28), new Date(2026, 9, 5)].map((weekStart) =>
+        engine
+          .computePlan(
+            input({
+              weekStart,
+              settings: defaultSettings({
+                schedules: [{ ...schedule, repeat: 'monthly', weekOfMonth }],
+              }),
+            }),
+          )
+          .creations.map((creation) => creation.started),
       );
 
     // September 2026's Tuesdays are the 1st, 8th, 15th, 22nd and 29th; October's start on the 6th.
@@ -701,7 +954,11 @@ describe('TimesheetEngineService', () => {
     });
     const byHand = worklog('hand', at(1, 14), 3600, 'GWP-3');
     const synced = applied([byHand], engine.computePlan(input({ settings, worklogs: [byHand] })));
-    expect(engine.computePlan(input({ settings, worklogs: synced }))).toEqual({ deletions: [], creations: [], absorb: [] });
+    expect(engine.computePlan(input({ settings, worklogs: synced }))).toEqual({
+      deletions: [],
+      creations: [],
+      absorb: [],
+    });
 
     const changed = defaultSettings({
       allocations: [
@@ -713,14 +970,22 @@ describe('TimesheetEngineService', () => {
 
     // GWP-10 now takes its part of every morning and afternoon, so GWP-9's worklogs are re-planned.
     expect(replan.deletions.length).toBeGreaterThan(0);
-    expect(new Set(replan.deletions.map((deletion) => deletion.reason))).toEqual(new Set(['stale-generated']));
+    expect(new Set(replan.deletions.map((deletion) => deletion.reason))).toEqual(
+      new Set(['stale-generated']),
+    );
     expect(replan.absorb).toEqual([]);
     const after = applied(synced, replan);
     const total = (issueKey: string) =>
-      after.filter((entry) => entry.issueKey === issueKey).reduce((sum, entry) => sum + entry.timeSpentSeconds, 0);
+      after
+        .filter((entry) => entry.issueKey === issueKey)
+        .reduce((sum, entry) => sum + entry.timeSpentSeconds, 0);
     expect(after).toContainEqual(byHand);
     expect([total('GWP-9'), total('GWP-10')]).toEqual([73 * 900, 73 * 900]);
-    expect(engine.computePlan(input({ settings: changed, worklogs: after }))).toEqual({ deletions: [], creations: [], absorb: [] });
+    expect(engine.computePlan(input({ settings: changed, worklogs: after }))).toEqual({
+      deletions: [],
+      creations: [],
+      absorb: [],
+    });
   });
 
   describe('for a week with allocations filled from activity', () => {
@@ -744,15 +1009,27 @@ describe('TimesheetEngineService', () => {
       expect(total('GWP-7')).toBe(0.6 * 135000);
       expect(total('GWP-8')).toBe(0.4 * 135000);
       expect(total('GWP-9')).toBe(0);
-      expect(new Set(nextWeek.creations.map((creation) => creation.issueKey))).toEqual(new Set(['GWP-9']));
+      expect(new Set(nextWeek.creations.map((creation) => creation.issueKey))).toEqual(
+        new Set(['GWP-9']),
+      );
     });
 
-    it("replaces the automatic worklogs and keeps leave and recorded meetings", () => {
+    it('replaces the automatic worklogs and keeps leave and recorded meetings', () => {
       const settings = defaultSettings({
-        weekAllocations: { '2026-09-28': [{ id: 'a', issueKey: 'GWP-7', summary: 'All', percentage: 100 }] },
+        weekAllocations: {
+          '2026-09-28': [{ id: 'a', issueKey: 'GWP-7', summary: 'All', percentage: 100 }],
+        },
         leaveIssueKey: 'HR-1',
         schedules: [
-          { id: 's', issueKey: 'GWP-1', summary: 'Standup', weekdays: [2], startTime: '09:30', durationSeconds: 900, enabled: true },
+          {
+            id: 's',
+            issueKey: 'GWP-1',
+            summary: 'Standup',
+            weekdays: [2],
+            startTime: '09:30',
+            durationSeconds: 900,
+            enabled: true,
+          },
         ],
       });
       const automatic = worklog('auto', at(0, 15), 900, 'GWP-5');
@@ -771,7 +1048,10 @@ describe('TimesheetEngineService', () => {
         { worklogId: 'auto', issueKey: 'GWP-5', reason: 'replaced-by-activity' },
       ]);
       expect(plan.absorb).toEqual([automatic]);
-      const allocated = plan.creations.reduce((sum, creation) => sum + creation.timeSpentSeconds, 0);
+      const allocated = plan.creations.reduce(
+        (sum, creation) => sum + creation.timeSpentSeconds,
+        0,
+      );
       // The whole week but Friday's leave and Tuesday's standup.
       expect(allocated).toBe(4 * 27000 - 900);
     });
@@ -781,7 +1061,15 @@ describe('TimesheetEngineService', () => {
         weekAllocations,
         leaveIssueKey: 'HR-1',
         schedules: [
-          { id: 's', issueKey: 'GWP-1', summary: 'Standup', weekdays: [1, 2, 3, 4, 5], startTime: '09:30', durationSeconds: 900, enabled: true },
+          {
+            id: 's',
+            issueKey: 'GWP-1',
+            summary: 'Standup',
+            weekdays: [1, 2, 3, 4, 5],
+            startTime: '09:30',
+            durationSeconds: 900,
+            enabled: true,
+          },
         ],
       });
       const plan = engine.computePlan(
@@ -791,7 +1079,9 @@ describe('TimesheetEngineService', () => {
       // Every working minute but Friday morning's leave: four standups, the rest allocated.
       expect(logged).toBe(4 * (27000 - 900) + 13500 + 4 * 900);
       const last = plan.creations.at(-1)!;
-      expect(new Date(last.started).getTime() + last.timeSpentSeconds * 1000).toBe(at(4, 17, 30).getTime());
+      expect(new Date(last.started).getTime() + last.timeSpentSeconds * 1000).toBe(
+        at(4, 17, 30).getTime(),
+      );
     });
 
     it('plans nothing once synced, and re-plans only its own worklogs when the allocations change', () => {
@@ -807,7 +1097,9 @@ describe('TimesheetEngineService', () => {
       });
 
       const changed = defaultSettings({
-        weekAllocations: { '2026-09-28': [{ id: 'a', issueKey: 'GWP-7', summary: 'All', percentage: 100 }] },
+        weekAllocations: {
+          '2026-09-28': [{ id: 'a', issueKey: 'GWP-7', summary: 'All', percentage: 100 }],
+        },
       });
       const replan = engine.computePlan(input({ settings: changed, worklogs: synced }));
       expect(new Set(replan.deletions.map((deletion) => deletion.reason))).toEqual(

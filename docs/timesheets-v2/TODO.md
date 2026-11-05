@@ -14,15 +14,15 @@ Branch: `timesheet-improvements`. One commit per phase: `Phase NN: <title>`.
 
 Note: GitHub spec window pinned to UTC; `npm run test:tz` added; 183 tests green in UTC, London and New York.
 
-## Phase 02: Check tooling · status: todo
+## Phase 02: Check tooling · status: done
 
-- [ ] 02.1 Style lint that forbids raw colours
-- [ ] 02.2 Playwright with the mocks
-- [ ] 02.3 Layout and accessibility helpers
-- [ ] 02.4 A smoke test of today's app
-- [ ] 02.5 `npm run check`
+- [x] 02.1 Style lint that forbids raw colours
+- [x] 02.2 Playwright with the mocks
+- [x] 02.3 Layout and accessibility helpers
+- [x] 02.4 A smoke test of today's app
+- [x] 02.5 `npm run check`
 
-Note:
+Note: Style lint, Playwright smoke test (3 expected failures across 6 projects) and `npm run check` added; all gates green.
 
 ## Phase 03: Settings model v2 · status: todo
 
