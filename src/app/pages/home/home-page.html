@@ -4,7 +4,9 @@
       <app-icon name="plug" />
       <h2>Connect to Jira to see your week</h2>
       <p class="muted">Your Jira site, email and API token stay in this browser.</p>
-      <button type="button" class="btn btn-primary btn-lg">Open settings</button>
+      <button type="button" class="btn btn-primary btn-lg" (click)="openSettings()">
+        Open settings
+      </button>
     </section>
   </main>
 } @else {

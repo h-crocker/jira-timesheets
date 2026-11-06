@@ -167,6 +167,18 @@ export class JiraIntegrationService {
     return user.timeZone ?? '';
   }
 
+  /** The current user's display name and email from the Jira profile. */
+  async getCurrentUser(): Promise<{ displayName: string; email: string }> {
+    const client = this.getClient();
+    const user = await client.myself.getCurrentUser();
+    const displayName = typeof user.displayName === 'string' ? user.displayName : undefined;
+    const email = typeof user['email'] === 'string' ? user['email'] : undefined;
+    return {
+      displayName: displayName ?? email ?? 'Unknown',
+      email: email ?? '',
+    };
+  }
+
   /** Copies of the automatic worklogs that syncs of this week replaced. */
   async fetchReplaced(weekStart: Date): Promise<JiraWorklog[]> {
     const client = this.getClient();

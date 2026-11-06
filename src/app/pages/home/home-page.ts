@@ -159,6 +159,10 @@ export class HomePage {
     this.router.navigate([`/week/${key}/timesheet`]);
   }
 
+  protected openSettings(): void {
+    this.settingsService.settingsOpen.set(true);
+  }
+
   /** The selected worklog's day and time, for the details dialog. */
   readonly selectedDayTime = computed(() => {
     const worklog = this.selectedWorklog();

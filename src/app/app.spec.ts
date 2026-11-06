@@ -98,6 +98,27 @@ describe('App (shell)', () => {
     expect(progress).toBeTruthy();
   });
 
+  it('saving new Jira credentials reloads the week', async () => {
+    const fixture = await create();
+    const weekCache = TestBed.inject(WeekCache);
+    const settingsService = TestBed.inject(SettingsService);
+
+    // Track loadWeek calls after the initial load.
+    const loadWeekSpy = vi.spyOn(weekCache, 'loadWeek');
+    loadWeekSpy.mockClear();
+
+    // Saving new Jira credentials updates the credentials signal,
+    // which triggers the effect that reloads the week.
+    settingsService.setCredentials({
+      email: 'new@example.com',
+      apiToken: 'new-token',
+      host: credentials.host,
+    });
+    fixture.detectChanges();
+
+    expect(loadWeekSpy).toHaveBeenCalled();
+  });
+
   it('‹ ‹ › lands on the right week', async () => {
     const fixture = await create();
     const router = TestBed.inject(Router);

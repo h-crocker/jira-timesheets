@@ -3,6 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterOutlet } from '@angular/router';
 import { WeekNavComponent } from './components/week-nav/week-nav';
 import { Icon } from './components/icon/icon';
+import { Dialog } from './components/dialog/dialog';
+import { SettingsDialog } from './components/settings-dialog/settings-dialog';
 import { applyTheme } from './services/theme';
 import type { JiraCredentials, JiraWorklog } from './models/domain';
 import { JiraIntegrationService } from './services/jira-integration.service';
@@ -10,6 +12,7 @@ import { parseDateKey, startOfWeek, weekKey } from './services/schedule-time';
 import { SettingsService } from './services/settings.service';
 import { WeekCache } from './services/week-cache';
 import { timesheetTable } from './services/timesheet-table';
+import type { ConnectionStatus, SettingsDraft } from './components/settings-dialog/settings-draft';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -32,7 +35,7 @@ function errorMessage(error: unknown): string {
 
 @Component({
   selector: 'app-root',
-  imports: [WeekNavComponent, Icon, RouterOutlet],
+  imports: [WeekNavComponent, Icon, Dialog, SettingsDialog, RouterOutlet],
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
@@ -47,6 +50,10 @@ export class App {
   readonly loading = this.weekCache.loading;
   readonly error = this.weekCache.error;
   readonly worklogs = this.weekCache.worklogs;
+
+  readonly jiraStatus = signal<ConnectionStatus>({ kind: 'not-connected' });
+  readonly githubStatus = signal<ConnectionStatus>({ kind: 'not-connected' });
+  readonly microsoftStatus = signal<ConnectionStatus>({ kind: 'not-connected' });
 
   /** The current week, from the URL query parameter or this week. */
   readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -84,6 +91,14 @@ export class App {
       }
       void this.weekCache.loadWeek(week, this.jira, credentials);
     });
+
+    // Check the Jira and GitHub connections when the settings dialog opens.
+    effect(() => {
+      if (this.settingsService.settingsOpen()) {
+        void this.checkJiraConnection();
+        void this.checkGithubConnection();
+      }
+    });
   }
 
   protected onWeekChange(week: Date): void {
@@ -117,5 +132,89 @@ export class App {
 
   protected retry(): void {
     void this.weekCache.retry(this.jira, this.credentials());
+  }
+
+  protected openSettings(): void {
+    this.settingsService.settingsOpen.set(true);
+  }
+
+  protected onSettingsClosed(): void {
+    this.settingsService.settingsOpen.set(false);
+  }
+
+  protected onSave(draft: SettingsDraft): void {
+    this.settingsService.updateSettings(draft.settings);
+    if (draft.jira.host !== '' && draft.jira.email !== '' && draft.jira.apiToken !== '') {
+      this.settingsService.setCredentials(draft.jira);
+    } else {
+      this.settingsService.clearCredentials();
+    }
+    if (draft.github.token !== '' && draft.github.apiUrl !== '') {
+      this.settingsService.setGithubCredentials(draft.github);
+    } else {
+      this.settingsService.clearGithubCredentials();
+    }
+    this.settingsService.settingsOpen.set(false);
+  }
+
+  protected async checkJiraConnection(): Promise<void> {
+    const credentials = this.credentials();
+    if (credentials === null) {
+      this.jiraStatus.set({ kind: 'not-connected' });
+      return;
+    }
+    this.jiraStatus.set({ kind: 'checking' });
+    try {
+      const user = await this.jira.getCurrentUser();
+      this.jiraStatus.set({ kind: 'connected', name: user.displayName ?? user.email });
+    } catch (error) {
+      this.jiraStatus.set({ kind: 'error', message: errorMessage(error) });
+    }
+  }
+
+  protected async checkGithubConnection(): Promise<void> {
+    const githubCredentials = this.settingsService.githubCredentials();
+    if (githubCredentials === null) {
+      this.githubStatus.set({ kind: 'not-connected' });
+      return;
+    }
+    this.githubStatus.set({ kind: 'checking' });
+    try {
+      const base = githubCredentials.apiUrl.trim().replace(/\/+$/, '');
+      const response = await fetch(`${base}/user`, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${githubCredentials.token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      });
+      if (!response.ok) {
+        throw new Error(`GitHub request failed: ${response.status}`);
+      }
+      const user = (await response.json()) as { login: string };
+      this.githubStatus.set({ kind: 'connected', name: user.login });
+    } catch (error) {
+      this.githubStatus.set({ kind: 'error', message: errorMessage(error) });
+    }
+  }
+
+  protected onTestJira(): void {
+    void this.checkJiraConnection();
+  }
+
+  protected onTestGithub(): void {
+    void this.checkGithubConnection();
+  }
+
+  protected onSignInMicrosoft(): void {
+    // Until phase 11, Microsoft sign-in is not built.
+    this.microsoftStatus.set({
+      kind: 'error',
+      message: 'Available after the Microsoft step is built',
+    });
+  }
+
+  protected onSignOutMicrosoft(): void {
+    this.microsoftStatus.set({ kind: 'not-connected' });
   }
 }

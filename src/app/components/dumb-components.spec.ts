@@ -2,7 +2,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 describe('display components', () => {
-  const dirs = ['week-selector', 'calendar-grid', 'settings-panel', 'week-nav', 'week-summary'];
+  const dirs = [
+    'week-selector',
+    'calendar-grid',
+    'settings-panel',
+    'week-nav',
+    'week-summary',
+    'segmented',
+    'ticket-input',
+  ];
 
   for (const dir of dirs) {
     it(`${dir} has no dependency injection`, () => {

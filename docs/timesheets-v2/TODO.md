@@ -66,15 +66,15 @@ Note: Week calendar component with drag/resize, keyboard and announcements, plus
 
 Note: App shell, home page, week nav/summary, week cache and time-zone service; calendar CSS restored to its component file (anyComponentStyle 4→5 kB); e2e made robust (workers:3, retries:1); 289 tests green.
 
-## Phase 07: Settings dialog · status: todo
+## Phase 07: Settings dialog · status: done
 
-- [ ] 07.1 The dialog
-- [ ] 07.2 Connections
-- [ ] 07.3 Working week, tickets, appearance
-- [ ] 07.4 Meeting tickets
-- [ ] 07.5 Wire it up
+- [x] 07.1 The dialog
+- [x] 07.2 Connections
+- [x] 07.3 Working week, tickets, appearance
+- [x] 07.4 Meeting tickets
+- [x] 07.5 Wire it up
 
-Note:
+Note: Settings dialog (lazy-loaded, segmented + ticket-input components, connections/working week/meeting tickets), wired into the shell; 307 tests green.
 
 ## Phase 08: Safe, parallel Jira writes · status: todo
 

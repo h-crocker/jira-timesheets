@@ -13,7 +13,7 @@
     >
       <app-icon name="copy" /><span class="copy-label">{{ copied() ? 'Copied' : 'Copy' }}</span>
     </button>
-    <button type="button" class="icon-btn" aria-label="Settings">
+    <button type="button" class="icon-btn" aria-label="Settings" (click)="openSettings()">
       <app-icon name="settings" />
     </button>
   </div>
@@ -34,3 +34,29 @@
 }
 
 <router-outlet />
+
+@if (settingsService.settingsOpen()) {
+  <app-dialog [open]="true" heading="Settings" (closed)="onSettingsClosed()">
+    @defer (on viewport) {
+      <app-settings-dialog
+        [open]="true"
+        [settings]="settingsService.settings()"
+        [credentials]="credentials()"
+        [githubCredentials]="settingsService.githubCredentials()"
+        [jiraStatus]="jiraStatus()"
+        [githubStatus]="githubStatus()"
+        [microsoftStatus]="microsoftStatus()"
+        (save)="onSave($event)"
+        (closed)="onSettingsClosed()"
+        (testJira)="onTestJira()"
+        (testGithub)="onTestGithub()"
+        (signInMicrosoft)="onSignInMicrosoft()"
+        (signOutMicrosoft)="onSignOutMicrosoft()"
+      />
+    } @placeholder {
+      <div dialog-body class="settings-loading" aria-hidden="true">
+        <div class="progress indeterminate"><i></i></div>
+      </div>
+    }
+  </app-dialog>
+}

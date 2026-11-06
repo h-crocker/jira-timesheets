@@ -79,6 +79,9 @@ export class SettingsService {
   readonly credentials = signal<JiraCredentials | null>(this.loadCredentials());
   readonly githubCredentials = signal<GithubCredentials | null>(this.loadGithubCredentials());
 
+  /** Whether the settings dialog is open. Shared by the header gear and home's empty state. */
+  readonly settingsOpen = signal(false);
+
   updateSettings(partial: Partial<UserSettings>): void {
     this.settings.update((current) => ({ ...current, ...partial }));
     this.persistSettings(this.settings());
