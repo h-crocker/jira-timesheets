@@ -1,82 +1,69 @@
 :host {
   display: block;
-  padding: 1rem 1.5rem;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-  color: #1f2933;
+  min-height: 100dvh;
 }
 
 .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 1rem;
-
-  h1 {
-    margin: 0;
-    font-size: 1.4rem;
-  }
-
-  .actions {
-    margin-left: auto;
-    display: flex;
-    gap: 0.5rem;
-  }
+  gap: var(--space-4);
+  min-height: var(--header-height);
+  padding: var(--space-2) var(--space-6);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
 }
 
-button {
-  padding: 0.4rem 0.9rem;
-  border: 1px solid #9aa5b1;
-  border-radius: 4px;
-  background: #fff;
-  cursor: pointer;
-
-  &.primary {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: #fff;
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: var(--text-lg);
 }
 
-.status {
-  margin: 0 0 1rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 4px;
-  background: #eef2f7;
-
-  &.success {
-    background: #e3f7ea;
-  }
-
-  &.error {
-    background: #fde8e8;
-    color: #9b1c1c;
-  }
-}
-
-.layout {
+.brand-mark {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22rem;
-  gap: 1.5rem;
-  align-items: start;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
-.summary {
-  margin: 0 0 0.5rem;
-  color: #52606d;
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
-@media (max-width: 960px) {
-  .layout {
-    grid-template-columns: 1fr;
+.progress.indeterminate {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress.indeterminate > i {
+  position: absolute;
+  width: 40%;
+  animation: indeterminate-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes indeterminate-slide {
+  0% {
+    left: -40%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+@media (max-width: 720px) {
+  .copy-label {
+    display: none;
   }
 }

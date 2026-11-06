@@ -17,7 +17,6 @@
     }
   ],
   "ignoreFiles": [
-    "src/app/app.scss",
     "src/app/components/settings-panel/settings-panel.scss",
     "src/app/components/calendar-grid/calendar-grid.scss",
     "src/app/components/week-selector/week-selector.scss"

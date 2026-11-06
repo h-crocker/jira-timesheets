@@ -1,0 +1,10 @@
+<nav class="week-nav" aria-label="Week">
+  <button type="button" class="icon-btn" aria-label="Previous week" (click)="onPrev()">
+    <app-icon name="left" />
+  </button>
+  <h1 class="week-label">{{ weekLabel() }}</h1>
+  <button type="button" class="icon-btn" aria-label="Next week" (click)="onNext()">
+    <app-icon name="right" />
+  </button>
+  <button type="button" class="btn btn-ghost btn-sm" (click)="onThisWeek()">This week</button>
+</nav>

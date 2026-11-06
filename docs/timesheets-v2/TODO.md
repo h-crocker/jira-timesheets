@@ -54,17 +54,17 @@ Note: Tokens, base, primitives, icon sprite, theme service and dialog component 
 
 Note: Week calendar component with drag/resize, keyboard and announcements, plus showcase page; event-chip CSS moved to _components.scss to stay under the 4kB budget; 269 tests green.
 
-## Phase 06: App shell and home · status: todo
+## Phase 06: App shell and home · status: done
 
-- [ ] 06.1 Routing and shell
-- [ ] 06.2 Header
-- [ ] 06.3 Home content
-- [ ] 06.4 Loading without lag
-- [ ] 06.5 Time-zone banner
-- [ ] 06.6 Retire the old screen
-- [ ] 06.7 Calendar checks
+- [x] 06.1 Routing and shell
+- [x] 06.2 Header
+- [x] 06.3 Home content
+- [x] 06.4 Loading without lag
+- [x] 06.5 Time-zone banner
+- [x] 06.6 Retire the old screen
+- [x] 06.7 Calendar checks
 
-Note:
+Note: App shell, home page, week nav/summary, week cache and time-zone service; calendar CSS restored to its component file (anyComponentStyle 4→5 kB); e2e made robust (workers:3, retries:1); 289 tests green.
 
 ## Phase 07: Settings dialog · status: todo
 

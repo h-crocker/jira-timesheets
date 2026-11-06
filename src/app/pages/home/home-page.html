@@ -1,0 +1,81 @@
+@if (credentials() === null) {
+  <main class="page">
+    <section class="card empty-state">
+      <app-icon name="plug" />
+      <h2>Connect to Jira to see your week</h2>
+      <p class="muted">Your Jira site, email and API token stay in this browser.</p>
+      <button type="button" class="btn btn-primary btn-lg">Open settings</button>
+    </section>
+  </main>
+} @else {
+  <main class="page">
+    @if (timeZoneBanner()) {
+      <div class="banner banner-warning" role="status">
+        <app-icon name="alert" />
+        <div>
+          <strong>
+            Your browser is on {{ timeZoneBanner()!.browserTz }} but Jira uses
+            {{ timeZoneBanner()!.jiraTz }}.
+          </strong>
+          <div class="muted">
+            @if (timeZoneBanner()!.same) {
+              Times match this week, so nothing is wrong.
+            } @else {
+              Worklogs near midnight may show on a different day in Jira.
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <app-week-summary
+      [days]="calendarDays()"
+      [targetMinutes]="calendarTargetMinutes()"
+      (start)="startTimesheet()"
+    />
+
+    <section class="card cal-card" aria-label="Worklogs in Jira">
+      <div class="cal-scroll">
+        <app-week-calendar
+          [weekStart]="weekStart()"
+          [items]="calendarItems()"
+          [settings]="calendarSettings()"
+          [today]="today()"
+          (itemClicked)="onItemClicked($event)"
+        />
+      </div>
+    </section>
+    <div class="legend">
+      <span style="--ev-bg: var(--ev-logged-bg); --ev-border: var(--ev-logged-border)"
+        ><i></i>Logged in Jira</span
+      >
+      <span
+        >Click a worklog to see its details. Change worklogs in
+        <strong>Do my timesheet</strong>.</span
+      >
+    </div>
+  </main>
+}
+
+<app-dialog
+  [open]="dialogOpen()"
+  [heading]="selectedWorklog()?.issueKey ?? ''"
+  size="sm"
+  (closed)="onDialogClosed()"
+>
+  <div dialog-body>
+    @if (selectedWorklog()) {
+      <p>
+        {{ selectedWorklog()!.issueKey }}:
+        {{ selectedWorklog()!.comment ?? selectedWorklog()!.issueKey }}
+      </p>
+      <p>{{ selectedDayTime() }}</p>
+      <p>{{ selectedDuration() }}</p>
+    }
+  </div>
+  <div dialog-footer>
+    @if (selectedWorklog()) {
+      <a [href]="jiraBrowseUrl()" target="_blank" rel="noopener">Open in Jira</a>
+    }
+  </div>
+</app-dialog>

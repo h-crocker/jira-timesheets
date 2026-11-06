@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+
+.week-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  flex-wrap: wrap;
+}
+
+.week-summary-figures {
+  display: grid;
+  gap: var(--space-2);
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.week-total {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.week-total strong {
+  color: var(--text);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  margin-right: var(--space-1);
+}
+
+.week-summary-status {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

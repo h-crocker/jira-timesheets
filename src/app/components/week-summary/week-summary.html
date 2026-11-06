@@ -1,0 +1,18 @@
+<section class="card week-summary" aria-label="This week">
+  <div class="week-summary-figures">
+    <div class="week-total">
+      <strong>{{ totalText() }}</strong> of {{ targetText() }} logged
+    </div>
+    <div class="progress" aria-hidden="true">
+      <i [style.width.%]="progressPercent()"></i>
+    </div>
+    <div class="week-summary-status">
+      @for (badge of badges(); track badge.text) {
+        <span [class]="badge.className">{{ badge.text }}</span>
+      }
+    </div>
+  </div>
+  <button type="button" class="btn btn-primary btn-lg" (click)="start.emit()">
+    Do my timesheet
+  </button>
+</section>

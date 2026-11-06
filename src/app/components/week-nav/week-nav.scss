@@ -1,0 +1,26 @@
+:host {
+  display: contents;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline: auto;
+}
+
+.week-label {
+  min-width: 13ch;
+  text-align: center;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .week-nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+}

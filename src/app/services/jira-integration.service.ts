@@ -160,6 +160,13 @@ export class JiraIntegrationService {
     this.accountId = null;
   }
 
+  /** The current user's time zone from the Jira profile. */
+  async getCurrentUserTimeZone(): Promise<string> {
+    const client = this.getClient();
+    const user = await client.myself.getCurrentUser();
+    return user.timeZone ?? '';
+  }
+
   /** Copies of the automatic worklogs that syncs of this week replaced. */
   async fetchReplaced(weekStart: Date): Promise<JiraWorklog[]> {
     const client = this.getClient();
