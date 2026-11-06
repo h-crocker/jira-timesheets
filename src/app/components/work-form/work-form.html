@@ -1,0 +1,78 @@
+<form
+  class="row"
+  novalidate
+  [attr.aria-label]="editing() ? 'Edit work' : 'Add work'"
+  (submit)="submit($event)"
+>
+  <div class="field-grid">
+    <div class="field">
+      <label [for]="id + '-kind'">Kind</label
+      ><select #kind class="select" [id]="id + '-kind'" (change)="onKind($event)">
+        @for (kind of kinds; track kind) {
+          <option [value]="kind" [selected]="kind === value().kind">{{ kind }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label [for]="id + '-day'">Day</label
+      ><select class="select" [id]="id + '-day'" (change)="onText('date', $event)">
+        @for (day of dayOptions(); track day.date) {
+          <option [value]="day.date" [selected]="day.date === value().date">{{ day.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label [for]="id + '-from'">From</label
+      ><input
+        class="input"
+        [id]="id + '-from'"
+        type="time"
+        step="900"
+        [class.is-invalid]="errors().time !== null"
+        [value]="value().from"
+        (input)="onText('from', $event)"
+      />
+    </div>
+    <div class="field">
+      <label [for]="id + '-to'">To</label
+      ><input
+        class="input"
+        [id]="id + '-to'"
+        type="time"
+        step="900"
+        [class.is-invalid]="errors().time !== null"
+        [value]="value().to"
+        (input)="onText('to', $event)"
+      />
+    </div>
+  </div>
+  @if (errors().time; as message) {
+    <span class="field-error">{{ message }}</span>
+  }
+  <div class="field-grid">
+    <app-ticket-input
+      label="Ticket"
+      [value]="value().issueKey"
+      [options]="tickets()"
+      [error]="errors().ticket"
+      (valueChange)="patch({ issueKey: $event })"
+    />
+    <div class="field">
+      <label [for]="id + '-desc'">Description</label
+      ><input
+        class="input"
+        [id]="id + '-desc'"
+        placeholder="What was it?"
+        [value]="value().description"
+        (input)="onText('description', $event)"
+      />
+    </div>
+  </div>
+  @if (shownError(); as message) {
+    <span class="field-error" role="alert">{{ message }}</span>
+  }
+  <div class="form-actions">
+    <button type="button" class="btn btn-sm" (click)="cancelled.emit()">Cancel</button
+    ><button type="submit" class="btn btn-sm btn-primary">{{ editing() ? 'Save' : 'Add' }}</button>
+  </div>
+</form>

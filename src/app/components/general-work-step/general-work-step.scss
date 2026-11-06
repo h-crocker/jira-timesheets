@@ -1,0 +1,18 @@
+:host {
+  display: block;
+}
+
+// An entry's text opens it for editing: a button that looks like the row's text.
+.row-edit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-edit:hover .row-title {
+  color: var(--accent);
+}

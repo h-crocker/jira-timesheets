@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { By } from '@angular/platform-browser';
+import { WeekCalendarComponent } from '../../components/week-calendar/week-calendar';
 import type { JiraWorklog } from '../../models/domain';
 import { EvidenceService, type WeekEvidence } from '../../services/evidence.service';
 import { SettingsService } from '../../services/settings.service';
@@ -45,6 +47,7 @@ function evidence(overrides: Partial<WeekEvidence['status']> = {}): WeekEvidence
     unlinkedPulls: [],
     events: [],
     messages: [],
+    messageKeys: new Set(),
     status: {
       jira: { state: 'done' },
       github: { state: 'done' },
@@ -266,6 +269,66 @@ describe('WizardPage', () => {
     expect(current(el)).toBe('General work');
     expect(TestBed.inject(SettingsService).settings().meetingMappings).toMatchObject([
       { seriesId: 'series-standup', subject: 'Daily stand-up', issueKey: 'OPS-12' },
+    ]);
+  });
+
+  it('adds other work in step 3 with the form, or by drawing on the preview', async () => {
+    TestBed.inject(SettingsService).updateSettings({ generalIssueKey: 'GEN-1' });
+    const { el, click, harness } = await open();
+    await click('.step[aria-label="General work"]');
+    expect(el.querySelector('h2')?.textContent).toBe('What else did you do?');
+    const input = (label: string) => {
+      const id = Array.from(el.querySelectorAll('app-work-form label'))
+        .find((l) => l.textContent?.trim() === label)
+        ?.getAttribute('for');
+      return el.querySelector(`#${id}`) as HTMLInputElement | HTMLSelectElement;
+    };
+    const set = async (label: string, value: string) => {
+      const field = input(label);
+      field.value = value;
+      field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input'));
+      await harness.fixture.whenStable();
+    };
+
+    // Overlapping the worklog (Tue 10:00–11:00): not added.
+    await click('app-general-work-step .btn', 'Add work');
+    await set('Day', '2026-11-03');
+    await set('From', '10:30');
+    await set('To', '11:30');
+    await click('app-work-form .btn-primary', 'Add');
+    expect(el.querySelector('app-work-form [role=alert]')?.textContent?.trim()).toBe(
+      'Overlaps WEB-142 at 10:00–11:00',
+    );
+    await set('From', '14:00');
+    await set('To', '15:00');
+    await set('Description', 'Security training');
+    await click('app-work-form .btn-primary', 'Add');
+    expect(el.querySelector('app-work-form')).toBeNull();
+    expect(el.querySelector('app-general-work-step .row-title')?.textContent).toBe(
+      'Security training',
+    );
+    expect(el.querySelectorAll('.cal-event.ev-general')).toHaveLength(1);
+
+    // Drawing a block opens the form with its day and times.
+    const calendar = harness.fixture.debugElement.query(By.directive(WeekCalendarComponent));
+    expect(calendar.componentInstance.creatable()).toBe(true);
+    calendar.componentInstance.rangeSelected.emit({
+      start: new Date(2026, 10, 5, 16, 30),
+      end: new Date(2026, 10, 5, 17),
+    });
+    await harness.fixture.whenStable();
+    expect(input('Day').value).toBe('2026-11-05');
+    expect(input('From').value).toBe('16:30');
+    expect(input('To').value).toBe('17:00');
+    expect((el.querySelector('app-work-form .input[list]') as HTMLInputElement).value).toBe(
+      'GEN-1',
+    );
+    await click('app-work-form .btn-primary', 'Add');
+    expect(el.querySelectorAll('.cal-event.ev-general')).toHaveLength(2);
+    await new Promise((resolve) => setTimeout(resolve, SAVE_DELAY_MS));
+    expect(storedDraft('2026-11-02')?.otherWork.map((e) => e.kind)).toEqual([
+      'Training',
+      'Training',
     ]);
   });
 });

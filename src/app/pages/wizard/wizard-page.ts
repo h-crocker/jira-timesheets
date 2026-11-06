@@ -2,6 +2,11 @@ import { Component, DestroyRef, computed, effect, inject, signal, untracked } fr
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Dialog } from '../../components/dialog/dialog';
+import {
+  type BurstIncludeChange,
+  type BurstTicketChange,
+  GeneralWorkStep,
+} from '../../components/general-work-step/general-work-step';
 import { Icon } from '../../components/icon/icon';
 import {
   MeetingsStep,
@@ -12,6 +17,7 @@ import {
 import { TimeOffStep, type TimeOffChange } from '../../components/time-off-step/time-off-step';
 import {
   type CalendarItemChange,
+  type CalendarRange,
   WeekCalendarComponent,
 } from '../../components/week-calendar/week-calendar';
 import { formatWeekLabel } from '../../components/week-nav/week-label';
@@ -19,6 +25,12 @@ import { WizardStepper } from '../../components/wizard-stepper/wizard-stepper';
 import { EVIDENCE_SOURCES, type EvidenceSource } from '../../services/evidence.service';
 import { parseDateKey, startOfWeek, weekKey } from '../../services/schedule-time';
 import { SettingsService } from '../../services/settings.service';
+import {
+  type WorkFormValue,
+  formFromEntry,
+  formFromRange,
+  newWorkForm,
+} from '../../wizard/other-work';
 import { timeOffDays } from '../../wizard/time-off-days';
 import type { LeaveComment, WizardStep } from '../../wizard/wizard-draft';
 import { WizardStore } from '../../wizard/wizard-store';
@@ -67,7 +79,15 @@ function weekFromKey(key: string | null): Date {
 /** The timesheet wizard for one week (D2): header, step panel and live preview. */
 @Component({
   selector: 'app-wizard-page',
-  imports: [Dialog, Icon, MeetingsStep, TimeOffStep, WeekCalendarComponent, WizardStepper],
+  imports: [
+    Dialog,
+    GeneralWorkStep,
+    Icon,
+    MeetingsStep,
+    TimeOffStep,
+    WeekCalendarComponent,
+    WizardStepper,
+  ],
   providers: [WizardStore],
   templateUrl: './wizard-page.html',
   styleUrl: './wizard-page.scss',
@@ -95,6 +115,12 @@ export class WizardPage {
   });
 
   readonly outlookLoaded = computed(() => this.store.status().outlook.state === 'done');
+  readonly teamsLoaded = computed(() => this.store.status().teams.state === 'done');
+
+  /** Step 3's work form: its starting values while open, else null. */
+  readonly workForm = signal<WorkFormValue | null>(null);
+  /** Why the work form's last submission wasn't added. */
+  readonly workFormError = signal<string | null>(null);
 
   /** The loading checklist: shown while anything loads or has failed. */
   readonly checklist = computed(() => {
@@ -199,12 +225,66 @@ export class WizardPage {
     this.store.setMeeting(change.id, { remember: change.remember });
   }
 
+  protected onIncludeBurst(change: BurstIncludeChange): void {
+    this.store.setBurst(change.id, { include: change.include });
+  }
+
+  protected onBurstTicket(change: BurstTicketChange): void {
+    this.store.setBurst(change.id, { issueKey: change.issueKey });
+  }
+
+  protected addWork(): void {
+    const settings = this.settings();
+    this.openWorkForm(
+      newWorkForm(this.store.workDays(), new Date(), settings.startTime, settings.generalIssueKey),
+    );
+  }
+
+  protected editWork(id: string): void {
+    const entry = this.store.draft().otherWork.find((e) => e.id === id);
+    if (entry !== undefined) this.openWorkForm(formFromEntry(entry));
+  }
+
+  protected removeWork(id: string): void {
+    this.store.removeOtherWork(id);
+    if (this.workForm()?.id === id) this.closeWorkForm();
+  }
+
+  protected submitWork(value: WorkFormValue): void {
+    const error = this.store.saveOtherWork(value);
+    if (error === null) this.closeWorkForm();
+    else this.workFormError.set(error);
+  }
+
+  protected closeWorkForm(): void {
+    this.workForm.set(null);
+    this.workFormError.set(null);
+  }
+
+  /** A block drawn on the preview in step 3 opens the work form with its day and times. */
+  protected onRangeSelected(range: CalendarRange): void {
+    if (this.step() !== 3) return;
+    this.openWorkForm(formFromRange(range, this.settings().generalIssueKey));
+  }
+
+  /** Clicking other work on the preview in step 3 edits it. */
+  protected onItemClicked(id: string): void {
+    if (this.step() === 3 && id.startsWith('other:')) this.editWork(id.slice('other:'.length));
+  }
+
   protected onItemChanged(change: CalendarItemChange): void {
     this.store.moveItem(change);
   }
 
   protected onItemDelete(id: string): void {
     this.store.deleteItem(id);
+    const editing = this.workForm()?.id ?? null;
+    if (editing !== null && id === `other:${editing}`) this.closeWorkForm();
+  }
+
+  private openWorkForm(value: WorkFormValue): void {
+    this.workForm.set(value);
+    this.workFormError.set(null);
   }
 
   protected retry(source: EvidenceSource): void {

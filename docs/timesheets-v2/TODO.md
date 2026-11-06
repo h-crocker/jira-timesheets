@@ -140,11 +140,11 @@ Note: Wizard page, stepper, per-week draft, evidence loading with source statuse
 
 Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket check and remembered tickets (D17); meetings editable in the preview; 625 tests green.
 
-## Phase 15: Step 3, General work · status: todo
+## Phase 15: Step 3, General work · status: done
 
-- [ ] 15.1 Teams bursts
-- [ ] 15.2 Other work
-- [ ] 15.3 The step
+- [x] 15.1 Teams bursts
+- [x] 15.2 Other work
+- [x] 15.3 The step
 
 Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket check and remembered tickets (D17); meetings editable in the preview; 625 tests green.
 
@@ -155,7 +155,7 @@ Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket ch
 - [ ] 16.3 The step
 - [ ] 16.4 Editing in the preview
 
-Note:
+Note: Teams bursts (D19, no message text, D7) and other work by form or by drawing; general items editable in the preview; 676 tests green.
 
 ## Phase 17: Step 5, Review and save · status: todo
 

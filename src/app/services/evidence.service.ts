@@ -42,6 +42,8 @@ export interface WeekEvidence {
   events: CalendarEventInfo[];
   /** Teams messages you sent over the timeline. */
   messages: SentMessage[];
+  /** The keys named in those messages that Jira knows: the messages that name a ticket. */
+  messageKeys: ReadonlySet<string>;
   status: Record<EvidenceSource, SourceStatus>;
 }
 
@@ -60,6 +62,7 @@ function emptyEvidence(): WeekEvidence {
     unlinkedPulls: [],
     events: [],
     messages: [],
+    messageKeys: new Set(),
     status: { jira: loading, github: loading, outlook: loading, teams: loading },
   };
 }
@@ -173,7 +176,12 @@ export class EvidenceService {
     if (!(await this.microsoftConnected(weekStart, 'teams'))) return;
     await this.run(weekStart, 'teams', async () => {
       const { from, to } = timeline(weekStart);
-      return { messages: await this.graph.fetchSentMessages(from, to) };
+      const messages = await this.graph.fetchSentMessages(from, to);
+      // Checked here, as GitHub's are, so step 3 shows its bursts once, not before and after.
+      const messageKeys = await this.knownKeys([
+        ...new Set(messages.flatMap((message) => message.issueKeys)),
+      ]);
+      return { messages, messageKeys };
     });
   }
 

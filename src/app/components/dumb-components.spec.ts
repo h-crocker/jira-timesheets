@@ -10,6 +10,11 @@ describe('display components', () => {
     'week-summary',
     'segmented',
     'ticket-input',
+    'wizard-stepper',
+    'time-off-step',
+    'meetings-step',
+    'work-form',
+    'general-work-step',
   ];
 
   for (const dir of dirs) {

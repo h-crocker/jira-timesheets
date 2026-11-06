@@ -60,15 +60,22 @@
             />
           }
           @case (3) {
-            <div class="stack">
-              <div class="wizard-panel-head">
-                <h2>What else did you do?</h2>
-                <p>
-                  Chats with no ticket mentioned, training, support, admin. Drag on the calendar to
-                  add a block.
-                </p>
-              </div>
-            </div>
+            <app-general-work-step
+              [bursts]="store.burstStep()"
+              [entries]="store.otherWorkRows()"
+              [options]="store.generalTicketOptions()"
+              [loaded]="teamsLoaded()"
+              [days]="store.workDays()"
+              [form]="workForm()"
+              [formError]="workFormError()"
+              (includeChange)="onIncludeBurst($event)"
+              (ticketChange)="onBurstTicket($event)"
+              (addWork)="addWork()"
+              (editWork)="editWork($event)"
+              (removeWork)="removeWork($event)"
+              (workSubmitted)="submitWork($event)"
+              (workCancelled)="closeWorkForm()"
+            />
           }
           @case (4) {
             <div class="stack">
@@ -165,6 +172,9 @@
           [today]="today()"
           [compact]="true"
           [editable]="store.previewEditable()"
+          [creatable]="store.previewCreatable()"
+          (itemClicked)="onItemClicked($event)"
+          (rangeSelected)="onRangeSelected($event)"
           (itemChanged)="onItemChanged($event)"
           (itemDeleteRequested)="onItemDelete($event)"
         />

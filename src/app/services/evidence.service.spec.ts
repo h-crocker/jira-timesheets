@@ -98,6 +98,21 @@ describe('EvidenceService', () => {
     expect(graph.fetchEvents).toHaveBeenCalledWith(WEEK, new Date(2026, 10, 9));
   });
 
+  it('checks the keys Teams messages name against Jira', async () => {
+    const { service, graph, jira } = setup({});
+    const messages = [
+      { id: 'm1', chatId: 'c', at: new Date(2026, 10, 3, 10), issueKeys: ['WEB-142', 'NOPE-1'] },
+      { id: 'm2', chatId: 'c', at: new Date(2026, 10, 3, 11), issueKeys: ['WEB-142'] },
+    ];
+    graph.fetchSentMessages.mockResolvedValue(messages);
+    const week = service.week(WEEK);
+    await settle();
+
+    expect(week().messages).toEqual(messages);
+    expect([...week().messageKeys]).toEqual(['WEB-142']);
+    expect(jira.fetchIssueSummaries).toHaveBeenCalledWith(['WEB-142', 'NOPE-1']);
+  });
+
   it('caches a week for the session and reloads on request', async () => {
     const { service, jira } = setup({});
     service.week(WEEK);

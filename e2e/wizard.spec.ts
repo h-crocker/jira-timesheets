@@ -21,6 +21,16 @@ async function useMocksWithLeave(page: Page): Promise<void> {
   });
 }
 
+/** The mocks, with a general work ticket set in settings. */
+async function useMocksWithGeneral(page: Page): Promise<void> {
+  await useMocks(page);
+  await page.addInitScript(() => {
+    const key = 'jira-timesheets:settings';
+    const settings = JSON.parse(localStorage.getItem(key) ?? '{}');
+    localStorage.setItem(key, JSON.stringify({ ...settings, generalIssueKey: 'GWP-100' }));
+  });
+}
+
 async function openWizard(page: Page): Promise<void> {
   await page.goto(`/week/${thisWeekKey()}/timesheet`);
   await expect(page.getByRole('heading', { name: 'Any time off this week?' })).toBeVisible();
@@ -176,5 +186,76 @@ test.describe('Wizard', () => {
     await expect(page.getByText("Teams isn't connected")).toBeVisible();
     await page.getByRole('button', { name: 'Open settings' }).click();
     await expect(page.locator('dialog.dialog[open]')).toBeVisible();
+  });
+
+  test('step 3 logs a Teams burst and adds other work by form and by drawing', async ({ page }) => {
+    await useMocksWithGeneral(page);
+    await openWizard(page);
+    await page.getByRole('button', { name: 'General work', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
+    const step = page.locator('app-general-work-step');
+    const preview = page.locator('.wizard-preview');
+
+    // The mock's burst of six quick messages, unticked until you tick it (D19).
+    const burst = step.locator('.row', { hasText: '6 messages in 1 chat' });
+    await expect(burst).toContainText('no ticket mentioned');
+    const tick = burst.getByRole('checkbox');
+    await expect(tick).not.toBeChecked();
+    await expect(preview.locator('.ev-general')).toHaveCount(0);
+    await tick.check();
+    await expect(burst.getByRole('combobox')).toHaveValue('GWP-100');
+    await expect(preview.getByRole('button', { name: /^GWP-100 Teams chats, Wed/ })).toHaveCount(1);
+    await checkScreen(page);
+
+    // Training by the form: an overlap is refused, then it goes in where it's free.
+    await step.getByRole('button', { name: 'Add work' }).click();
+    const form = step.locator('app-work-form');
+    await expect(form.getByLabel('Kind')).toBeFocused();
+    await form.getByLabel('Kind').selectOption('Training');
+    await form.getByLabel('Day').selectOption({ index: 3 }); // Thursday
+    await form.getByLabel('From').fill('09:00');
+    await form.getByLabel('To').fill('10:00');
+    await form.getByLabel('Description').fill('Security training');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await expect(form.getByRole('alert')).toHaveText('Overlaps Daily stand-up at 09:30–09:45');
+    await checkScreen(page);
+    await form.getByLabel('From').fill('15:00');
+    await form.getByLabel('To').fill('16:00');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await expect(form).toHaveCount(0);
+    await expect(step.getByRole('button', { name: /^Edit Security training, Thu/ })).toBeVisible();
+    await expect(
+      preview.getByRole('button', { name: /^GWP-100 Training: Security training, Thu 15:00/ }),
+    ).toHaveCount(1);
+
+    // Drawing Wednesday 15:00–16:00 on the preview (48px an hour from 08:00) opens the form.
+    const HOUR_PX = 48;
+    const wednesday = preview.locator('.cal-col').nth(2);
+    await wednesday.evaluate((element) =>
+      element.scrollIntoView({ block: 'center', inline: 'nearest' }),
+    );
+    const box = await wednesday.boundingBox();
+    if (box === null) throw new Error('No Wednesday column');
+    const x = box.x + box.width / 2;
+    const y = box.y + HOUR_PX * 7 + 1;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + HOUR_PX, { steps: 10 });
+    await page.mouse.up();
+    await expect(form.getByLabel('From')).toHaveValue('15:00');
+    await expect(form.getByLabel('To')).toHaveValue('16:00');
+    await expect(form.getByLabel('Day').locator('option:checked')).toHaveText(/^Wed /);
+    await form.getByLabel('Kind').selectOption('Support');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await expect(form).toHaveCount(0);
+    await expect(
+      preview.getByRole('button', { name: /^GWP-100 Support, Wed 15:00 to 16:00/ }),
+    ).toHaveCount(1);
+    await checkScreen(page);
+
+    // Only times and counts are kept: no message text in the page or the draft (D7).
+    await expect(page.locator('body')).not.toContainText('Checking the build');
+    const stored = await page.evaluate(() => JSON.stringify(localStorage));
+    expect(stored).not.toContain('Checking the build');
   });
 });

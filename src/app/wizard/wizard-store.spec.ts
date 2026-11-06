@@ -40,6 +40,7 @@ function evidence(outlook: 'loading' | 'done'): WeekEvidence {
     unlinkedPulls: [],
     events: outlook === 'done' ? [friday] : [],
     messages: [],
+    messageKeys: new Set(),
     status: {
       jira: { state: 'done' },
       github: { state: 'not-connected' },
@@ -361,5 +362,166 @@ describe('WizardStore meetings', () => {
     expect(all(store).map((row) => [row.id, row.issueKey, row.remembered])).toEqual([
       ['standup-2', 'OPS-12', true],
     ]);
+  });
+});
+
+describe('WizardStore general work', () => {
+  const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m);
+  const msg = (id: string, time: Date, chatId = 'c1', issueKeys: string[] = []) => ({
+    id,
+    chatId,
+    at: time,
+    issueKeys,
+  });
+
+  // Tuesday: the worklog is 10:00–11:30 and stand-up 09:30–09:45.
+  const standup: CalendarEventInfo = {
+    ...friday,
+    id: 'standup',
+    subject: 'Daily stand-up',
+    start: at(3, 9, 30),
+    end: at(3, 9, 45),
+    showAs: 'busy',
+    response: 'accepted',
+  };
+  const messages = [
+    msg('m1', at(4, 14, 2), 'c1'),
+    msg('m2', at(4, 14, 11), 'c2'),
+    msg('m3', at(3, 10, 5), 'c1', ['WEB-142']),
+    msg('m4', at(3, 10, 10), 'c1'),
+  ];
+
+  function setupGeneral() {
+    const week = signal<WeekEvidence>({
+      ...evidence('done'),
+      events: [standup],
+      messages,
+      messageKeys: new Set(['WEB-142']),
+      status: { ...evidence('done').status, teams: { state: 'done' } },
+    });
+    const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }],
+    });
+    TestBed.inject(SettingsService).updateSettings({ generalIssueKey: 'GEN-1' });
+    const store = TestBed.inject(WizardStore);
+    store.open(WEEK);
+    return { store };
+  }
+
+  const general = (store: WizardStore) =>
+    store.previewItems().filter((item) => item.kind === 'general');
+  const form = (extra = {}) => ({
+    id: null,
+    kind: 'Training' as const,
+    date: '2026-11-03',
+    from: '15:00',
+    to: '16:00',
+    issueKey: 'TRAIN-3',
+    description: 'Security training',
+    ...extra,
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('lists Teams bursts unticked, leaving out messages naming a ticket', () => {
+    const { store } = setupGeneral();
+    expect(
+      store.burstStep().map((row) => [row.id, row.title, row.meta, row.ticked, row.issueKey]),
+    ).toEqual([
+      ['b-m4', 'Tue 10:00–10:15', '1 message in 1 chat · overlaps logged work', false, 'GEN-1'],
+      ['b-m1', 'Wed 13:45–14:30', '2 messages in 2 chats, no ticket mentioned', false, 'GEN-1'],
+    ]);
+  });
+
+  it('logs a ticked burst as general work from step 3, and keeps only the answer', () => {
+    const { store } = setupGeneral();
+    store.goTo(3);
+    expect(general(store)).toEqual([]);
+    store.setBurst('b-m1', { include: true });
+    expect(general(store).map((item) => [item.id, item.issueKey, item.title])).toEqual([
+      ['teams:b-m1:0', 'GEN-1', 'Teams chats'],
+    ]);
+    store.setBurst('b-m4', { include: true });
+    expect(general(store)).toHaveLength(1);
+
+    vi.advanceTimersByTime(SAVE_DELAY_MS);
+    const saved = localStorage.getItem(draftStorageKey(KEY)) ?? '';
+    expect(JSON.parse(saved).bursts['b-m1']).toEqual({ include: true, issueKey: 'GEN-1' });
+    // Only times and counts: nothing about the messages is stored.
+    expect(saved).not.toContain('m2');
+    expect(saved).not.toContain('c2');
+  });
+
+  it('adds, edits and removes other work, refusing overlaps', () => {
+    const { store } = setupGeneral();
+    store.goTo(3);
+    expect(store.saveOtherWork(form({ from: '09:00', to: '10:00' }))).toBe(
+      'Overlaps Daily stand-up at 09:30–09:45',
+    );
+    expect(store.saveOtherWork(form({ from: '11:00', to: '12:00' }))).toBe(
+      'Overlaps WEB-142 Checkout address validation at 10:00–11:30',
+    );
+    expect(store.draft().otherWork).toEqual([]);
+
+    expect(store.saveOtherWork(form())).toBeNull();
+    expect(store.otherWorkRows()).toEqual([
+      { id: 'w1', title: 'Security training', time: 'Tue 15:00–16:00', issueKey: 'TRAIN-3' },
+    ]);
+    expect(general(store).map((item) => [item.id, item.title])).toEqual([
+      ['other:w1', 'Training: Security training'],
+    ]);
+    // Another entry can't overlap it; the entry itself can be edited where it is.
+    expect(store.saveOtherWork(form({ from: '15:30', to: '16:30', description: '' }))).toBe(
+      'Overlaps Training: Security training at 15:00–16:00',
+    );
+    expect(store.saveOtherWork(form({ id: 'w1', to: '16:30', kind: 'Admin' }))).toBeNull();
+    expect(store.otherWorkRows()[0].time).toBe('Tue 15:00–16:30');
+    expect(store.draft().otherWork[0].kind).toBe('Admin');
+
+    // A ticked burst is taken time too.
+    store.setBurst('b-m1', { include: true });
+    expect(store.saveOtherWork(form({ date: '2026-11-04', from: '14:00', to: '15:00' }))).toBe(
+      'Overlaps Teams chats at 13:45–14:30',
+    );
+
+    store.removeOtherWork('w1');
+    expect(store.draft().otherWork).toEqual([]);
+  });
+
+  it('lets you draw, drag and delete general work in step 3 only', () => {
+    const { store } = setupGeneral();
+    store.setBurst('b-m1', { include: true });
+    store.saveOtherWork(form());
+    store.goTo(2);
+    expect(store.previewCreatable()).toBe(false);
+    expect(general(store)).toEqual([]);
+
+    store.goTo(3);
+    expect(store.previewEditable()).toBe(true);
+    expect(store.previewCreatable()).toBe(true);
+    expect(
+      store
+        .previewItems()
+        .filter((item) => item.editable)
+        .map((item) => item.id),
+    ).toEqual(['teams:b-m1:0', 'other:w1']);
+
+    store.moveItem({ id: 'teams:b-m1:0', start: at(4, 15), end: at(4, 15, 30) });
+    store.moveItem({ id: 'other:w1', start: at(3, 16), end: at(3, 17) });
+    store.moveItem({ id: 'meeting:standup:0', start: at(3, 8), end: at(3, 9) });
+    expect(Object.keys(store.draft().overrides)).toEqual(['teams:b-m1:0']);
+    expect(store.otherWorkRows()[0].time).toBe('Tue 16:00–17:00');
+    expect(general(store).find((item) => item.id === 'teams:b-m1:0')?.start).toEqual(at(4, 15));
+
+    store.deleteItem('teams:b-m1:0');
+    expect(store.draft().bursts['b-m1'].include).toBe(false);
+    store.deleteItem('other:w1');
+    expect(store.draft().otherWork).toEqual([]);
+    expect(general(store)).toEqual([]);
   });
 });

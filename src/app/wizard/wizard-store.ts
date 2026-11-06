@@ -11,6 +11,7 @@ import { JiraIntegrationService } from '../services/jira-integration.service';
 import { rememberMapping } from '../services/meeting-mappings';
 import { weekKey } from '../services/schedule-time';
 import { SettingsService } from '../services/settings.service';
+import { buildBursts, burstBlocks, burstRows, burstStepRows } from './bursts';
 import { existingWorklogItems, takenTime } from './existing-worklogs';
 import { buildLeaveBlocks, outOfOfficeSuggestions } from './leave';
 import {
@@ -23,6 +24,17 @@ import {
   meetingTicketOptions,
   ticketState,
 } from './meetings';
+import {
+  type TakenBlock,
+  type WorkFormValue,
+  entryFromForm,
+  nextWorkId,
+  otherWorkRows,
+  overlapMessage,
+  workComment,
+  workDays,
+  workInterval,
+} from './other-work';
 import { applyOverrides } from './overrides';
 import {
   type LeaveComment,
@@ -42,6 +54,14 @@ export const SAVE_DELAY_MS = 300;
 export const TICKET_CHECK_DELAY_MS = 400;
 
 const MEETING_ITEM = 'meeting:';
+const TEAMS_ITEM = 'teams:';
+const OTHER_ITEM = 'other:';
+
+/** The preview items each step lets you drag, resize and delete, by id prefix. */
+const EDITABLE_ITEMS: Record<number, string[]> = {
+  2: [MEETING_ITEM],
+  3: [TEAMS_ITEM, OTHER_ITEM],
+};
 
 const NOTHING_LOADED: WeekEvidence = {
   worklogs: null,
@@ -52,6 +72,7 @@ const NOTHING_LOADED: WeekEvidence = {
   unlinkedPulls: [],
   events: [],
   messages: [],
+  messageKeys: new Set(),
   status: {
     jira: { state: 'loading' },
     github: { state: 'loading' },
@@ -175,6 +196,58 @@ export class WizardStore {
     return applyOverrides(items, this.draft().overrides);
   });
 
+  /** Step 3's Teams bursts (D19), in the time existing worklogs, leave and meetings leave free. */
+  readonly burstRows = computed(() => {
+    const evidence = this.evidence();
+    const bursts = buildBursts(
+      evidence.messages,
+      (key) => evidence.messageKeys.has(key),
+      [
+        ...takenTime(this.existingItems()),
+        ...takenTime(this.leaveItems()),
+        ...takenTime(this.meetingItems()),
+      ],
+      this.settings(),
+      this.weekStart(),
+    );
+    return burstRows(bursts, this.draft().bursts, this.settings().generalIssueKey);
+  });
+
+  /** Step 3's bursts as shown, with ticket errors. */
+  readonly burstStep = computed(() => burstStepRows(this.burstRows(), this.ticketStateOf()));
+
+  /** Step 3's "Other work" list. */
+  readonly otherWorkRows = computed(() => otherWorkRows(this.draft().otherWork));
+
+  /** The days other work can be added on. */
+  readonly workDays = computed(() => workDays(this.weekStart(), this.settings().workDays));
+
+  /** 4. General work: ticked bursts and other work you added. */
+  readonly generalItems = computed<CalendarItem[]>(() => {
+    const draft = this.draft();
+    const bursts = burstBlocks(this.burstRows()).map((block): CalendarItem => ({
+      id: block.id,
+      issueKey: block.issueKey,
+      title: block.comment,
+      start: block.start,
+      end: block.end,
+      kind: 'general',
+      state: 'new',
+      editable: true,
+    }));
+    const other = draft.otherWork.map((entry): CalendarItem => ({
+      id: `${OTHER_ITEM}${entry.id}`,
+      issueKey: entry.issueKey,
+      title: workComment(entry.kind, entry.description),
+      start: new Date(entry.start),
+      end: new Date(entry.end),
+      kind: 'general',
+      state: 'new',
+      editable: true,
+    }));
+    return [...applyOverrides(bursts, draft.overrides), ...other];
+  });
+
   /** Tickets Jira knows (a summary, '' when not read) or doesn't (null). */
   private readonly knownTickets = computed<ReadonlyMap<string, string | null>>(() => {
     const evidence = this.evidence();
@@ -215,16 +288,28 @@ export class WizardStore {
     );
   });
 
-  /** Tickets of ticked meetings to ask Jira about. */
+  /** Tickets offered for general work: the general work ticket first, then those for meetings. */
+  readonly generalTicketOptions = computed(() => {
+    const general = this.settings().generalIssueKey;
+    const others = this.meetingTicketOptions().filter((option) => option.key !== general);
+    if (general === '') return others;
+    return [{ key: general, summary: this.knownTickets().get(general) ?? '' }, ...others];
+  });
+
+  /** Tickets of ticked meetings and bursts to ask Jira about. */
   private readonly ticketsToCheck = computed(() => {
     if (!this.canCheckTickets()) return [];
     const known = this.knownTickets();
     const logged = this.meetingBlocks().alreadyLogged;
-    const keys = this.meetingRows()
-      .days.flatMap((day) => day.rows)
-      .filter((row) => row.attended && !logged.has(row.id))
-      .map((row) => row.issueKey)
-      .filter((key) => looksLikeIssueKey(key) && !known.has(key));
+    const keys = [
+      ...this.meetingRows()
+        .days.flatMap((day) => day.rows)
+        .filter((row) => row.attended && !logged.has(row.id))
+        .map((row) => row.issueKey),
+      ...this.burstRows()
+        .filter((row) => row.ticked)
+        .map((row) => row.issueKey),
+    ].filter((key) => looksLikeIssueKey(key) && !known.has(key));
     return [...new Set(keys)];
   });
 
@@ -235,15 +320,24 @@ export class WizardStore {
       ...this.existingItems(),
       ...this.leaveItems(),
       ...(step >= 2 ? this.meetingItems() : []),
+      ...(step >= 3 ? this.generalItems() : []),
     ];
-    // In step 2 only meetings can be dragged, resized or deleted.
-    return step === 2
-      ? items.map((item) => (item.kind === 'meeting' ? item : { ...item, editable: false }))
-      : items;
+    // In steps 2 and 3 only that step's items can be dragged, resized or deleted.
+    const prefixes = EDITABLE_ITEMS[step];
+    return prefixes === undefined
+      ? items
+      : items.map((item) =>
+          prefixes.some((prefix) => item.id.startsWith(prefix))
+            ? item
+            : { ...item, editable: false },
+        );
   });
 
   /** Whether the preview can be edited on this step. */
-  readonly previewEditable = computed(() => this.step() === 2);
+  readonly previewEditable = computed(() => EDITABLE_ITEMS[this.step()] !== undefined);
+
+  /** Whether drawing on the preview adds a block: other work, in step 3. */
+  readonly previewCreatable = computed(() => this.step() === 3);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -342,17 +436,89 @@ export class WizardStore {
     this.change((draft) => ({ ...draft, meetings: { ...draft.meetings, [eventId]: answer } }));
   }
 
-  /** A preview item dragged or resized: only meetings, in step 2. */
+  /**
+   * A preview item dragged or resized: meetings in step 2, general work in step 3. Other work
+   * moves the entry itself; the rest keep the new times in `overrides`.
+   */
   moveItem(change: CalendarItemChange): void {
-    if (!this.previewEditable() || !change.id.startsWith(MEETING_ITEM)) return;
-    const times = { start: change.start.toISOString(), end: change.end.toISOString() };
-    this.change((draft) => ({ ...draft, overrides: { ...draft.overrides, [change.id]: times } }));
+    if (!this.canEdit(change.id)) return;
+    const start = change.start.toISOString();
+    const end = change.end.toISOString();
+    if (change.id.startsWith(OTHER_ITEM)) {
+      const id = change.id.slice(OTHER_ITEM.length);
+      this.change((draft) => ({
+        ...draft,
+        otherWork: draft.otherWork.map((entry) =>
+          entry.id === id ? { ...entry, start, end } : entry,
+        ),
+      }));
+      return;
+    }
+    this.change((draft) => ({
+      ...draft,
+      overrides: { ...draft.overrides, [change.id]: { start, end } },
+    }));
   }
 
-  /** A preview item deleted: for a meeting, in step 2, unticks the meeting. */
+  /**
+   * A preview item deleted: a meeting (step 2) or a Teams burst (step 3) is unticked, other work
+   * (step 3) removed.
+   */
   deleteItem(id: string): void {
-    if (!this.previewEditable() || !id.startsWith(MEETING_ITEM)) return;
-    this.setMeeting(id.slice(MEETING_ITEM.length, id.lastIndexOf(':')), { attended: false });
+    if (!this.canEdit(id)) return;
+    const owner = id.slice(id.indexOf(':') + 1, id.lastIndexOf(':'));
+    if (id.startsWith(MEETING_ITEM)) this.setMeeting(owner, { attended: false });
+    else if (id.startsWith(TEAMS_ITEM)) this.setBurst(owner, { include: false });
+    else if (id.startsWith(OTHER_ITEM)) this.removeOtherWork(id.slice(OTHER_ITEM.length));
+  }
+
+  /** Your answer for one Teams burst; the rest of it stays as shown. */
+  setBurst(burstId: string, change: Partial<WizardDraft['bursts'][string]>): void {
+    const row = this.burstRows().find((r) => r.id === burstId);
+    if (row === undefined) return;
+    const answer = { include: row.ticked, issueKey: row.issueKey, ...change };
+    this.change((draft) => ({ ...draft, bursts: { ...draft.bursts, [burstId]: answer } }));
+  }
+
+  /**
+   * Adds other work, or saves the entry being edited. Returns why it wasn't, when it overlaps
+   * time already taken: existing worklogs, leave, meetings, ticked bursts or other entries.
+   */
+  saveOtherWork(value: WorkFormValue): string | null {
+    const ownId = value.id === null ? null : `${OTHER_ITEM}${value.id}`;
+    const taken: TakenBlock[] = [
+      ...this.existingItems().filter((item) => item.state !== 'deleted'),
+      ...this.leaveItems(),
+      ...this.meetingItems(),
+      ...this.generalItems().filter((item) => item.id !== ownId),
+    ].map((item) => ({
+      title:
+        item.kind === 'logged'
+          ? `${item.issueKey} ${item.title}`.trim()
+          : item.title || item.issueKey,
+      start: item.start,
+      end: item.end,
+    }));
+    const overlap = overlapMessage(workInterval(value), taken);
+    if (overlap !== null) return overlap;
+    this.change((draft) => {
+      const entry = entryFromForm(value, value.id ?? nextWorkId(draft.otherWork));
+      const exists = draft.otherWork.some((e) => e.id === entry.id);
+      return {
+        ...draft,
+        otherWork: exists
+          ? draft.otherWork.map((e) => (e.id === entry.id ? entry : e))
+          : [...draft.otherWork, entry],
+      };
+    });
+    return null;
+  }
+
+  removeOtherWork(id: string): void {
+    this.change((draft) => ({
+      ...draft,
+      otherWork: draft.otherWork.filter((entry) => entry.id !== id),
+    }));
   }
 
   /** Forgets the week's answers and starts again. */
@@ -363,6 +529,11 @@ export class WizardStore {
     this.draft.set(freshDraft(key));
     this.saved.set(false);
     this.suggestionsPending.set(true);
+  }
+
+  /** Whether a preview item can be changed on this step. */
+  private canEdit(id: string): boolean {
+    return (EDITABLE_ITEMS[this.step()] ?? []).some((prefix) => id.startsWith(prefix));
   }
 
   /** Writes a pending change now. */
