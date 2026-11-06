@@ -1,0 +1,129 @@
+.cal {
+  --days: 5;
+  --cal-cols: var(--cal-gutter) repeat(var(--days), minmax(var(--cal-min-day), 1fr));
+  min-width: calc(var(--cal-gutter) + var(--days) * var(--cal-min-day));
+  user-select: none;
+}
+
+.cal-scroll {
+  overflow-x: auto;
+}
+
+.cal-compact {
+  --cal-hour: 48px;
+  --cal-min-day: 96px;
+}
+
+.cal-head {
+  display: grid;
+  grid-template-columns: var(--cal-cols);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--border);
+}
+
+.cal-day-head {
+  display: grid;
+  padding: var(--space-2) var(--space-3);
+  border-left: 1px solid var(--border);
+  min-width: 0;
+}
+
+.cal-day-head .cal-dow {
+  text-transform: uppercase;
+}
+
+.cal-day-head .cal-date {
+  font-size: var(--text-lg);
+}
+
+.cal-day-head.is-today .cal-date {
+  color: var(--accent);
+}
+
+.cal-day-total {
+  display: flex;
+  justify-content: space-between;
+}
+
+.cal-day-total.is-under {
+  color: var(--warning);
+}
+
+.cal-day-total.is-full {
+  color: var(--success);
+}
+
+.cal-day-total.is-over {
+  color: var(--danger);
+}
+
+.cal-meter {
+  height: 4px;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+
+.cal-meter > i {
+  display: block;
+  height: 100%;
+  background: var(--warning);
+}
+
+.cal-day-total.is-full + .cal-meter > i {
+  background: var(--success);
+}
+
+.cal-day-total.is-over + .cal-meter > i {
+  background: var(--danger);
+}
+
+.cal-body {
+  display: grid;
+  grid-template-columns: var(--cal-cols);
+  position: relative;
+}
+
+.cal-gutter {
+  position: relative;
+}
+
+.cal-hour-label {
+  position: absolute;
+  right: var(--space-2);
+  transform: translateY(-50%);
+}
+
+.cal-col {
+  position: relative;
+  border-left: 1px solid var(--border);
+  background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 100% var(--cal-hour);
+}
+
+.cal-col.is-off {
+  background-color: var(--surface-2);
+}
+
+.cal-lunch {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: repeating-linear-gradient(-45deg, var(--lunch-stripe) 0 6px, transparent 6px 12px);
+}
+
+.cal-outside {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+
+.cal-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--now-line);
+}

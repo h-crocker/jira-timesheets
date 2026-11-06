@@ -44,15 +44,15 @@ Note: 5 new settings fields with safe old-settings loading, validateSettings and
 
 Note: Tokens, base, primitives, icon sprite, theme service and dialog component added; smoke markers narrowed to phone projects (a11y marker kept); 236 tests green.
 
-## Phase 05: Week calendar · status: todo
+## Phase 05: Week calendar · status: done
 
-- [ ] 05.1 Types and pure geometry
-- [ ] 05.2 Rendering
-- [ ] 05.3 Pointer interaction
-- [ ] 05.4 Keyboard and announcements
-- [ ] 05.5 Showcase page
+- [x] 05.1 Types and pure geometry
+- [x] 05.2 Rendering
+- [x] 05.3 Pointer interaction
+- [x] 05.4 Keyboard and announcements
+- [x] 05.5 Showcase page
 
-Note:
+Note: Week calendar component with drag/resize, keyboard and announcements, plus showcase page; event-chip CSS moved to _components.scss to stay under the 4kB budget; 269 tests green.
 
 ## Phase 06: App shell and home · status: todo
 

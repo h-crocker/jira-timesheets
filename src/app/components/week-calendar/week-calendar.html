@@ -1,0 +1,114 @@
+<div class="cal-scroll">
+  <div
+    class="cal"
+    [class.cal-compact]="compact()"
+    [class.is-editable]="editable()"
+    [style.--days]="dayColumns().length"
+  >
+    <div class="cal-head">
+      <div class="cal-gutter-head"></div>
+      @for (column of dayColumns(); track column.index) {
+        <div class="cal-day-head" [class.is-today]="column.isToday" data-testid="day-head">
+          <span class="cal-dow muted">{{ column.dow }}</span>
+          <span class="cal-date">{{ column.date }}</span>
+          <span
+            class="cal-day-total muted"
+            [class.is-under]="column.totalState === 'is-under'"
+            [class.is-full]="column.totalState === 'is-full'"
+            [class.is-over]="column.totalState === 'is-over'"
+          >
+            <span data-testid="day-total">{{ column.totalText }}</span>
+            <span class="cal-target">{{ targetText() }}</span>
+          </span>
+          <div class="cal-meter"><i [style.width.%]="column.meterWidth"></i></div>
+        </div>
+      }
+    </div>
+    <div class="cal-body">
+      <div class="cal-gutter" [style.height.px]="bodyHeight()">
+        @for (hour of hourLabels(); track hour.label) {
+          <span class="cal-hour-label faint" [style.top.px]="hour.px">{{ hour.label }}</span>
+        }
+      </div>
+      @for (column of dayColumns(); track column.index) {
+        <div
+          class="cal-col"
+          [class.is-off]="column.isOff"
+          [style.height.px]="column.height"
+          data-testid="day-column"
+          (pointerdown)="onColumnPointerDown($event, column)"
+          (pointerup)="onColumnPointerUp($event)"
+          (pointercancel)="onColumnPointerCancel($event)"
+        >
+          @if (column.outsideTop > 0) {
+            <div class="cal-outside" [style.height.px]="column.outsideTop"></div>
+          }
+          @if (column.outsideBottom > 0) {
+            <div
+              class="cal-outside"
+              [style.top.px]="column.height - column.outsideBottom"
+              [style.height.px]="column.outsideBottom"
+            ></div>
+          }
+          @if (column.lunch !== null) {
+            <div
+              class="cal-lunch muted"
+              [style.top.px]="column.lunch!.top"
+              [style.height.px]="column.lunch!.height"
+            >
+              Lunch
+            </div>
+          }
+          @for (placed of column.items; track placed.id) {
+            <div
+              class="{{ placed.classes }}"
+              role="button"
+              tabindex="0"
+              [attr.aria-label]="placed.label"
+              [attr.data-item-id]="placed.id"
+              [style.top.px]="placed.top"
+              [style.height.px]="placed.height"
+              [style.left]="placed.left"
+              [style.width]="placed.width"
+              data-testid="cal-event"
+              (pointerdown)="onEventPointerDown($event, column, placed)"
+              (pointermove)="onEventPointerMove($event)"
+              (pointerup)="onEventPointerUp($event)"
+              (pointercancel)="onEventPointerCancel($event)"
+              (click)="onEventClick(placed)"
+              (keydown)="onEventKeydown($event, placed)"
+            >
+              <span class="ev-label"
+                ><span class="ev-key mono">{{ placed.key }}</span>
+                <span class="ev-title">{{ placed.title }}</span></span
+              >
+              <span class="ev-time">{{ placed.time }}</span>
+              @if (editable() && placed.editable) {
+                <span class="ev-handle ev-handle-top"></span>
+                <span class="ev-handle ev-handle-bottom"></span>
+              }
+            </div>
+          }
+          @if (column.nowTop !== null) {
+            <div class="cal-now" [style.top.px]="column.nowTop"></div>
+          }
+          @if (draftGeometry() !== null && draft() !== null && draft()!.dayIndex === column.index) {
+            <div
+              class="cal-event is-draft"
+              aria-hidden="true"
+              [style.top.px]="draftGeometry()!.top"
+              [style.height.px]="draftGeometry()!.height"
+              [style.left]="draftGeometry()!.left"
+              [style.width]="draftGeometry()!.width"
+            >
+              <span class="ev-time">{{ draftGeometry()!.time }}</span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>
+<div class="visually-hidden" aria-live="polite" role="status" data-testid="announcement">
+  {{ announcement() }}
+</div>
