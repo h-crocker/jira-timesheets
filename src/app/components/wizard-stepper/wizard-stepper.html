@@ -1,0 +1,17 @@
+<ol class="stepper" aria-label="Steps">
+  @for (item of steps(); track item.step) {
+    <li>
+      <button
+        type="button"
+        class="step"
+        [class.is-done]="item.done"
+        [attr.aria-current]="item.current ? 'step' : null"
+        [attr.aria-label]="item.label"
+        (click)="go.emit(item.step)"
+      >
+        <span class="step-num">{{ item.done ? '✓' : item.step }}</span
+        ><span class="step-label">{{ item.label }}</span>
+      </button>
+    </li>
+  }
+</ol>

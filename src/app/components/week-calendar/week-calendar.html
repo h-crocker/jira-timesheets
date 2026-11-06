@@ -79,8 +79,8 @@
               (keydown)="onEventKeydown($event, column, placed)"
             >
               <span class="ev-label"
-                ><span class="ev-key mono">{{ placed.key }}</span>
-                <span class="ev-title">{{ placed.title }}</span></span
+                ><span class="ev-key mono">{{ placed.key }}</span
+                >&ngsp; <span class="ev-title">{{ placed.title }}</span></span
               >
               <span class="ev-time">{{ placed.time }}</span>
               @if (placed.draggable) {

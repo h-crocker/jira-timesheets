@@ -1,0 +1,161 @@
+:host {
+  display: block;
+}
+
+/* ---------- Wizard (mockup "Wizard") ---------- */
+.wizard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+}
+
+.wizard-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-6);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.wizard-title {
+  display: grid;
+  line-height: 1.2;
+}
+
+.wizard-title strong {
+  font-size: var(--text-lg);
+}
+
+.wizard-title span {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.draft-status {
+  font-size: var(--text-xs);
+}
+
+// Hidden, not removed, so the header doesn't move when the draft is first saved.
+.draft-status.is-hidden {
+  visibility: hidden;
+}
+
+.wizard-body {
+  display: grid;
+  grid-template-columns: minmax(340px, var(--wizard-panel)) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.wizard-panel {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  min-height: 0;
+  min-width: 0;
+}
+
+.wizard-panel-scroll {
+  overflow: auto;
+  padding: var(--space-6);
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.wizard-nav {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.banner-text {
+  flex: 1;
+}
+
+.wizard-preview {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  min-width: 0;
+}
+
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.preview-head h3 {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.cal-card {
+  overflow: hidden;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border-left: 3px solid var(--ev-border);
+  background: var(--ev-bg);
+}
+
+@media (max-width: 1100px) {
+  .wizard-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wizard-panel {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 720px) {
+  .wizard-header {
+    padding-inline: var(--space-4);
+  }
+
+  .wizard-preview,
+  .wizard-panel-scroll {
+    padding-inline: var(--space-4);
+  }
+}

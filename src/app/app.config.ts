@@ -6,10 +6,7 @@ const routes = [
   { path: '', loadComponent: () => import('./pages/home/home-page').then((m) => m.HomePage) },
   {
     path: 'week/:weekKey/timesheet',
-    loadComponent: () =>
-      import('./pages/wizard-placeholder/wizard-placeholder-page').then(
-        (m) => m.WizardPlaceholderPage,
-      ),
+    loadComponent: () => import('./pages/wizard/wizard-page').then((m) => m.WizardPage),
   },
   ...(isDevMode()
     ? [

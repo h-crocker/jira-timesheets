@@ -1,0 +1,173 @@
+<div class="wizard">
+  <header class="wizard-header">
+    <button type="button" class="btn btn-ghost" (click)="goHome()">
+      <app-icon name="left" />Week
+    </button>
+    <div class="wizard-title">
+      <strong>Do my timesheet</strong><span>{{ weekLabel() }}</span>
+    </div>
+    <app-wizard-stepper [current]="step()" [done]="store.doneSteps()" (go)="goTo($event)" />
+    <div class="header-actions">
+      <span class="faint draft-status" [class.is-hidden]="!store.saved()">Draft saved</span>
+      <button type="button" class="icon-btn" aria-label="Reload data" (click)="store.reload()">
+        <app-icon name="refresh" />
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="discardOpen.set(true)">
+        Discard draft
+      </button>
+    </div>
+  </header>
+
+  <div class="wizard-body">
+    <section class="wizard-panel" aria-label="Step">
+      <div class="wizard-panel-scroll">
+        @if (showChecklist()) {
+          <div class="stack" role="status">
+            @for (item of checklist(); track item.source) {
+              <div class="check-item" [class.is-warning]="item.failed">
+                <app-icon [name]="item.icon" />
+                <span
+                  ><strong>{{ item.name }}</strong> · {{ item.text }}
+                  @if (item.failed) {
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="retry(item.source)">
+                      Retry
+                    </button>
+                  }
+                </span>
+              </div>
+            }
+          </div>
+        }
+
+        @switch (step()) {
+          @case (1) {
+            <app-time-off-step
+              [days]="timeOffDays()"
+              [leaveIssueKey]="settings().leaveIssueKey"
+              [leaveComment]="store.draft().leaveComment"
+              (choiceChange)="onTimeOff($event)"
+              (leaveCommentChange)="onLeaveComment($event)"
+            />
+          }
+          @case (2) {
+            <div class="stack">
+              <div class="wizard-panel-head">
+                <h2>Which meetings did you go to?</h2>
+                <p>From your Outlook calendar. Tickets you choose are remembered for next time.</p>
+              </div>
+            </div>
+          }
+          @case (3) {
+            <div class="stack">
+              <div class="wizard-panel-head">
+                <h2>What else did you do?</h2>
+                <p>
+                  Chats with no ticket mentioned, training, support, admin. Drag on the calendar to
+                  add a block.
+                </p>
+              </div>
+            </div>
+          }
+          @case (4) {
+            <div class="stack">
+              <div class="wizard-panel-head">
+                <h2>Your ticket work</h2>
+                <p>
+                  Estimated from commits, pushes, pull requests, reviews, comments and status
+                  changes. Drag blocks on the calendar to correct them.
+                </p>
+              </div>
+            </div>
+          }
+          @case (5) {
+            <div class="stack">
+              <div class="wizard-panel-head">
+                <h2>Review and save</h2>
+                <p>Drag or resize anything on the calendar. Only ticked changes are saved.</p>
+              </div>
+            </div>
+          }
+        }
+
+        @if (notConnected(); as message) {
+          <div class="banner">
+            <app-icon name="plug" />
+            <div class="banner-text">
+              <strong>{{ message }}</strong>
+            </div>
+            <button type="button" class="btn btn-sm" (click)="openSettings()">Open settings</button>
+          </div>
+        } @else if (waitingFor(); as message) {
+          <p class="muted">{{ message }}</p>
+        }
+      </div>
+      <div class="wizard-nav">
+        <button type="button" class="btn" [disabled]="step() === 1" (click)="store.back()">
+          Back
+        </button>
+        @if (step() < 5) {
+          <button type="button" class="btn btn-primary" (click)="store.next()">
+            {{ nextLabel() }}
+          </button>
+        } @else {
+          <button type="button" class="btn btn-primary" disabled title="Nothing to save yet">
+            Save changes
+          </button>
+        }
+      </div>
+    </section>
+
+    <section class="wizard-preview" aria-label="Preview">
+      <div class="preview-head">
+        <h3>Preview</h3>
+        <div class="legend">
+          <span style="--ev-bg: var(--ev-logged-bg); --ev-border: var(--ev-logged-border)"
+            ><i></i>In Jira</span
+          >
+          <span style="--ev-bg: var(--ev-leave-bg); --ev-border: var(--ev-leave-border)"
+            ><i></i>Leave</span
+          >
+          <span style="--ev-bg: var(--ev-meeting-bg); --ev-border: var(--ev-meeting-border)"
+            ><i></i>Meeting</span
+          >
+          <span style="--ev-bg: var(--ev-general-bg); --ev-border: var(--ev-general-border)"
+            ><i></i>General</span
+          >
+          <span style="--ev-bg: var(--ev-ticket-bg); --ev-border: var(--ev-ticket-border)"
+            ><i></i>Ticket</span
+          >
+          <span style="--ev-bg: var(--ev-review-bg); --ev-border: var(--ev-review-border)"
+            ><i></i>Review</span
+          >
+          <span style="--ev-bg: var(--ev-none-bg); --ev-border: var(--ev-none-border)"
+            ><i></i>No evidence</span
+          >
+        </div>
+      </div>
+      <div class="card cal-card">
+        <app-week-calendar
+          [weekStart]="weekStart()"
+          [items]="store.previewItems()"
+          [settings]="settings()"
+          [today]="today()"
+          [compact]="true"
+        />
+      </div>
+    </section>
+  </div>
+</div>
+
+<app-dialog
+  [open]="discardOpen()"
+  heading="Discard this draft?"
+  size="sm"
+  (closed)="discardOpen.set(false)"
+>
+  <div dialog-body class="dialog-body">
+    <p>Your answers for this week will be lost. Nothing in Jira changes.</p>
+  </div>
+  <div dialog-footer class="dialog-footer">
+    <button type="button" class="btn" (click)="discardOpen.set(false)">Cancel</button>
+    <button type="button" class="btn btn-danger" (click)="discard()">Discard</button>
+  </div>
+</app-dialog>

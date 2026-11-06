@@ -1,0 +1,40 @@
+<div class="stack">
+  <div class="wizard-panel-head">
+    <h2>Any time off this week?</h2>
+    @if (leaveIssueKey() !== '') {
+      <p>
+        Leave goes to <span class="key">{{ leaveIssueKey() }}</span> in the free time of each day.
+      </p>
+    } @else {
+      <p>Leave goes to the leave ticket in the free time of each day.</p>
+    }
+  </div>
+  <div class="stack">
+    @for (day of days(); track day.date) {
+      <div class="row">
+        <div class="day-row">
+          <strong>{{ day.label }}</strong>
+          <app-segmented
+            [options]="choices"
+            [value]="day.choice"
+            [label]="day.name"
+            (valueChange)="onChoice(day.date, $event)"
+          />
+        </div>
+        @if (day.outOfOffice; as badge) {
+          <div class="row-meta">
+            <span class="badge badge-accent"><app-icon name="calendar" />{{ badge }}</span>
+          </div>
+        }
+      </div>
+    }
+  </div>
+  <div class="field">
+    <label for="leave-kind">Leave comment</label>
+    <select class="select" id="leave-kind" (change)="onComment($event)">
+      @for (comment of comments; track comment) {
+        <option [value]="comment" [selected]="comment === leaveComment()">{{ comment }}</option>
+      }
+    </select>
+  </div>
+</div>

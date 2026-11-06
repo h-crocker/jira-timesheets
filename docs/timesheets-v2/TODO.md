@@ -121,15 +121,15 @@ Note: MSAL 4 sign-in (lazy), Graph calendar and Teams reads (no message text kep
 
 Note: Timeline, classification, claims, spans and the estimate; all 12 worked examples pass in three zones.
 
-## Phase 13: Wizard shell and step 1 (Time off) · status: todo
+## Phase 13: Wizard shell and step 1 (Time off) · status: done
 
-- [ ] 13.1 Draft
-- [ ] 13.2 Store
-- [ ] 13.3 Loading evidence
-- [ ] 13.4 Page, header, stepper, panel, preview
-- [ ] 13.5 Step 1: Time off
+- [x] 13.1 Draft
+- [x] 13.2 Store
+- [x] 13.3 Loading evidence
+- [x] 13.4 Page, header, stepper, panel, preview
+- [x] 13.5 Step 1: Time off
 
-Note:
+Note: Wizard page, stepper, per-week draft, evidence loading with source statuses, step 1 time off with Outlook out-of-office suggestions; 593 tests green.
 
 ## Phase 14: Step 2, Meetings · status: todo
 
