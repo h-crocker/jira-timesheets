@@ -218,3 +218,34 @@ export interface EngineInput {
   /** Weekdays marked as leave, 1 = Monday, as in `workDays`. */
   leaveDays?: number[];
 }
+
+/** The Microsoft 365 connection details in settings. */
+export type MicrosoftSettings = UserSettings['microsoft'];
+
+/** How you answered a meeting; 'organizer' when it's yours. */
+export type MeetingResponse =
+  'organizer' | 'accepted' | 'tentativelyAccepted' | 'declined' | 'notResponded' | 'none';
+
+/** An Outlook calendar event in the week, from Microsoft Graph. */
+export interface CalendarEventInfo {
+  id: string;
+  subject: string;
+  start: Date;
+  end: Date;
+  isAllDay: boolean;
+  isCancelled: boolean;
+  /** Graph's free/busy status: 'free', 'tentative', 'busy', 'oof', 'workingElsewhere', 'unknown'. */
+  showAs: string;
+  response: MeetingResponse;
+  /** The series a recurring meeting's occurrence belongs to. */
+  seriesId?: string;
+  organizerName: string;
+}
+
+/** A Teams chat message you sent: only when, where and the ticket keys it named (D7). */
+export interface SentMessage {
+  id: string;
+  chatId: string;
+  at: Date;
+  issueKeys: string[];
+}

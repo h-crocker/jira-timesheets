@@ -10,9 +10,10 @@ import {
 import { RouterOutlet } from '@angular/router';
 import { SettingsDialog } from './components/settings-dialog/settings-dialog';
 import type { ConnectionStatus, SettingsDraft } from './components/settings-dialog/settings-draft';
-import type { GithubCredentials, JiraCredentials } from './models/domain';
+import type { GithubCredentials, JiraCredentials, MicrosoftSettings } from './models/domain';
 import { GithubIntegrationService } from './services/github-integration.service';
 import { JiraConnection } from './services/jira-connection';
+import { MicrosoftAuthService, type MicrosoftAccount } from './services/microsoft-auth.service';
 import { SettingsService } from './services/settings.service';
 import { applyTheme } from './services/theme';
 
@@ -33,6 +34,12 @@ function jiraFromDraft({ jira }: SettingsDraft): JiraCredentials | null {
   return jira.host !== '' && jira.email !== '' && jira.apiToken !== '' ? jira : null;
 }
 
+function signedInStatus(account: MicrosoftAccount | null): ConnectionStatus {
+  return account === null
+    ? { kind: 'not-connected' }
+    : { kind: 'connected', name: account.name || account.username };
+}
+
 function githubFromDraft({ github }: SettingsDraft): GithubCredentials | null {
   return github.token !== '' && github.apiUrl !== '' ? github : null;
 }
@@ -48,6 +55,7 @@ export class App {
   protected readonly settingsService = inject(SettingsService);
   private readonly jiraConnection = inject(JiraConnection);
   private readonly github = inject(GithubIntegrationService);
+  private readonly microsoftAuth = inject(MicrosoftAuthService);
   private readonly injector = inject(Injector);
 
   readonly jiraStatus = signal<ConnectionStatus>({ kind: 'not-connected' });
@@ -69,7 +77,13 @@ export class App {
   }
 
   onSave(draft: SettingsDraft): void {
+    const previousMicrosoft = this.settingsService.settings().microsoft;
     this.settingsService.updateSettings(draft.settings);
+    // A new Graph API URL is another Microsoft service: sign out of the old one (and into the
+    // mock straight away, when that's what it points at).
+    if (previousMicrosoft.graphUrl.trim() !== draft.settings.microsoft.graphUrl.trim()) {
+      void this.switchGraphUrl(previousMicrosoft, draft.settings.microsoft);
+    }
 
     // Only write credentials that changed: new Jira credentials reload the week (the week cache
     // is keyed by them), so unchanged ones must not.
@@ -131,16 +145,46 @@ export class App {
     }
   }
 
-  protected onSignInMicrosoft(): void {
-    // Until phase 11, Microsoft sign-in is not built.
-    this.microsoftStatus.set({
-      kind: 'error',
-      message: 'Available after the Microsoft step is built',
-    });
+  /** Shows who you are signed in to Microsoft as, picking up an account from an earlier visit. */
+  async checkMicrosoft(): Promise<void> {
+    const account = this.microsoftAuth.account();
+    if (account !== null) {
+      this.microsoftStatus.set(signedInStatus(account));
+      return;
+    }
+    try {
+      this.microsoftStatus.set(signedInStatus(await this.microsoftAuth.restore()));
+    } catch (error) {
+      this.microsoftStatus.set({ kind: 'error', message: errorMessage(error) });
+    }
   }
 
-  protected onSignOutMicrosoft(): void {
-    this.microsoftStatus.set({ kind: 'not-connected' });
+  /** Signs in with the app registration and Graph URL as typed. */
+  async onSignInMicrosoft(microsoft: MicrosoftSettings): Promise<void> {
+    this.microsoftStatus.set({ kind: 'checking' });
+    try {
+      this.microsoftStatus.set(signedInStatus(await this.microsoftAuth.signIn(microsoft)));
+    } catch (error) {
+      this.microsoftStatus.set({ kind: 'error', message: errorMessage(error) });
+    }
+  }
+
+  async onSignOutMicrosoft(): Promise<void> {
+    try {
+      await this.microsoftAuth.signOut();
+      this.microsoftStatus.set({ kind: 'not-connected' });
+    } catch (error) {
+      this.microsoftStatus.set({ kind: 'error', message: errorMessage(error) });
+    }
+  }
+
+  private async switchGraphUrl(previous: MicrosoftSettings, next: MicrosoftSettings) {
+    try {
+      await this.microsoftAuth.switchGraphUrl(previous, next);
+      this.microsoftStatus.set(signedInStatus(this.microsoftAuth.account()));
+    } catch (error) {
+      this.microsoftStatus.set({ kind: 'error', message: errorMessage(error) });
+    }
   }
 
   private onOpened(): void {
@@ -148,6 +192,7 @@ export class App {
     this.opener = active instanceof HTMLElement && active !== document.body ? active : null;
     void this.checkJira(this.settingsService.credentials());
     void this.checkGithub(this.settingsService.githubCredentials());
+    void this.checkMicrosoft();
   }
 
   /** Gives focus back to the opener once the dialog has gone. */

@@ -1,7 +1,12 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SettingsDialog } from './settings-dialog';
-import type { UserSettings, JiraCredentials, GithubCredentials } from '../../models/domain';
+import type {
+  UserSettings,
+  JiraCredentials,
+  GithubCredentials,
+  MicrosoftSettings,
+} from '../../models/domain';
 import type { ConnectionStatus, SettingsDraft } from './settings-draft';
 
 const SETTINGS: UserSettings = {
@@ -67,6 +72,8 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
       (closed)="onClosed()"
       (testJira)="testedJira = $event"
       (testGithub)="testedGithub = $event"
+      (signInMicrosoft)="signInWith = $event"
+      (signOutMicrosoft)="signOuts = signOuts + 1"
     />
   `,
   imports: [SettingsDialog],
@@ -82,6 +89,8 @@ class Host {
   closedCount = 0;
   testedJira: JiraCredentials | null = null;
   testedGithub: GithubCredentials | null = null;
+  signInWith: MicrosoftSettings | null = null;
+  signOuts = 0;
 
   onSave(draft: SettingsDraft): void {
     this.saved = draft;
@@ -291,6 +300,38 @@ describe('SettingsDialog', () => {
     expect(badges[1].classList).toContain('badge-danger');
     expect(badges[1].classList).not.toContain('badge-error');
     expect(badges[1].querySelector('use')).toBeNull();
+  });
+
+  it('Sign in with Microsoft sends the values as typed; Sign out asks to sign out', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    type(root, '#ms-graph', 'http://localhost:3002/v1.0');
+    fixture.detectChanges();
+    const microsoft = root.querySelectorAll('.connection')[2] as HTMLElement;
+    button(root, 'Sign in with Microsoft', microsoft).click();
+    expect(fixture.componentInstance.signInWith).toEqual({
+      tenantId: '',
+      clientId: '',
+      graphUrl: 'http://localhost:3002/v1.0',
+    });
+    button(root, 'Sign out', microsoft).click();
+    expect(fixture.componentInstance.signOuts).toBe(1);
+    expect(fixture.componentInstance.saved).toBeNull();
+  });
+
+  it('shows who you are signed in to Microsoft as, or why not', () => {
+    const badge = (status: ConnectionStatus) =>
+      (
+        render((host) => (host.microsoftStatus = status)).nativeElement as HTMLElement
+      ).querySelectorAll('.connection-head .badge')[2];
+    const signedIn = badge({ kind: 'connected', name: 'Mock User' });
+    expect(signedIn.textContent!.trim()).toBe('Signed in as Mock User');
+    expect(signedIn.classList).toContain('badge-success');
+
+    const failed = badge({ kind: 'error', message: 'user_cancelled' });
+    expect(failed.textContent!.trim()).toBe('user_cancelled');
+    expect(failed.classList).toContain('badge-danger');
+    expect(badge({ kind: 'not-connected' }).textContent!.trim()).toBe('Not signed in');
   });
 
   it('marks a series mapping with the repeat icon', () => {

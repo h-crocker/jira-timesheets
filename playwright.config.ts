@@ -11,8 +11,10 @@ export default defineConfig({
   },
   webServer: [
     {
+      // One process serves the Jira (3000), GitHub (3001) and Graph (3002) mocks; waiting for the
+      // last one means a stale mock server without Graph fails loudly instead of being reused.
       command: 'npm run mock-server',
-      port: 3000,
+      port: 3002,
       reuseExistingServer: true,
     },
     {

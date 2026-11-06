@@ -1,4 +1,10 @@
-import { candidateIssueKeys, findIssueKeys, mapPullRequests, plainTitle } from './activity-mapping';
+import {
+  candidateIssueKeys,
+  findIssueKeys,
+  issueKeysIn,
+  mapPullRequests,
+  plainTitle,
+} from './activity-mapping';
 import type { PullRequestActivity } from './github-integration.service';
 
 function pull(overrides: Partial<PullRequestActivity> = {}): PullRequestActivity {
@@ -62,6 +68,13 @@ describe('findIssueKeys', () => {
 
   it('does not read a key out of a longer word', () => {
     expect(findIssueKeys(pull({ title: 'GWP-2070abc tidy' }))).toEqual([]);
+  });
+});
+
+describe('issueKeysIn', () => {
+  it('finds every key in plain text once, in order', () => {
+    expect(issueKeysIn('WEB-142 then API-87, and WEB-142 again')).toEqual(['WEB-142', 'API-87']);
+    expect(issueKeysIn('no keys, not even web-1 or X-1')).toEqual([]);
   });
 });
 

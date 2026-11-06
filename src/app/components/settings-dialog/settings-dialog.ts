@@ -13,7 +13,12 @@ import { Icon } from '../icon/icon';
 import { Segmented } from '../segmented/segmented';
 import { TicketInput } from '../ticket-input/ticket-input';
 import { draftFromInputs, type ConnectionStatus, type SettingsDraft } from './settings-draft';
-import type { GithubCredentials, JiraCredentials, UserSettings } from '../../models/domain';
+import type {
+  GithubCredentials,
+  JiraCredentials,
+  MicrosoftSettings,
+  UserSettings,
+} from '../../models/domain';
 import { validateSettings } from '../../services/settings-validation';
 import { forgetMapping, exportMappings, importMappings } from '../../services/meeting-mappings';
 
@@ -259,7 +264,11 @@ const THEME_OPTIONS = [
                     }
                   </div>
                   <div>
-                    <button type="button" class="btn" (click)="signInMicrosoft.emit()">
+                    <button
+                      type="button"
+                      class="btn"
+                      (click)="signInMicrosoft.emit(draft()!.settings.microsoft)"
+                    >
                       Sign in with Microsoft
                     </button>
                     <button type="button" class="btn" (click)="signOutMicrosoft.emit()">
@@ -554,7 +563,8 @@ export class SettingsDialog {
   readonly testJira = output<JiraCredentials>();
   /** Test connection: the GitHub credentials as typed, not saved. */
   readonly testGithub = output<GithubCredentials>();
-  readonly signInMicrosoft = output<void>();
+  /** Sign in with Microsoft: the app registration and Graph URL as typed, not saved. */
+  readonly signInMicrosoft = output<MicrosoftSettings>();
   readonly signOutMicrosoft = output<void>();
 
   readonly WORK_DAY_OPTIONS = WORK_DAY_OPTIONS;
@@ -595,6 +605,7 @@ export class SettingsDialog {
   readonly microsoftStatusText = computed(() => {
     const status = this.microsoftStatus();
     if (status.kind === 'not-connected') return 'Not signed in';
+    if (status.kind === 'connected') return `Signed in as ${status.name}`;
     return statusText(status);
   });
 

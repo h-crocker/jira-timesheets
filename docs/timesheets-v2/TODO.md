@@ -101,15 +101,15 @@ Note: Estimation types, Jira profile/statuses/touched issues/changelog/comments,
 
 Note: Pushes, comment-only PRs (D10), review start times, merges by you; evidenceFromGithub; mock events, merged_by and a second organisation.
 
-## Phase 11: Microsoft 365 (Outlook and Teams) · status: todo
+## Phase 11: Microsoft 365 (Outlook and Teams) · status: done
 
-- [ ] 11.1 Sign-in
-- [ ] 11.2 Graph reads
-- [ ] 11.3 Mock Graph server
-- [ ] 11.4 Settings wiring
-- [ ] 11.5 Budget
+- [x] 11.1 Sign-in
+- [x] 11.2 Graph reads
+- [x] 11.3 Mock Graph server
+- [x] 11.4 Settings wiring
+- [x] 11.5 Budget
 
-Note:
+Note: MSAL 4 sign-in (lazy), Graph calendar and Teams reads (no message text kept, D7), mock Graph server on 3002, Microsoft settings wired; Graph times trimmed to milliseconds.
 
 ## Phase 12: The estimate · status: done
 

@@ -121,6 +121,29 @@ test.describe('Settings dialog', () => {
     await expect(page.getByRole('button', { name: 'Open settings' })).toBeFocused();
   });
 
+  test('saving the mock Graph API URL signs in to Microsoft as Mock User', async ({ page }) => {
+    // No useMocks: the Graph API URL starts as Microsoft's own.
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open settings' }).click();
+    const dialog = page.locator('app-settings-dialog dialog');
+    const microsoftBadge = dialog.locator('.connection-head .badge').nth(2);
+    await expect(dialog.getByLabel('Graph API URL')).toHaveValue(
+      'https://graph.microsoft.com/v1.0',
+    );
+    await expect(microsoftBadge).toHaveText('Not signed in');
+
+    await dialog.getByLabel('Graph API URL').fill('http://localhost:3002/v1.0');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Open settings' }).click();
+    await expect(microsoftBadge).toHaveText('Signed in as Mock User');
+    await dialog.getByRole('button', { name: 'Sign out' }).click();
+    await expect(microsoftBadge).toHaveText('Not signed in');
+    await dialog.getByRole('button', { name: 'Sign in with Microsoft' }).click();
+    await expect(microsoftBadge).toHaveText('Signed in as Mock User');
+  });
+
   // Playwright runs this once per project (desktop/laptop/phone × light/dark).
   test('checkScreen with the dialog open', async ({ page }) => {
     await openSettings(page);

@@ -50,6 +50,11 @@ export function findIssueKeys(
   return [];
 }
 
+/** Every ticket key that appears anywhere in `text`, in order, without repeats. */
+export function issueKeysIn(text: string): string[] {
+  return allKeys(text, ANY_KEY);
+}
+
 /** Every key a pull request mentions anywhere, for checking against Jira. */
 export function candidateIssueKeys(pull: PullText): string[] {
   return unique(keySources(pull).flat());

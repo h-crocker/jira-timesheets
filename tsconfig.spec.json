@@ -16,6 +16,8 @@
     "mock-jira-server.spec.ts",
     "mock-github-server.ts",
     "mock-github-server.spec.ts",
+    "mock-graph-server.ts",
+    "mock-graph-server.spec.ts",
     "proxy.conf.spec.ts"
   ]
 }
