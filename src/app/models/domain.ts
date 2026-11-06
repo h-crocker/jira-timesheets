@@ -136,8 +136,66 @@ export interface JiraWorklog {
   generated: boolean;
 }
 
+/** Category of a Jira status, by its `statusCategory.key`. */
+export type JiraStatusCategory = 'new' | 'indeterminate' | 'done';
+
+export interface JiraStatus {
+  name: string;
+  category: JiraStatusCategory;
+}
+
+/** The current Jira user. */
+export interface JiraProfile {
+  accountId: string;
+  displayName: string;
+  /** IANA time zone from the Jira profile; '' when Jira doesn't say. */
+  timeZone: string;
+}
+
+/** An issue you changed, commented on, logged work on or test, from one search. */
+export interface TouchedIssue {
+  key: string;
+  summary: string;
+  statusId?: string;
+  statusName?: string;
+  assigneeAccountId?: string;
+  created?: Date;
+  testerAccountId?: string;
+}
+
+/** One change of an issue's changelog: who changed what, when. */
+export interface ChangelogEntry {
+  /** The history id. */
+  id: string;
+  authorAccountId?: string;
+  created: Date;
+  items: {
+    field: string;
+    fieldId?: string;
+    /** For a status change, the status ids. */
+    from: string | null;
+    fromString: string | null;
+    to: string | null;
+    toString: string | null;
+  }[];
+}
+
+export interface JiraComment {
+  id: string;
+  authorAccountId?: string;
+  created: Date;
+}
+
+/** A ticket assigned to you in Jira's In Progress category. */
+export interface InProgressIssue {
+  key: string;
+  summary: string;
+  /** When it last changed status category. */
+  since?: Date;
+}
+
 export type ActivityKind =
-  'pr-opened' | 'commit' | 'review' | 'comment' | 'pr-merged' | 'jira-worklog';
+  'pr-opened' | 'commit' | 'push' | 'review' | 'comment' | 'pr-merged' | 'jira-worklog';
 
 /** Something that shows work on an issue at a point in time. */
 export interface ActivityEvent {

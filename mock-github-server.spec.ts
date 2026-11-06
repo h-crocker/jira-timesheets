@@ -115,4 +115,57 @@ describe('mock GitHub server', () => {
     expect((await get('/repos/acme/tools/issues/7/comments')).body).toHaveLength(1);
     expect((await get('/repos/acme/api/pulls/999')).response.status).toBe(404);
   });
+  it('serves who merged a pull request, its head repository, commit messages and review ids', async () => {
+    expect((await get('/repos/acme/api/pulls/41')).body).toMatchObject({
+      merged_by: { login: 'devuser' },
+      head: { repo: { full_name: 'acme/api' } },
+    });
+    expect((await get('/repos/acme/api/pulls/12')).body.merged_by.login).toBe('colleague');
+    expect((await get('/repos/acme/web/pulls/52')).body.merged_by).toBeNull();
+    const commits = await get('/repos/acme/api/pulls/41/commits');
+    expect(commits.body[0].commit.message).toBe(
+      'Add a token bucket limiter\n\nOne bucket per API key.',
+    );
+    const reviewComments = await get('/repos/acme/web/pulls/60/comments');
+    expect(
+      reviewComments.body.map(
+        (comment: { id: number; pull_request_review_id: number | null }) =>
+          `${comment.id}:${comment.pull_request_review_id}`,
+      ),
+    ).toEqual(['6002:6001', '6004:6001']);
+    expect((await get('/repos/acme/web/pulls/52/comments')).body[0].pull_request_review_id).toBe(
+      null,
+    );
+    expect((await get('/repos/acme/web/issues/60/comments')).body[0]).not.toHaveProperty(
+      'pull_request_review_id',
+    );
+  });
+
+  it("finds a second organisation's pull request naming another Jira project", async () => {
+    const { body } = await search('is:pr reviewed-by:devuser org:globex');
+    expect(body.items.map((item: { title: string }) => item.title)).toEqual([
+      'MOB-31 Offline mode for saved forms',
+    ]);
+  });
+
+  it("serves a user's push events, newest first, with Link pagination", async () => {
+    const first = await get('/users/devuser/events?per_page=4');
+    expect(first.body).toHaveLength(4);
+    expect(first.body[0]).toMatchObject({
+      id: '50000006',
+      type: 'PushEvent',
+      actor: { login: 'devuser' },
+      repo: { name: 'acme/tools' },
+      payload: { ref: 'refs/heads/chore/ci-tidy' },
+      created_at: '2026-09-30T13:05:00Z',
+    });
+    const branches = first.body.map((event: { payload: { ref: string } }) => event.payload.ref);
+    expect(branches).toContain('refs/heads/spike/new-header');
+    const next = first.response.headers.get('link')?.match(/<([^>]+)>; rel="next"/)?.[1];
+    expect(next).toContain('page=2');
+    const second = await get(next!);
+    expect(second.body).toHaveLength(2);
+    expect(second.response.headers.get('link')).not.toContain('rel="next"');
+    expect((await get('/users/colleague/events')).body).toEqual([]);
+  });
 });

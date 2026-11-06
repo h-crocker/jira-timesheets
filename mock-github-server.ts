@@ -3,8 +3,8 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 const http = require('node:http') as typeof import('node:http');
 
 // A stand-in for the slice of the GitHub REST API the app reads: the signed-in user, pull request
-// search, and a pull request's commits, reviews and comments. Responses follow GitHub's shapes and
-// paginate with Link headers.
+// search, a pull request's commits, reviews and comments, and a user's recent events (pushes).
+// Responses follow GitHub's shapes and paginate with Link headers.
 //
 // Unlike Jira Cloud, GitHub sends CORS headers, so the app calls it directly; so does the mock.
 
@@ -18,6 +18,22 @@ interface Commit {
   sha: string;
   author: string;
   date: string;
+  message?: string;
+}
+
+interface ReviewComment extends Action {
+  /** The review the comment belongs to; GitHub allows null. */
+  reviewId: number | null;
+}
+
+/** A push from a user's event stream. */
+interface PushEvent {
+  id: string;
+  actor: string;
+  /** owner/name */
+  repo: string;
+  branch: string;
+  at: string;
 }
 
 interface Review extends Action {
@@ -35,9 +51,10 @@ interface Pull {
   created: string;
   updated: string;
   merged: string | null;
+  mergedBy: string | null;
   commits: Commit[];
   reviews: Review[];
-  reviewComments: Action[];
+  reviewComments: ReviewComment[];
   comments: Action[];
 }
 
@@ -48,6 +65,7 @@ const DEV_LOGIN = 'devuser';
 const COLLEAGUE_LOGIN = 'colleague';
 
 let pulls: Pull[] = [];
+let events: PushEvent[] = [];
 let activeServer: Server | null = null;
 
 function seed(): Pull[] {
@@ -63,8 +81,14 @@ function seed(): Pull[] {
       created: '2026-09-28T10:00:00Z',
       updated: '2026-10-01T15:00:00Z',
       merged: '2026-10-01T15:00:00Z',
+      mergedBy: DEV_LOGIN,
       commits: [
-        { sha: 'a41c0001', author: DEV_LOGIN, date: '2026-09-28T11:00:00Z' },
+        {
+          sha: 'a41c0001',
+          author: DEV_LOGIN,
+          date: '2026-09-28T11:00:00Z',
+          message: 'Add a token bucket limiter\n\nOne bucket per API key.',
+        },
         { sha: 'a41c0002', author: DEV_LOGIN, date: '2026-09-28T14:00:00Z' },
         { sha: 'a41c0003', author: DEV_LOGIN, date: '2026-09-29T10:30:00Z' },
         { sha: 'a41c0004', author: COLLEAGUE_LOGIN, date: '2026-09-30T12:00:00Z' },
@@ -85,9 +109,11 @@ function seed(): Pull[] {
       created: '2026-09-25T09:00:00Z',
       updated: '2026-09-29T09:00:00Z',
       merged: null,
+      mergedBy: null,
       commits: [{ sha: 'b52c0001', author: COLLEAGUE_LOGIN, date: '2026-09-25T09:00:00Z' }],
+      // An approval with no comments of its own; the inline comment stands apart from it.
       reviews: [{ id: 5201, user: DEV_LOGIN, at: '2026-09-29T08:40:00Z', state: 'APPROVED' }],
-      reviewComments: [{ id: 5202, user: DEV_LOGIN, at: '2026-09-29T08:35:00Z' }],
+      reviewComments: [{ id: 5202, user: DEV_LOGIN, at: '2026-09-29T08:35:00Z', reviewId: null }],
       comments: [],
     },
     {
@@ -101,6 +127,7 @@ function seed(): Pull[] {
       created: '2026-09-30T13:00:00Z',
       updated: '2026-09-30T13:30:00Z',
       merged: null,
+      mergedBy: null,
       commits: [{ sha: 'c7c00001', author: DEV_LOGIN, date: '2026-09-30T13:00:00Z' }],
       reviews: [],
       reviewComments: [],
@@ -117,6 +144,7 @@ function seed(): Pull[] {
       created: '2026-09-28T19:00:00Z',
       updated: '2026-09-28T19:00:00Z',
       merged: null,
+      mergedBy: null,
       commits: [{ sha: 'd3c00001', author: DEV_LOGIN, date: '2026-09-28T19:00:00Z' }],
       reviews: [],
       reviewComments: [],
@@ -134,9 +162,14 @@ function seed(): Pull[] {
       created: '2026-09-29T12:00:00Z',
       updated: '2026-10-01T11:00:00Z',
       merged: null,
+      mergedBy: null,
       commits: [{ sha: 'f60c0001', author: COLLEAGUE_LOGIN, date: '2026-09-29T12:00:00Z' }],
+      // A review left as inline comments: it started with the earliest of them.
       reviews: [{ id: 6001, user: DEV_LOGIN, at: '2026-10-01T11:00:00Z', state: 'COMMENTED' }],
-      reviewComments: [{ id: 6002, user: DEV_LOGIN, at: '2026-10-01T10:55:00Z' }],
+      reviewComments: [
+        { id: 6002, user: DEV_LOGIN, at: '2026-10-01T10:55:00Z', reviewId: 6001 },
+        { id: 6004, user: DEV_LOGIN, at: '2026-10-01T10:40:00Z', reviewId: 6001 },
+      ],
       comments: [{ id: 6003, user: DEV_LOGIN, at: '2026-09-30T16:00:00Z' }],
     },
     {
@@ -150,16 +183,95 @@ function seed(): Pull[] {
       created: '2026-09-14T10:00:00Z',
       updated: '2026-09-15T10:00:00Z',
       merged: '2026-09-15T10:00:00Z',
+      // Merged by someone else, so not a merge of devuser's.
+      mergedBy: COLLEAGUE_LOGIN,
       commits: [{ sha: 'e12c0001', author: DEV_LOGIN, date: '2026-09-14T10:00:00Z' }],
       reviews: [],
       reviewComments: [],
       comments: [],
+    },
+    {
+      // A second organisation, with tickets from a different Jira project.
+      owner: 'globex',
+      repo: 'mobile',
+      number: 9,
+      title: 'MOB-31 Offline mode for saved forms',
+      body: '',
+      branch: 'feature/mob-31-offline',
+      author: COLLEAGUE_LOGIN,
+      created: '2026-09-14T09:00:00Z',
+      updated: '2026-09-17T10:00:00Z',
+      merged: '2026-09-17T10:00:00Z',
+      mergedBy: DEV_LOGIN,
+      commits: [
+        { sha: 'g9c00001', author: COLLEAGUE_LOGIN, date: '2026-09-14T09:00:00Z' },
+        {
+          sha: 'g9c00002',
+          author: DEV_LOGIN,
+          date: '2026-09-16T14:00:00Z',
+          message: 'Queue form submissions while offline',
+        },
+      ],
+      reviews: [
+        { id: 9001, user: DEV_LOGIN, at: '2026-09-16T11:00:00Z', state: 'CHANGES_REQUESTED' },
+      ],
+      reviewComments: [{ id: 9002, user: DEV_LOGIN, at: '2026-09-16T10:20:00Z', reviewId: 9001 }],
+      comments: [],
+    },
+  ];
+}
+
+// devuser's pushes, including one to a branch with no pull request.
+function seedEvents(): PushEvent[] {
+  return [
+    {
+      id: '50000006',
+      actor: DEV_LOGIN,
+      repo: 'acme/tools',
+      branch: 'chore/ci-tidy',
+      at: '2026-09-30T13:05:00Z',
+    },
+    {
+      id: '50000005',
+      actor: DEV_LOGIN,
+      repo: 'acme/web',
+      branch: 'spike/new-header',
+      at: '2026-09-29T15:00:00Z',
+    },
+    {
+      id: '50000004',
+      actor: DEV_LOGIN,
+      repo: 'personal/dotfiles',
+      branch: 'aliases',
+      at: '2026-09-28T19:05:00Z',
+    },
+    {
+      id: '50000003',
+      actor: DEV_LOGIN,
+      repo: 'globex/mobile',
+      branch: 'feature/mob-31-offline',
+      at: '2026-09-16T14:05:00Z',
+    },
+    {
+      id: '50000002',
+      actor: DEV_LOGIN,
+      repo: 'acme/api',
+      branch: 'feature/gwp-1500',
+      at: '2026-09-14T10:05:00Z',
+    },
+    {
+      id: '50000001',
+      actor: DEV_LOGIN,
+      repo: 'acme/api',
+      branch: 'main',
+      at: '2026-09-01T09:00:00Z',
     },
   ];
 }
 
 function resetMockGithub(): void {
   pulls = seed();
+  events = seedEvents();
 }
 
 function user(base: string, login: string): object {
@@ -310,6 +422,32 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
     return;
   }
 
+  const eventsRoute = url.pathname.match(/^\/users\/([^/]+)\/events$/);
+  if (eventsRoute !== null) {
+    // A user's own events, newest first, as GitHub's PushEvent.
+    sendPage(
+      res,
+      url,
+      events
+        .filter((event) => event.actor === eventsRoute[1])
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map((event) => ({
+          id: event.id,
+          type: 'PushEvent',
+          actor: { id: 1001, login: event.actor },
+          repo: { name: event.repo, url: `${base}/repos/${event.repo}` },
+          payload: {
+            ref: `refs/heads/${event.branch}`,
+            head: `${event.id}0000`,
+            before: `${event.id}ffff`,
+          },
+          public: false,
+          created_at: event.at,
+        })),
+    );
+    return;
+  }
+
   const route = url.pathname.match(
     /^\/repos\/([^/]+)\/([^/]+)\/(pulls|issues)\/(\d+)(?:\/(commits|reviews|comments))?$/,
   );
@@ -340,7 +478,12 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
       created_at: pull.created,
       updated_at: pull.updated,
       merged_at: pull.merged,
-      head: { ref: pull.branch, sha: pull.commits.at(-1)?.sha ?? '' },
+      merged_by: pull.mergedBy === null ? null : user(base, pull.mergedBy),
+      head: {
+        ref: pull.branch,
+        sha: pull.commits.at(-1)?.sha ?? '',
+        repo: { full_name: `${pull.owner}/${pull.repo}` },
+      },
       base: { ref: 'main' },
     });
   } else if (kind === 'pulls' && part === 'commits') {
@@ -352,7 +495,7 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
         commit: {
           author: { name: commit.author, date: commit.date },
           committer: { name: commit.author, date: commit.date },
-          message: `Commit ${commit.sha}`,
+          message: commit.message ?? `Commit ${commit.sha}`,
         },
         author: user(base, commit.author),
         committer: user(base, commit.author),
@@ -371,7 +514,8 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
       })),
     );
   } else if (part === 'comments') {
-    const comments = kind === 'pulls' ? pull.reviewComments : pull.comments;
+    const comments: Array<Action & { reviewId?: number | null }> =
+      kind === 'pulls' ? pull.reviewComments : pull.comments;
     sendPage(
       res,
       url,
@@ -379,6 +523,7 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
         .filter((comment) => after(comment.at))
         .map((comment) => ({
           id: comment.id,
+          ...(kind === 'pulls' ? { pull_request_review_id: comment.reviewId ?? null } : {}),
           user: user(base, comment.user),
           body: 'Comment',
           created_at: comment.at,

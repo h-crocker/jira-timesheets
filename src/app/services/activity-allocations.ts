@@ -14,6 +14,7 @@ export const EVIDENCE_WEIGHTS: Record<ActivityKind, { weight: number; cap: numbe
   'pr-opened': { weight: 3, cap: Infinity },
   review: { weight: 3, cap: 6 },
   commit: { weight: 1, cap: 5 },
+  push: { weight: 1, cap: 5 },
   comment: { weight: 1, cap: 3 },
   'pr-merged': { weight: 1, cap: Infinity },
 };

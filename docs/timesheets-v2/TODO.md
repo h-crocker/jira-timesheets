@@ -74,32 +74,32 @@ Note: App shell, home page, week nav/summary, week cache and time-zone service; 
 - [x] 07.4 Meeting tickets
 - [x] 07.5 Wire it up
 
-Note: Settings dialog (lazy-loaded, segmented + ticket-input components, connections/working week/meeting tickets), wired into the shell; 307 tests green.
+Note: Settings dialog (lazy-loaded, segmented + ticket-input components, connections/working week/meeting tickets), wired into the shell; 307 tests green. Review fixes after phase 12: calendar drag/draw/keyboard, week navigation and target, settings dialog rendering and Test connection.
 
-## Phase 08: Safe, parallel Jira writes · status: todo
+## Phase 08: Safe, parallel Jira writes · status: done
 
-- [ ] 08.1 Worklog writes with safe parameters
-- [ ] 08.2 Mock support
-- [ ] 08.3 The queue
+- [x] 08.1 Worklog writes with safe parameters
+- [x] 08.2 Mock support
+- [x] 08.3 The queue
 
-Note:
+Note: Worklog create/update/delete with adjustEstimate=leave and notifyUsers=false, mock PUT/writes/lockIssue/failNext, saveChanges queue per D23; only network errors are retried.
 
-## Phase 09: Jira evidence · status: todo
+## Phase 09: Jira evidence · status: done
 
-- [ ] 09.1 Estimation types
-- [ ] 09.2 Jira reads
-- [ ] 09.3 Mapping to evidence
-- [ ] 09.4 Mock
+- [x] 09.1 Estimation types
+- [x] 09.2 Jira reads
+- [x] 09.3 Mapping to evidence
+- [x] 09.4 Mock
 
-Note:
+Note: Estimation types, Jira profile/statuses/touched issues/changelog/comments, evidenceFromJira; JQL dates widened a day each side for the profile's zone.
 
-## Phase 10: GitHub evidence · status: todo
+## Phase 10: GitHub evidence · status: done
 
-- [ ] 10.1 Fetch more
-- [ ] 10.2 Mapping to evidence
-- [ ] 10.3 Mock
+- [x] 10.1 Fetch more
+- [x] 10.2 Mapping to evidence
+- [x] 10.3 Mock
 
-Note:
+Note: Pushes, comment-only PRs (D10), review start times, merges by you; evidenceFromGithub; mock events, merged_by and a second organisation.
 
 ## Phase 11: Microsoft 365 (Outlook and Teams) · status: todo
 
@@ -111,15 +111,15 @@ Note:
 
 Note:
 
-## Phase 12: The estimate · status: todo
+## Phase 12: The estimate · status: done
 
-- [ ] 12.1 Write the contract tests first
-- [ ] 12.2 Timeline and slots
-- [ ] 12.3 Classify, claims and spans
-- [ ] 12.4 Estimate, no evidence and blocks
-- [ ] 12.5 All examples pass
+- [x] 12.1 Write the contract tests first
+- [x] 12.2 Timeline and slots
+- [x] 12.3 Classify, claims and spans
+- [x] 12.4 Estimate, no evidence and blocks
+- [x] 12.5 All examples pass
 
-Note:
+Note: Timeline, classification, claims, spans and the estimate; all 12 worked examples pass in three zones.
 
 ## Phase 13: Wizard shell and step 1 (Time off) · status: todo
 

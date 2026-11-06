@@ -2,15 +2,19 @@ import * as http from 'node:http';
 import {
   DashboardUserSchema,
   EntityPropertySchema,
+  FieldDetailsSchema,
   IssueSchema,
+  PageChangelogSchema,
+  PageOfCommentsSchema,
   PageOfWorklogsSchema,
   PropertyKeysSchema,
   SearchAndReconcileResultsSchema,
+  StatusDetailsSchema,
   WorklogSchema,
 } from 'jira.js/cloud';
 import server from './mock-jira-server';
 
-const { startServer, stopServer, resetMockJira } = server;
+const { startServer, stopServer, resetMockJira, writes, lockIssue, failNext } = server;
 
 const baseUrl = (port: number) => `http://localhost:${port}`;
 const basic = (email: string) => `Basic ${Buffer.from(`${email}:any-token`).toString('base64')}`;
@@ -236,6 +240,154 @@ describe('mock Jira server', () => {
     expect((await deletedAgain.json()).errorMessages).toEqual(['Worklog not found']);
   });
 
+  it("PUT v3 updates the caller's own worklog, keeping what it leaves out", async () => {
+    const { body } = await getJson('/rest/api/3/issue/GWP-2070/worklog');
+    const mine = body.worklogs.find(
+      (worklog: { author: { emailAddress: string } }) =>
+        worklog.author.emailAddress === 'dev@example.com',
+    );
+    const theirs = body.worklogs.find(
+      (worklog: { author: { emailAddress: string } }) =>
+        worklog.author.emailAddress !== 'dev@example.com',
+    );
+    const put = (id: string, update: unknown) =>
+      fetch(`${base}/rest/api/3/issue/GWP-2070/worklog/${id}`, {
+        method: 'PUT',
+        headers: JSON_HEADERS,
+        body: JSON.stringify(update),
+      });
+
+    const response = await put(mine.id, {
+      started: '2026-09-28T10:00:00.000+0000',
+      timeSpentSeconds: 1800,
+    });
+    expect(response.status).toBe(200);
+    const updated = await response.json();
+    expect(WorklogSchema.safeParse(updated).error).toBeUndefined();
+    expect(updated.started).toBe('2026-09-28T10:00:00.000+0000');
+    expect(updated.timeSpentSeconds).toBe(1800);
+    expect(updated.comment).toEqual(mine.comment);
+
+    const commented = await put(mine.id, {
+      comment: {
+        type: 'doc',
+        version: 1,
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Renamed' }] }],
+      },
+    });
+    expect((await commented.json()).comment.content[0].content[0].text).toBe('Renamed');
+
+    expect((await put(mine.id, { timeSpentSeconds: 0 })).status).toBe(400);
+    expect((await put(mine.id, { comment: 'plain text' })).status).toBe(400);
+    expect((await put(theirs.id, { timeSpentSeconds: 900 })).status).toBe(403);
+    expect((await put('99999', { timeSpentSeconds: 900 })).status).toBe(404);
+  });
+
+  it("records every write's method, path and query until reset", async () => {
+    await fetch(
+      `${base}/rest/api/3/issue/GWP-2070/worklog?adjustEstimate=leave&notifyUsers=false`,
+      {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ started: '2026-09-30T09:00:00.000+0000', timeSpentSeconds: 900 }),
+      },
+    );
+    await fetch(`${base}/rest/api/3/issue/GWP-2070/worklog/10001?notifyUsers=false`, {
+      method: 'DELETE',
+      headers: DEV,
+    });
+    await getJson('/rest/api/3/issue/GWP-2070/worklog');
+
+    expect(writes()).toEqual([
+      {
+        method: 'POST',
+        path: '/rest/api/3/issue/GWP-2070/worklog',
+        query: { adjustEstimate: 'leave', notifyUsers: 'false' },
+      },
+      {
+        method: 'DELETE',
+        path: '/rest/api/3/issue/GWP-2070/worklog/10001',
+        query: { notifyUsers: 'false' },
+      },
+    ]);
+    resetMockJira();
+    expect(writes()).toEqual([]);
+  });
+
+  it('rejects an adjustEstimate Jira does not know', async () => {
+    const del = (adjustEstimate: string) =>
+      fetch(`${base}/rest/api/3/issue/GWP-2070/worklog/10001?adjustEstimate=${adjustEstimate}`, {
+        method: 'DELETE',
+        headers: DEV,
+      });
+    const refused = await del('sometimes');
+    expect(refused.status).toBe(400);
+    expect(Object.keys((await refused.json()).errors)).toEqual(['adjustEstimate']);
+    expect((await del('leave')).status).toBe(204);
+  });
+
+  it('refuses writes to a locked issue with Jira-style errors', async () => {
+    lockIssue('GWP-2070');
+    const post = (key: string) =>
+      fetch(`${base}/rest/api/3/issue/${key}/worklog`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ started: '2026-09-30T09:00:00.000+0000', timeSpentSeconds: 900 }),
+      });
+    const refused = await post('GWP-2070');
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      errorMessages: ['You cannot log work on this issue: it is locked.'],
+      errors: {},
+    });
+    const deleted = await fetch(`${base}/rest/api/3/issue/GWP-2070/worklog/10001`, {
+      method: 'DELETE',
+      headers: DEV,
+    });
+    expect(deleted.status).toBe(400);
+    expect((await getJson('/rest/api/3/issue/GWP-2070/worklog')).response.status).toBe(200);
+    expect((await post('GWP-2080')).status).toBe(201);
+
+    resetMockJira();
+    expect((await post('GWP-2070')).status).toBe(201);
+  });
+
+  it('fails the next writes as planned, with the given headers', async () => {
+    const post = () =>
+      fetch(`${base}/rest/api/3/issue/GWP-2070/worklog`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ started: '2026-09-30T09:00:00.000+0000', timeSpentSeconds: 900 }),
+      });
+
+    failNext(429, 2, { 'Retry-After': '2' });
+    // Reads are not writes: they neither fail nor use up the plan.
+    expect((await getJson('/rest/api/3/issue/GWP-2070/worklog')).response.status).toBe(200);
+    for (let i = 0; i < 2; i++) {
+      const limited = await post();
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get('retry-after')).toBe('2');
+      expect((await limited.json()).errorMessages).toEqual(['Rate limit exceeded.']);
+    }
+    expect((await post()).status).toBe(201);
+
+    failNext(500);
+    expect((await post()).status).toBe(500);
+    expect((await post()).status).toBe(201);
+
+    failNext(401);
+    const unauthorised = await post();
+    expect(unauthorised.status).toBe(401);
+    expect((await unauthorised.json()).errorMessages).toEqual([
+      'Client must be authenticated to access this resource.',
+    ]);
+    expect((await post()).status).toBe(201);
+
+    failNext(500, 3);
+    resetMockJira();
+    expect((await post()).status).toBe(201);
+  });
+
   it('GET myself identifies the caller from their Basic credentials', async () => {
     const colleague = await getJson('/rest/api/3/myself', COLLEAGUE);
     expect(DashboardUserSchema.safeParse(colleague.body).error).toBeUndefined();
@@ -357,6 +509,175 @@ describe('mock Jira server', () => {
       headers: { ...DEV, 'User-Agent': browser },
     });
     expect(read.status).toBe(200);
+  });
+
+  describe('issue activity', () => {
+    const search = async (jql: string, fields = 'summary', headers = DEV) => {
+      const { response, body } = await getJson(
+        `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&fields=${fields}`,
+        headers,
+      );
+      expect(response.status).toBe(200);
+      expect(SearchAndReconcileResultsSchema.safeParse(body).error).toBeUndefined();
+      return body.issues as { key: string; fields: Record<string, unknown> }[];
+    };
+    const keys = (issues: { key: string }[]) => issues.map((issue) => issue.key);
+
+    it('GET myself includes the time zone', async () => {
+      const { body } = await getJson('/rest/api/3/myself');
+      expect(body.timeZone).toBe('Etc/UTC');
+    });
+
+    it('GET status lists statuses with their categories', async () => {
+      const { body } = await getJson('/rest/api/3/status');
+      for (const status of body) {
+        expect(StatusDetailsSchema.safeParse(status).error).toBeUndefined();
+      }
+      expect(
+        body.map(
+          (status: { id: string; name: string; statusCategory: { key: string } }) =>
+            `${status.id} ${status.name} ${status.statusCategory.key}`,
+        ),
+      ).toEqual([
+        '10000 To Do new',
+        '3 In Progress indeterminate',
+        '10001 In Review indeterminate',
+        '10002 In Test indeterminate',
+        '10003 Done done',
+      ]);
+    });
+
+    it('GET field lists a custom user field named Tester', async () => {
+      const { body } = await getJson('/rest/api/3/field');
+      for (const field of body) {
+        expect(FieldDetailsSchema.safeParse(field).error).toBeUndefined();
+      }
+      const tester = body.find((field: { name: string }) => field.name === 'Tester');
+      expect(tester).toEqual(
+        expect.objectContaining({
+          id: 'customfield_10050',
+          custom: true,
+          schema: expect.objectContaining({ type: 'user', customId: 10050 }),
+          clauseNames: ['cf[10050]', 'Tester'],
+        }),
+      );
+    });
+
+    it('GET changelog returns status changes by you and by others, a page at a time', async () => {
+      const { body } = await getJson('/rest/api/3/issue/API-87/changelog');
+      expect(PageChangelogSchema.safeParse(body).error).toBeUndefined();
+      expect(
+        body.values.map(
+          (history: {
+            author: { emailAddress: string };
+            created: string;
+            items: { fieldId: string; fromString: string; toString: string }[];
+          }) =>
+            `${history.author.emailAddress} ${history.created} ${history.items[0].fieldId} ` +
+            `${history.items[0].fromString} → ${history.items[0].toString}`,
+        ),
+      ).toEqual([
+        'colleague@example.com 2026-09-22T09:00:00.000+0000 status To Do → In Progress',
+        'colleague@example.com 2026-09-28T14:00:00.000+0000 status In Progress → In Test',
+        'dev@example.com 2026-10-01T11:20:00.000+0000 status In Test → Done',
+      ]);
+      expect(body.values[2].items[0]).toEqual(
+        expect.objectContaining({ from: '10002', to: '10003' }),
+      );
+
+      const first = await getJson('/rest/api/3/issue/DOC-12/changelog?startAt=0&maxResults=50');
+      expect(first.body).toEqual(
+        expect.objectContaining({ startAt: 0, maxResults: 50, total: 62, isLast: false }),
+      );
+      expect(first.body.values).toHaveLength(50);
+      const last = await getJson('/rest/api/3/issue/DOC-12/changelog?startAt=50&maxResults=50');
+      expect(last.body.values).toHaveLength(12);
+      expect(last.body.isLast).toBe(true);
+
+      expect((await getJson('/rest/api/3/issue/NOPE-1/changelog')).response.status).toBe(404);
+    });
+
+    it('GET comment returns comments by you and by others, a page at a time', async () => {
+      const { body } = await getJson('/rest/api/3/issue/WEB-142/comment');
+      expect(PageOfCommentsSchema.safeParse(body).error).toBeUndefined();
+      expect(
+        body.comments.map(
+          (comment: { author: { emailAddress: string }; created: string }) =>
+            `${comment.author.emailAddress} ${comment.created}`,
+        ),
+      ).toEqual([
+        'dev@example.com 2026-09-30T10:35:00.000+0000',
+        'colleague@example.com 2026-09-30T11:00:00.000+0000',
+      ]);
+      expect(body.comments[0].body.type).toBe('doc');
+
+      const page = await getJson('/rest/api/3/issue/DOC-12/comment?startAt=50&maxResults=50');
+      expect(page.body).toEqual(
+        expect.objectContaining({ startAt: 50, maxResults: 50, total: 61 }),
+      );
+      expect(page.body.comments).toHaveLength(11);
+    });
+
+    it("JQL updatedBy finds issues with the account's changes or comments", async () => {
+      const mine = await search(
+        'issue in updatedBy("5d1f0f3c8e1a2b0c7a9d0001", "2026-09-21", "2026-10-12")',
+      );
+      expect(keys(mine)).toEqual(['API-87', 'DOC-12', 'WEB-142', 'WEB-150']);
+      const theirs = await search('issue in updatedBy("5d1f0f3c8e1a2b0c7a9d0002")');
+      expect(keys(theirs)).toEqual(['API-87', 'APP-9', 'DOC-12', 'WEB-142']);
+    });
+
+    it('JQL joins the touched-issue clauses with OR and parentheses, and finds tickets you test', async () => {
+      const jql =
+        'issue in updatedBy("5d1f0f3c8e1a2b0c7a9d0099", "2026-09-21", "2026-10-12")' +
+        ' OR (worklogAuthor = currentUser() AND worklogDate >= "2026-09-21" AND worklogDate <= "2026-10-12")' +
+        ' OR (cf[10050] = currentUser() AND updated >= "2026-09-21")';
+      const issues = await search(jql, 'summary,status,assignee,created,customfield_10050');
+      expect(keys(issues)).toEqual(['API-87', 'GWP-2070', 'GWP-2080', 'HR-1']);
+      const tested = issues[0].fields;
+      expect(tested['summary']).toBe('Rate limit headers');
+      expect((tested['status'] as { id: string }).id).toBe('10003');
+      expect((tested['assignee'] as { accountId: string }).accountId).toBe(
+        '5d1f0f3c8e1a2b0c7a9d0002',
+      );
+      expect((tested['customfield_10050'] as { accountId: string }).accountId).toBe(
+        '5d1f0f3c8e1a2b0c7a9d0001',
+      );
+      expect(tested['created']).toBe('2026-09-15T10:00:00.000+0000');
+
+      expect(keys(await search('cf[10050] = currentUser() AND updated >= "2026-10-02"'))).toEqual(
+        [],
+      );
+      expect(keys(await search('cf[10050] = currentUser()', 'summary', COLLEAGUE))).toEqual([]);
+    });
+
+    it('JQL finds the issues assigned to you in the In Progress category', async () => {
+      const issues = await search(
+        'assignee = currentUser() AND statusCategory = "In Progress"',
+        'summary,statuscategorychangedate',
+      );
+      expect(
+        issues.map((issue) => `${issue.key} ${issue.fields['statuscategorychangedate']}`),
+      ).toEqual(['WEB-142 2026-09-29T09:40:00.000+0000', 'WEB-150 2026-09-24T16:40:00.000+0000']);
+      const colleague = await search(
+        'assignee = currentUser() AND statusCategory = "In Progress"',
+        'summary',
+        COLLEAGUE,
+      );
+      expect(keys(colleague)).toEqual(['APP-9', 'DOC-12']);
+    });
+
+    it('JQL refuses custom fields and clauses it does not know', async () => {
+      for (const jql of [
+        'cf[10020] = currentUser()',
+        'statusCategory = "Somewhere"',
+        '(assignee = currentUser()',
+        'assignee = currentUser() OR',
+      ]) {
+        const { response } = await getJson(`/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}`);
+        expect(response.status).toBe(400);
+      }
+    });
   });
 
   it('unknown routes return 404', async () => {

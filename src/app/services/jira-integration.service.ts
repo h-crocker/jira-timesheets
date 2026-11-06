@@ -1,8 +1,25 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
-import { createCloudClient, type CloudClient } from 'jira.js';
+import {
+  createCloudClient,
+  isApiError,
+  isNetworkError,
+  isRateLimitError,
+  type CloudClient,
+} from 'jira.js';
 import type { Worklog } from 'jira.js/cloud';
-import type { JiraWorklog } from '../models/domain';
+import { evidenceFromJira } from '../estimation/evidence-from-jira';
+import type { Evidence } from '../estimation/types';
+import type {
+  ChangelogEntry,
+  InProgressIssue,
+  JiraComment,
+  JiraProfile,
+  JiraStatus,
+  JiraWorklog,
+  TouchedIssue,
+} from '../models/domain';
 import { mapLimited } from './map-limited';
+import { JiraWriteError, type WorklogWriter } from './save-queue';
 import { SettingsService } from './settings.service';
 
 const DEFAULT_HOST = 'http://localhost:3000';
@@ -14,6 +31,11 @@ const GENERATED_PROPERTY_VALUE = { generated: true, version: 1 };
 const REPLACED_PROPERTY_PREFIX = 'jira-timesheets.replaced.';
 /** Issue lookups in flight at once. */
 const MAX_LOOKUPS = 4;
+/** Every write leaves the issue's estimate alone and emails nobody (D22). */
+const SAFE_WRITE = { adjustEstimate: 'leave', notifyUsers: false } as const;
+/** Fields read for each issue found by fetchTouchedIssues. */
+const TOUCHED_FIELDS = ['summary', 'status', 'assignee', 'created'];
+const STATUS_CATEGORIES = new Set<unknown>(['new', 'indeterminate', 'done']);
 // ADF nodes whose children are inline text rather than blocks.
 const INLINE_PARENTS = new Set<unknown>(['paragraph', 'heading', 'codeBlock']);
 
@@ -71,6 +93,44 @@ function httpStatus(error: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
+/** Jira's errorMessages and errors from an error body, joined with "; ". */
+function jiraMessages(body: unknown): string {
+  if (body === null || typeof body !== 'object') {
+    return '';
+  }
+  const { errorMessages, errors } = body as { errorMessages?: unknown; errors?: unknown };
+  const messages = Array.isArray(errorMessages) ? errorMessages : [];
+  const fieldErrors = errors !== null && typeof errors === 'object' ? Object.values(errors) : [];
+  return [...messages, ...fieldErrors]
+    .filter((message): message is string => typeof message === 'string' && message !== '')
+    .join('; ');
+}
+
+/** Any error from a jira.js write, as the JiraWriteError the save queue understands. */
+function toWriteError(error: unknown): JiraWriteError {
+  if (isApiError(error)) {
+    const retryAfterMs = isRateLimitError(error) ? error.retryAfterMs : undefined;
+    return new JiraWriteError(
+      jiraMessages(error.body) || error.statusText || `Jira answered ${error.status}`,
+      error.status,
+      retryAfterMs === undefined ? null : retryAfterMs / 1000,
+    );
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  // Only a request that never got an answer is retried (status null). Anything else failed for a
+  // reason a retry won't fix, and a retried create Jira may already have accepted would duplicate
+  // the worklog, so it gets status 0: recorded as failed, never retried.
+  return new JiraWriteError(message, isNetworkError(error) ? null : 0, null);
+}
+
+async function asWriteError(write: Promise<unknown>): Promise<void> {
+  try {
+    await write;
+  } catch (error) {
+    throw toWriteError(error);
+  }
+}
+
 /** The worklogs stored in a week's replaced-worklogs property, skipping anything malformed. */
 function parseReplaced(value: unknown): JiraWorklog[] {
   const worklogs = (value as { worklogs?: unknown } | null)?.worklogs;
@@ -105,12 +165,53 @@ function parseReplaced(value: unknown): JiraWorklog[] {
   });
 }
 
+function asDate(value: unknown): Date | undefined {
+  const date =
+    value instanceof Date ? value : typeof value === 'string' ? new Date(value) : undefined;
+  return date === undefined || Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+function accountIdOf(user: unknown): string | undefined {
+  const accountId = (user as { accountId?: unknown } | null | undefined)?.accountId;
+  return typeof accountId === 'string' ? accountId : undefined;
+}
+
+/** `cf[10050]` for `customfield_10050`; null for a field JQL can't name that way. */
+function customFieldClause(fieldId: string): string | null {
+  const match = fieldId.match(/^customfield_(\d+)$/);
+  return match === null ? null : `cf[${match[1]}]`;
+}
+
+function toTouchedIssue(
+  issue: { key?: string; fields?: Record<string, unknown> },
+  testerFieldId: string | null,
+): TouchedIssue | null {
+  if (issue.key === undefined) {
+    return null;
+  }
+  const fields = issue.fields ?? {};
+  const status = fields['status'] as { id?: unknown; name?: unknown } | null | undefined;
+  const summary = fields['summary'];
+  const created = asDate(fields['created']);
+  const assigneeAccountId = accountIdOf(fields['assignee']);
+  const testerAccountId = testerFieldId === null ? undefined : accountIdOf(fields[testerFieldId]);
+  return {
+    key: issue.key,
+    summary: typeof summary === 'string' ? summary : issue.key,
+    ...(typeof status?.id === 'string' ? { statusId: status.id } : {}),
+    ...(typeof status?.name === 'string' ? { statusName: status.name } : {}),
+    ...(assigneeAccountId === undefined ? {} : { assigneeAccountId }),
+    ...(created === undefined ? {} : { created }),
+    ...(testerAccountId === undefined ? {} : { testerAccountId }),
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class JiraIntegrationService {
   private readonly relayUrl = inject(JIRA_RELAY_URL);
   private client: CloudClient | null = null;
   private clientKey: string | null = null;
-  private accountId: Promise<string> | null = null;
+  private profile: Promise<JiraProfile> | null = null;
 
   constructor(private readonly settingsService: SettingsService) {}
 
@@ -141,23 +242,273 @@ export class JiraIntegrationService {
       issueIdOrKey: issueKey,
       started: jiraDateTime(new Date(started)),
       timeSpentSeconds,
-      // jira.js sends a plain-text comment through API v2, which drops `properties`.
+      // jira.js sends a plain-text comment through API v2, which drops `properties` and the
+      // query parameters.
       ...(comment === undefined || comment === '' ? {} : { comment: toAdf(comment) }),
       properties: [{ key: GENERATED_PROPERTY_KEY, value: GENERATED_PROPERTY_VALUE }],
       expand: 'properties',
+      ...SAFE_WRITE,
     });
     return this.toJiraWorklog(issueKey, created);
   }
 
+  /** Moves or resizes a worklog. Without a comment, the worklog keeps the one it has. */
+  async updateWorklog(
+    issueKey: string,
+    worklogId: string,
+    started: Date,
+    timeSpentSeconds: number,
+    comment?: string,
+  ): Promise<JiraWorklog> {
+    const client = this.getClient();
+    const updated = await client.issueWorklogs.updateWorklog({
+      issueIdOrKey: issueKey,
+      id: worklogId,
+      // An ADF comment, as for createWorklog: a plain-text one would go through API v2.
+      body: {
+        started: jiraDateTime(started),
+        timeSpentSeconds,
+        ...(comment === undefined || comment === '' ? {} : { comment: toAdf(comment) }),
+      },
+      expand: 'properties',
+      ...SAFE_WRITE,
+    });
+    return this.toJiraWorklog(issueKey, updated);
+  }
+
   async deleteWorklog(issueKey: string, worklogId: string): Promise<void> {
     const client = this.getClient();
-    await client.issueWorklogs.deleteWorklog({ issueIdOrKey: issueKey, id: worklogId });
+    await client.issueWorklogs.deleteWorklog({
+      issueIdOrKey: issueKey,
+      id: worklogId,
+      ...SAFE_WRITE,
+    });
+  }
+
+  /** The three worklog writes, throwing JiraWriteError, for saveChanges. */
+  worklogWriter(): WorklogWriter {
+    return {
+      create: (change) =>
+        asWriteError(
+          this.createWorklog(
+            change.issueKey,
+            change.started.toISOString(),
+            change.timeSpentSeconds,
+            change.comment,
+          ),
+        ),
+      update: (change) =>
+        asWriteError(
+          this.updateWorklog(
+            change.issueKey,
+            change.worklogId,
+            change.started,
+            change.timeSpentSeconds,
+            change.comment,
+          ),
+        ),
+      delete: (change) => asWriteError(this.deleteWorklog(change.issueKey, change.worklogId)),
+    };
   }
 
   refreshClient(): void {
     this.client = null;
     this.clientKey = null;
-    this.accountId = null;
+    this.profile = null;
+  }
+
+  /** The current user from `/myself`, read once per set of credentials. */
+  fetchProfile(): Promise<JiraProfile> {
+    // getClient() forgets the profile when the credentials change.
+    const client = this.getClient();
+    this.profile ??= client.myself.getCurrentUser().then((user) => {
+      if (user.accountId === undefined) {
+        throw new Error('Jira did not identify the current user');
+      }
+      return {
+        accountId: user.accountId,
+        displayName: user.displayName ?? '',
+        timeZone: user.timeZone ?? '',
+      };
+    });
+    const pending = this.profile;
+    pending.catch(() => {
+      if (this.profile === pending) {
+        this.profile = null;
+      }
+    });
+    return pending;
+  }
+
+  /** Every status, by id, with its category. Statuses with no category are left out. */
+  async fetchStatuses(): Promise<Map<string, JiraStatus>> {
+    const statuses = await this.getClient().workflowStatuses.getStatuses();
+    const byId = new Map<string, JiraStatus>();
+    for (const status of statuses) {
+      const category = status.statusCategory?.key;
+      if (status.id !== undefined && STATUS_CATEGORIES.has(category)) {
+        byId.set(status.id, {
+          name: status.name ?? status.id,
+          category: category as JiraStatus['category'],
+        });
+      }
+    }
+    return byId;
+  }
+
+  /** The id of the field with this name, ignoring case, or null when there is none. */
+  async findFieldId(name: string): Promise<string | null> {
+    const wanted = name.trim().toLowerCase();
+    if (wanted === '') {
+      return null;
+    }
+    const fields = await this.getClient().issueFields.getFields();
+    const field = fields.find((candidate) => candidate.name?.trim().toLowerCase() === wanted);
+    return field?.id ?? null;
+  }
+
+  /**
+   * Issues you changed or commented on (D9), logged work on, or test (D8) between the two days,
+   * in one search.
+   */
+  async fetchTouchedIssues(from: Date, to: Date): Promise<TouchedIssue[]> {
+    const [{ accountId }, testerFieldId] = await Promise.all([
+      this.fetchProfile(),
+      this.findFieldId(this.settingsService.settings().testerFieldName),
+    ]);
+    // JQL dates are read in the Jira profile's zone, which can differ from the browser's: widen by
+    // a day each side (the mapper keeps only [from, to) itself).
+    const start = jqlDate(addDays(from, -1));
+    const end = jqlDate(addDays(to, 1));
+    const testerClause = testerFieldId === null ? null : customFieldClause(testerFieldId);
+    const jql =
+      `issue in updatedBy("${accountId}", "${start}", "${end}")` +
+      ` OR (worklogAuthor = currentUser() AND worklogDate >= "${start}" AND worklogDate <= "${end}")` +
+      (testerClause === null
+        ? ''
+        : ` OR (${testerClause} = currentUser() AND updated >= "${start}")`);
+    const fields =
+      testerClause === null || testerFieldId === null
+        ? TOUCHED_FIELDS
+        : [...TOUCHED_FIELDS, testerFieldId];
+    const issues = await this.searchAll(jql, fields);
+    return issues
+      .map((issue) => toTouchedIssue(issue, testerClause === null ? null : testerFieldId))
+      .filter((issue) => issue !== null);
+  }
+
+  /** Every change in the issue's changelog, oldest first. */
+  async fetchChangelog(key: string): Promise<ChangelogEntry[]> {
+    const client = this.getClient();
+    const entries: ChangelogEntry[] = [];
+    let startAt = 0;
+    for (;;) {
+      const page = await client.issues.getChangeLogs({
+        issueIdOrKey: key,
+        startAt,
+        maxResults: PAGE_SIZE,
+      });
+      for (const history of page.values) {
+        if (history.id !== undefined && history.created !== undefined) {
+          entries.push({
+            id: history.id,
+            ...(history.author?.accountId === undefined
+              ? {}
+              : { authorAccountId: history.author.accountId }),
+            created: history.created,
+            items: (history.items ?? []).map((item) => ({
+              field: item.field ?? '',
+              ...(item.fieldId === undefined ? {} : { fieldId: item.fieldId }),
+              from: item.from ?? null,
+              fromString: item.fromString ?? null,
+              to: item.to ?? null,
+              toString: item.toString ?? null,
+            })),
+          });
+        }
+      }
+      startAt += page.values.length;
+      if (page.values.length === 0 || startAt >= page.total) {
+        return entries;
+      }
+    }
+  }
+
+  /** Every comment on the issue, oldest first. */
+  async fetchComments(key: string): Promise<JiraComment[]> {
+    const client = this.getClient();
+    const comments: JiraComment[] = [];
+    let startAt = 0;
+    for (;;) {
+      const page = await client.issueComments.getComments({
+        issueIdOrKey: key,
+        startAt,
+        maxResults: PAGE_SIZE,
+      });
+      const items = page.comments ?? [];
+      for (const comment of items) {
+        if (comment.id !== undefined && comment.created !== undefined) {
+          comments.push({
+            id: comment.id,
+            ...(comment.author?.accountId === undefined
+              ? {}
+              : { authorAccountId: comment.author.accountId }),
+            created: comment.created,
+          });
+        }
+      }
+      const total = page.total ?? startAt + items.length;
+      startAt += items.length;
+      if (items.length === 0 || startAt >= total) {
+        return comments;
+      }
+    }
+  }
+
+  /** Tickets assigned to you in Jira's In Progress category, with when they got there. */
+  async fetchInProgressAssigned(): Promise<InProgressIssue[]> {
+    const issues = await this.searchAll(
+      'assignee = currentUser() AND statusCategory = "In Progress"',
+      ['summary', 'statuscategorychangedate'],
+    );
+    return issues.flatMap((issue): InProgressIssue[] => {
+      if (issue.key === undefined) {
+        return [];
+      }
+      const summary = issue.fields?.['summary'];
+      const since = asDate(issue.fields?.['statuscategorychangedate']);
+      return [
+        {
+          key: issue.key,
+          summary: typeof summary === 'string' ? summary : issue.key,
+          ...(since === undefined ? {} : { since }),
+        },
+      ];
+    });
+  }
+
+  /**
+   * Your comments and status changes in Jira over [from, to) as evidence: the touched issues,
+   * then each one's changelog and comments, at most four requests at a time.
+   */
+  async fetchJiraEvidence(from: Date, to: Date): Promise<Evidence[]> {
+    const [{ accountId }, statuses, touched] = await Promise.all([
+      this.fetchProfile(),
+      this.fetchStatuses(),
+      this.fetchTouchedIssues(from, to),
+    ]);
+    const issues = await mapLimited(touched, MAX_LOOKUPS, async (issue) => {
+      const changelog = await this.fetchChangelog(issue.key);
+      const comments = await this.fetchComments(issue.key);
+      return {
+        key: issue.key,
+        summary: issue.summary,
+        ...(issue.testerAccountId === undefined ? {} : { testerAccountId: issue.testerAccountId }),
+        changelog,
+        comments,
+      };
+    });
+    return evidenceFromJira({ accountId, issues, statuses, from, to });
   }
 
   /** The current user's time zone from the Jira profile. */
@@ -251,22 +602,31 @@ export class JiraIntegrationService {
     return new Map(found.filter((entry) => entry !== null));
   }
 
-  private currentAccountId(): Promise<string> {
-    // getClient() forgets the account when the credentials change.
+  private async currentAccountId(): Promise<string> {
+    return (await this.fetchProfile()).accountId;
+  }
+
+  /** Every issue the JQL finds, following the pages, with the fields asked for. */
+  private async searchAll(
+    jql: string,
+    fields: string[],
+  ): Promise<{ key?: string; fields?: Record<string, unknown> }[]> {
     const client = this.getClient();
-    this.accountId ??= client.myself.getCurrentUser().then(({ accountId }) => {
-      if (accountId === undefined) {
-        throw new Error('Jira did not identify the current user');
-      }
-      return accountId;
-    });
-    const pending = this.accountId;
-    pending.catch(() => {
-      if (this.accountId === pending) {
-        this.accountId = null;
-      }
-    });
-    return pending;
+    const issues: { key?: string; fields?: Record<string, unknown> }[] = [];
+    let nextPageToken: string | undefined;
+    do {
+      const page = await client.issueSearch.searchAndReconsileIssuesUsingJql({
+        jql,
+        fields,
+        maxResults: PAGE_SIZE,
+        nextPageToken,
+      });
+      const found = page.issues ?? [];
+      issues.push(...found);
+      nextPageToken =
+        page.isLast !== true && found.length > 0 ? (page.nextPageToken ?? undefined) : undefined;
+    } while (nextPageToken !== undefined);
+    return issues;
   }
 
   private async findIssuesWithMyWorklogs(from: Date, to: Date): Promise<string[]> {
@@ -337,7 +697,7 @@ export class JiraIntegrationService {
     if (this.client !== null && this.clientKey === key) {
       return this.client;
     }
-    this.accountId = null;
+    this.profile = null;
     this.client = createCloudClient({
       host: this.relayUrl ?? site,
       ...(this.relayUrl === null ? {} : { headers: { 'X-Jira-Host': site } }),

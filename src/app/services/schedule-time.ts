@@ -6,6 +6,9 @@ import {
   type UserSettings,
 } from '../models/domain';
 
+/** The settings that decide a working day's hours and lunch break. */
+export type WorkdaySettings = Pick<UserSettings, 'startTime' | 'hoursPerDay' | 'lunchMinutes'>;
+
 /** Worklogs are planned in blocks of this many seconds. */
 export const BLOCK_SECONDS = 900;
 
@@ -62,7 +65,7 @@ export function worklogInterval(worklog: JiraWorklog): Interval {
 export function lunchBreak(
   weekStart: Date,
   weekday: number,
-  settings: UserSettings,
+  settings: WorkdaySettings,
 ): Interval | null {
   if (settings.lunchMinutes <= 0 || settings.hoursPerDay <= 0) {
     return null;
@@ -75,7 +78,7 @@ export function lunchBreak(
 }
 
 /** One weekday's working day, from its start time to its end, lunch included. */
-export function daySlot(weekStart: Date, weekday: number, settings: UserSettings): Interval {
+export function daySlot(weekStart: Date, weekday: number, settings: WorkdaySettings): Interval {
   const start = timeOnDay(addDays(weekStart, weekday - 1), settings.startTime);
   const lunch = lunchBreak(weekStart, weekday, settings);
   const seconds = settings.hoursPerDay * 3600 + (lunch === null ? 0 : durationSeconds(lunch));
@@ -86,7 +89,7 @@ export function daySlot(weekStart: Date, weekday: number, settings: UserSettings
 export function workIntervals(
   weekStart: Date,
   weekday: number,
-  settings: UserSettings,
+  settings: WorkdaySettings,
 ): Interval[] {
   const lunch = lunchBreak(weekStart, weekday, settings);
   return freeGaps(daySlot(weekStart, weekday, settings), lunch === null ? [] : [lunch]);
