@@ -126,13 +126,16 @@ const SETTINGS: UserSettings = {
           (itemClicked)="onItemClicked($event)"
         />
       </section>
-      <p class="muted">Editable and creatable; drag, resize, delete and draw:</p>
+      <p class="muted">
+        The wizard preview: compact, editable and creatable; drag, resize, delete and draw:
+      </p>
       <section class="card">
         <app-week-calendar
           [weekStart]="weekStart"
           [items]="items()"
           [settings]="settings"
           [today]="today"
+          [compact]="true"
           [editable]="true"
           [creatable]="true"
           (itemClicked)="onItemClicked($event)"

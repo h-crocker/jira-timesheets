@@ -1,3 +1,31 @@
+<header class="app-header">
+  <div class="brand">
+    <span class="brand-mark"><app-icon name="clock" /></span>
+    Timesheets
+  </div>
+  <app-week-nav
+    [weekStart]="weekStart()"
+    [workDays]="settings().workDays"
+    (weekChange)="onWeekChange($event)"
+  />
+  <div class="header-actions">
+    <button
+      type="button"
+      class="btn btn-ghost"
+      title="Copy this week as a table"
+      (click)="copyTimesheet()"
+    >
+      <app-icon name="copy" /><span class="copy-label">{{ copied() ? 'Copied' : 'Copy' }}</span>
+    </button>
+    <button type="button" class="icon-btn" aria-label="Settings" (click)="openSettings()">
+      <app-icon name="settings" />
+    </button>
+  </div>
+  @if (loading()) {
+    <div class="progress indeterminate" aria-hidden="true"><i></i></div>
+  }
+</header>
+
 @if (credentials() === null) {
   <main class="page">
     <section class="card empty-state">
@@ -11,16 +39,15 @@
   </main>
 } @else {
   <main class="page">
-    @if (timeZoneBanner()) {
+    @if (timeZoneBanner(); as banner) {
       <div class="banner banner-warning" role="status">
         <app-icon name="alert" />
         <div>
           <strong>
-            Your browser is on {{ timeZoneBanner()!.browserTz }} but Jira uses
-            {{ timeZoneBanner()!.jiraTz }}.
+            Your browser is on {{ banner.browserTz }} but Jira uses {{ banner.jiraTz }}.
           </strong>
           <div class="muted">
-            @if (timeZoneBanner()!.same) {
+            @if (banner.same) {
               Times match this week, so nothing is wrong.
             } @else {
               Worklogs near midnight may show on a different day in Jira.
@@ -30,22 +57,31 @@
       </div>
     }
 
+    @if (error(); as message) {
+      <div class="banner banner-error" role="alert">
+        <app-icon name="alert" />
+        <div>
+          <strong>{{ message }}</strong>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="retry()">Retry</button>
+      </div>
+    }
+
     <app-week-summary
       [days]="calendarDays()"
-      [targetMinutes]="calendarTargetMinutes()"
+      [targetMinutes]="weekTargetMinutes()"
+      [dayTargetMinutes]="dayTargetMinutes()"
       (start)="startTimesheet()"
     />
 
     <section class="card cal-card" aria-label="Worklogs in Jira">
-      <div class="cal-scroll">
-        <app-week-calendar
-          [weekStart]="weekStart()"
-          [items]="calendarItems()"
-          [settings]="calendarSettings()"
-          [today]="today()"
-          (itemClicked)="onItemClicked($event)"
-        />
-      </div>
+      <app-week-calendar
+        [weekStart]="weekStart()"
+        [items]="calendarItems()"
+        [settings]="settings()"
+        [today]="today()"
+        (itemClicked)="onItemClicked($event)"
+      />
     </section>
     <div class="legend">
       <span style="--ev-bg: var(--ev-logged-bg); --ev-border: var(--ev-logged-border)"
@@ -65,19 +101,28 @@
   size="sm"
   (closed)="onDialogClosed()"
 >
-  <div dialog-body>
-    @if (selectedWorklog()) {
-      <p>
-        {{ selectedWorklog()!.issueKey }}:
-        {{ selectedWorklog()!.comment ?? selectedWorklog()!.issueKey }}
-      </p>
-      <p>{{ selectedDayTime() }}</p>
-      <p>{{ selectedDuration() }}</p>
+  <div dialog-body class="dialog-body">
+    @if (selectedWorklog(); as worklog) {
+      @if (selectedSummary() !== '') {
+        <p class="worklog-summary">{{ selectedSummary() }}</p>
+      }
+      <dl class="worklog-details">
+        <dt>Time</dt>
+        <dd>{{ selectedWhen() }}</dd>
+        <dt>Duration</dt>
+        <dd>{{ selectedDuration() }}</dd>
+        @if (worklog.comment) {
+          <dt>Comment</dt>
+          <dd>{{ worklog.comment }}</dd>
+        }
+      </dl>
     }
   </div>
-  <div dialog-footer>
+  <div dialog-footer class="dialog-footer">
     @if (selectedWorklog()) {
-      <a [href]="jiraBrowseUrl()" target="_blank" rel="noopener">Open in Jira</a>
+      <a class="btn" [href]="jiraBrowseUrl()" target="_blank" rel="noopener"
+        ><app-icon name="link" />Open in Jira</a
+      >
     }
   </div>
 </app-dialog>

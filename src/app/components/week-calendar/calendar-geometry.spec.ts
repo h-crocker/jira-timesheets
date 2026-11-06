@@ -1,6 +1,8 @@
 import type { UserSettings } from '../../models/domain';
 import {
+  clickedRange,
   dayTotals,
+  drawnRange,
   formatDuration,
   formatTimeOfDay,
   layoutLanes,
@@ -98,6 +100,27 @@ describe('visibleDays', () => {
     const allDays = visibleDays([saturday, sunday], SETTINGS, WEEK_START);
     expect(allDays).toHaveLength(7);
     expect(allDays[6].getDay()).toBe(0);
+  });
+
+  it('includes Saturday and Sunday when they are working days', () => {
+    const days = visibleDays([], { ...SETTINGS, workDays: [1, 2, 3, 4, 5, 6, 7] }, WEEK_START);
+    expect(days.map((day) => weekdayName(day))).toEqual([
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ]);
+    const saturdayOnly = visibleDays([], { ...SETTINGS, workDays: [2, 3, 4, 5, 6] }, WEEK_START);
+    expect(saturdayOnly.map((day) => weekdayName(day))).toEqual([
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+    ]);
   });
 });
 
@@ -256,5 +279,32 @@ describe('formatting', () => {
     expect(formatDuration(15)).toBe('15m');
     expect(formatTimeOfDay(9 * 60)).toBe('09:00');
     expect(formatTimeOfDay(17 * 60 + 5)).toBe('17:05');
+  });
+});
+
+describe('drawnRange', () => {
+  const bounds = { from: 8 * 60, to: 18 * 60 };
+
+  it('snaps both ends and orders them whichever way the pointer went', () => {
+    expect(drawnRange(10 * 60 + 7, 11 * 60 + 8, bounds)).toEqual({
+      start: 10 * 60,
+      end: 11 * 60 + 15,
+    });
+    expect(drawnRange(11 * 60, 10 * 60, bounds)).toEqual({ start: 10 * 60, end: 11 * 60 });
+  });
+
+  it('is at least 15 minutes and stays inside the visible hours', () => {
+    expect(drawnRange(10 * 60, 10 * 60 + 2, bounds)).toEqual({ start: 10 * 60, end: 10 * 60 + 15 });
+    expect(drawnRange(17 * 60, 19 * 60, bounds)).toEqual({ start: 17 * 60, end: 18 * 60 });
+    expect(drawnRange(9 * 60, 7 * 60, bounds)).toEqual({ start: 8 * 60, end: 9 * 60 });
+  });
+});
+
+describe('clickedRange', () => {
+  const bounds = { from: 8 * 60, to: 18 * 60 };
+
+  it('selects 30 minutes from the snapped slot, inside the visible hours', () => {
+    expect(clickedRange(10 * 60 + 7, bounds)).toEqual({ start: 10 * 60, end: 10 * 60 + 30 });
+    expect(clickedRange(17 * 60 + 50, bounds)).toEqual({ start: 17 * 60 + 30, end: 18 * 60 });
   });
 });

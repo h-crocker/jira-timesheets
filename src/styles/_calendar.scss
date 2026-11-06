@@ -1,0 +1,177 @@
+// Week calendar event chips (`.cal-event`, `.ev-*`), shared by every calendar. Global so the
+// calendar component's own style budget only holds its layout (phase 04.6).
+
+.cal-event {
+  --ev-bg: var(--ev-ticket-bg);
+  --ev-border: var(--ev-ticket-border);
+  --ev-text: var(--ev-ticket-text);
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px var(--space-2) 2px calc(var(--space-2) + 2px);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--ev-border) 35%, transparent);
+  border-left: 3px solid var(--ev-border);
+  background: var(--ev-bg);
+  color: var(--ev-text);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  cursor: default;
+}
+
+.cal-event:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.cal.is-editable .cal-event {
+  cursor: grab;
+}
+
+.cal.is-editable .cal-event:hover {
+  box-shadow: var(--shadow-md);
+  z-index: 2;
+}
+
+.cal-event .ev-key {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.cal-event .ev-label,
+.cal-event .ev-time {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-event .ev-time {
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-event.is-short {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-1);
+  padding-block: 0;
+}
+
+.cal-event.is-short .ev-time {
+  display: none;
+}
+
+.cal-event.is-tiny {
+  font-size: 10px;
+  line-height: 1;
+  min-height: 0;
+  border-radius: 4px;
+}
+
+.ev-logged {
+  --ev-bg: var(--ev-logged-bg);
+  --ev-border: var(--ev-logged-border);
+  --ev-text: var(--ev-logged-text);
+}
+
+.ev-meeting {
+  --ev-bg: var(--ev-meeting-bg);
+  --ev-border: var(--ev-meeting-border);
+  --ev-text: var(--ev-meeting-text);
+}
+
+.ev-general {
+  --ev-bg: var(--ev-general-bg);
+  --ev-border: var(--ev-general-border);
+  --ev-text: var(--ev-general-text);
+}
+
+.ev-review {
+  --ev-bg: var(--ev-review-bg);
+  --ev-border: var(--ev-review-border);
+  --ev-text: var(--ev-review-text);
+}
+
+.ev-leave {
+  --ev-bg: var(--ev-leave-bg);
+  --ev-border: var(--ev-leave-border);
+  --ev-text: var(--ev-leave-text);
+}
+
+.ev-none {
+  --ev-bg: var(--ev-none-bg);
+  --ev-border: var(--ev-none-border);
+  --ev-text: var(--ev-none-text);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--ev-none-stripe) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.cal-event.is-estimated {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.cal-event.is-new::after,
+.cal-event.is-edited::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.cal-event.is-edited::after {
+  background: var(--warning);
+}
+
+.cal-event.is-deleted {
+  opacity: 0.55;
+  text-decoration: line-through;
+  border-color: var(--danger);
+  background-image: none;
+}
+
+.cal-event.is-draft {
+  border: 2px dashed var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ev-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.ev-handle-top {
+  top: 0;
+}
+
+.ev-handle-bottom {
+  bottom: 0;
+}
+
+.cal.is-editable .cal-event:hover .ev-handle-bottom::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 18px;
+  height: 3px;
+  margin-left: -9px;
+  border-radius: 2px;
+  background: var(--ev-border);
+}

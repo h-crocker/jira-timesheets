@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Segmented, type SegmentedOption } from './segmented';
 
@@ -48,6 +48,23 @@ describe('Segmented', () => {
     const buttons = Array.from(group.querySelectorAll('button'));
     expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Mon', 'Tue', 'Wed']);
     expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+  });
+
+  it('updates aria-pressed when the value changes', () => {
+    @Component({
+      template: `<app-segmented [options]="options" [value]="value()" label="Working days" />`,
+      imports: [Segmented],
+    })
+    class SignalHost {
+      options = OPTIONS;
+      value = signal('1');
+    }
+    const fixture = TestBed.createComponent(SignalHost);
+    fixture.detectChanges();
+    fixture.componentInstance.value.set('3');
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLElement[];
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
   });
 
   it('emits the clicked value in single mode', () => {

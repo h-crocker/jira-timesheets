@@ -2,6 +2,80 @@
   display: block;
 }
 
+/* ---------- App header (mockup "App shell") ---------- */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--header-height);
+  padding: var(--space-2) var(--space-6);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: var(--text-lg);
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/*
+ * Loading: the .progress primitive laid over the bottom edge of the sticky header, so showing
+ * or hiding it never moves the page (design.md States: "Nothing jumps").
+ */
+.app-header > .progress {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+}
+
+.progress.indeterminate > i {
+  position: absolute;
+  width: 40%;
+  animation: indeterminate-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes indeterminate-slide {
+  0% {
+    left: -40%;
+  }
+
+  100% {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress.indeterminate > i {
+    left: 30%;
+    animation: none;
+  }
+}
+
+/* ---------- Home ---------- */
 .page {
   display: grid;
   gap: var(--space-4);
@@ -33,10 +107,6 @@
   overflow: hidden;
 }
 
-.cal-scroll {
-  overflow-x: auto;
-}
-
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -57,4 +127,40 @@
   border-radius: 3px;
   border-left: 3px solid var(--ev-border);
   background: var(--ev-bg);
+}
+
+/* ---------- Worklog details dialog ---------- */
+.worklog-summary {
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
+}
+
+.worklog-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.worklog-details dt {
+  color: var(--text-muted);
+}
+
+.worklog-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .app-header {
+    padding-inline: var(--space-4);
+  }
+
+  .page {
+    padding-inline: var(--space-4);
+  }
+
+  .copy-label {
+    display: none;
+  }
 }

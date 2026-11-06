@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, linkedSignal, output } from '@angular/core';
 
 export interface TicketOption {
   key: string;
@@ -15,9 +15,10 @@ export interface TicketOption {
         class="input"
         [class.input-sm]="size() === 'sm'"
         [class.is-invalid]="error() !== null"
-        [value]="value()"
+        [value]="text()"
         [attr.list]="datalistId"
         (input)="onInput($event)"
+        (blur)="onBlur()"
       />
       <datalist [id]="datalistId">
         @for (option of options(); track option.key) {
@@ -43,8 +44,27 @@ export class TicketInput {
   readonly id = `ticket-input-${++TicketInput.idCounter}`;
   readonly datalistId = `${this.id}-list`;
 
+  /**
+   * What the input shows. While you type it keeps your text as typed (rewriting it would move
+   * the caret); a new value from the parent replaces it unless it is just your text normalised.
+   */
+  protected readonly text = linkedSignal<string, string>({
+    source: this.value,
+    computation: (value, previous) =>
+      previous !== undefined && normalise(previous.value) === value ? previous.value : value,
+  });
+
   protected onInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.valueChange.emit(input.value.trim().toUpperCase());
+    const text = (event.target as HTMLInputElement).value;
+    this.text.set(text);
+    this.valueChange.emit(normalise(text));
   }
+
+  protected onBlur(): void {
+    this.text.set(normalise(this.text()));
+  }
+}
+
+function normalise(text: string): string {
+  return text.trim().toUpperCase();
 }

@@ -14,7 +14,10 @@ interface Badge {
 })
 export class WeekSummaryComponent {
   readonly days = input.required<DayTotal[]>();
+  /** The week's hours, in minutes: the total and the progress bar are measured against it. */
   readonly targetMinutes = input.required<number>();
+  /** A day's hours, in minutes: the per-day badges are measured against it. */
+  readonly dayTargetMinutes = input.required<number>();
   readonly start = output<void>();
 
   readonly totalMinutes = computed(() => this.days().reduce((sum, day) => sum + day.minutes, 0));
@@ -32,7 +35,7 @@ export class WeekSummaryComponent {
 
   private computeBadges(): Badge[] {
     const days = this.days();
-    const target = this.targetMinutes();
+    const target = this.dayTargetMinutes();
     const badges: Badge[] = [];
     let i = 0;
     while (i < days.length) {
@@ -40,13 +43,13 @@ export class WeekSummaryComponent {
       if (day.state === 'is-over') {
         badges.push({
           text: `${weekdayName(day.day)} over by ${formatDuration(day.minutes - target)}`,
-          className: 'badge-danger',
+          className: 'badge badge-danger',
         });
         i++;
       } else if (day.state === 'is-under') {
         badges.push({
           text: `${weekdayName(day.day)} ${formatDuration(target - day.minutes)} to go`,
-          className: 'badge-warning',
+          className: 'badge badge-warning',
         });
         i++;
       } else if (day.state === '') {

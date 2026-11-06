@@ -221,4 +221,73 @@ describe('Dialog', () => {
     const heading = fixture.nativeElement.querySelector('h2');
     expect(dialog.getAttribute('aria-labelledby')).toBe(heading.id);
   });
+
+  describe('Tab', () => {
+    @Component({
+      template: `
+        <app-dialog [open]="true" heading="Test">
+          <div dialog-body>
+            <input id="first-field" />
+            <button type="button" disabled>Disabled</button>
+            <input type="file" hidden tabindex="-1" />
+          </div>
+          <div dialog-footer><button type="button" id="last-button">Save</button></div>
+        </app-dialog>
+      `,
+      imports: [Dialog],
+    })
+    class FieldsHost {}
+
+    async function render() {
+      const fixture = TestBed.createComponent(FieldsHost);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      await settle(fixture);
+      const root = fixture.nativeElement as HTMLElement;
+      return {
+        root,
+        close: root.querySelector('button[aria-label="Close"]') as HTMLButtonElement,
+        last: root.querySelector('#last-button') as HTMLButtonElement,
+        field: root.querySelector('#first-field') as HTMLInputElement,
+      };
+    }
+
+    function tab(from: HTMLElement, shiftKey = false): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      from.dispatchEvent(event);
+      return event;
+    }
+
+    afterEach(() => {
+      document.body.innerHTML = '';
+    });
+
+    it('goes from the last control back to the first, inside the dialog', async () => {
+      const { last, close } = await render();
+      last.focus();
+      const event = tab(last);
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(close);
+    });
+
+    it('goes from the first control back to the last with Shift+Tab', async () => {
+      const { last, close } = await render();
+      close.focus();
+      const event = tab(close, true);
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(last);
+    });
+
+    it('leaves Tab between controls to the browser', async () => {
+      const { field } = await render();
+      field.focus();
+      expect(tab(field).defaultPrevented).toBe(false);
+      expect(tab(field, true).defaultPrevented).toBe(false);
+    });
+  });
 });

@@ -2,7 +2,9 @@ import { Component, OnDestroy, computed, input, output, signal } from '@angular/
 import type { UserSettings } from '../../models/domain';
 import { isoWeekday, lunchBreak, timeOnDay } from '../../services/schedule-time';
 import {
+  clickedRange,
   dayTotals,
+  drawnRange,
   formatDuration,
   formatTimeOfDay,
   layoutLanes,
@@ -13,7 +15,6 @@ import {
   pxToMinutes,
   resizeItem,
   sameDay,
-  snap,
   targetMinutes,
   visibleDays,
   visibleHours,
@@ -51,6 +52,8 @@ export interface PlacedItem {
   lane: number;
   lanes: number;
   editable: boolean;
+  /** Whether it can be moved, resized and deleted: an editable item in an editable calendar. */
+  draggable: boolean;
 }
 
 /** One day column: its header, shading and placed items. */
@@ -78,13 +81,14 @@ interface DragState {
   kind: 'move' | 'top' | 'bottom' | 'draw';
   item: CalendarItem | null;
   dayIndex: number;
+  /** The element holding the pointer capture. */
+  captureEl: HTMLElement;
+  /** The day column the press started in; pointer minutes are measured from its top. */
   colEl: HTMLElement;
   lane: number;
   lanes: number;
-  /** The item's start, in minutes; for a draw, the pointer's minutes at the press. */
-  originStart: number;
-  /** Minutes between the press point and the item's start, for moves. */
-  grabOffset: number;
+  /** The pointer's minutes at the press, in the column's frame. */
+  pressMinutes: number;
   startX: number;
   startY: number;
   dragging: boolean;
@@ -176,7 +180,8 @@ export class WeekCalendarComponent implements OnDestroy {
   }
 
   protected onEventPointerDown(event: PointerEvent, column: DayColumn, placed: PlacedItem): void {
-    if (!this.editable() || !placed.item.editable) {
+    this.suppressClick = false;
+    if (!placed.draggable || this.drag !== null) {
       return;
     }
     const element = event.currentTarget as HTMLElement;
@@ -186,18 +191,17 @@ export class WeekCalendarComponent implements OnDestroy {
       y <= 6 ? 'top' : y >= rect.height - 6 ? 'bottom' : 'move';
     element.setPointerCapture(event.pointerId);
     event.stopPropagation();
-    const from = this.hours().from;
-    const hourPx = this.hourPx();
+    const colEl = element.parentElement as HTMLElement;
     this.drag = {
       pointerId: event.pointerId,
       kind,
       item: placed.item,
       dayIndex: column.index,
-      colEl: element.parentElement as HTMLElement,
+      captureEl: element,
+      colEl,
       lane: placed.lane,
       lanes: placed.lanes,
-      originStart: minutesOf(placed.item.start),
-      grabOffset: pxToMinutes(y, from, hourPx) - minutesOf(placed.item.start),
+      pressMinutes: this.pointerMinutes(event, colEl),
       startX: event.clientX,
       startY: event.clientY,
       dragging: false,
@@ -207,79 +211,8 @@ export class WeekCalendarComponent implements OnDestroy {
     this.listenForEscape();
   }
 
-  protected onEventPointerMove(event: PointerEvent): void {
-    const drag = this.drag;
-    if (drag === null || event.pointerId !== drag.pointerId) {
-      return;
-    }
-    if (!drag.dragging && this.belowThreshold(drag, event)) {
-      return;
-    }
-    drag.dragging = true;
-    const { from, to } = this.hours();
-    const hourPx = this.hourPx();
-    const column =
-      drag.kind === 'draw' ? drag.dayIndex : this.columnIndexAt(event.clientX, drag.colEl);
-    const pointerMinutes = pxToMinutes(
-      event.clientY - drag.colEl.getBoundingClientRect().top,
-      from,
-      hourPx,
-    );
-    if (drag.kind === 'draw') {
-      let start = Math.min(snap(drag.originStart), snap(pointerMinutes));
-      let end = Math.max(snap(drag.originStart), snap(pointerMinutes));
-      if (end - start < 15) {
-        end = start + 15;
-      }
-      start = Math.min(Math.max(start, from), to - 15);
-      end = Math.min(Math.max(end, start + 15), to);
-      drag.drawn = { start, end };
-      this.draft.set({ dayIndex: drag.dayIndex, start, end, lane: 0, lanes: 1 });
-      return;
-    }
-    if (drag.kind === 'move') {
-      const moved = moveItem(drag.item!, pointerMinutes - drag.grabOffset, column - drag.dayIndex, {
-        from,
-        to,
-      });
-      drag.result = moved;
-      this.draft.set({
-        dayIndex: column,
-        start: minutesOf(moved.start),
-        end: minutesOf(moved.end),
-        lane: drag.lane,
-        lanes: drag.lanes,
-      });
-      return;
-    }
-    const origin = drag.kind === 'top' ? drag.originStart : minutesOf(drag.item!.end);
-    const resized = resizeItem(drag.item!, drag.kind, pointerMinutes - origin, { from, to });
-    drag.result = resized;
-    this.draft.set({
-      dayIndex: drag.dayIndex,
-      start: minutesOf(resized.start),
-      end: minutesOf(resized.end),
-      lane: drag.lane,
-      lanes: drag.lanes,
-    });
-  }
-
-  protected onEventPointerUp(event: PointerEvent): void {
-    const drag = this.drag;
-    if (drag === null || drag.kind === 'draw' || event.pointerId !== drag.pointerId) {
-      return;
-    }
-    this.releaseCapture(event);
-    const result = drag.result;
-    this.finishDrag();
-    if (result !== null) {
-      // The following click belongs to the drag, not to a fresh press.
-      this.suppressClick = true;
-      this.itemChanged.emit({ id: drag.item!.id, start: result.start, end: result.end });
-    }
-  }
-
   protected onColumnPointerDown(event: PointerEvent, column: DayColumn): void {
+    this.suppressClick = false;
     if (!this.creatable() || this.drag !== null) {
       return;
     }
@@ -289,18 +222,16 @@ export class WeekCalendarComponent implements OnDestroy {
     }
     const element = event.currentTarget as HTMLElement;
     element.setPointerCapture(event.pointerId);
-    const from = this.hours().from;
-    const hourPx = this.hourPx();
     this.drag = {
       pointerId: event.pointerId,
       kind: 'draw',
       item: null,
       dayIndex: column.index,
+      captureEl: element,
       colEl: element,
       lane: 0,
       lanes: 1,
-      originStart: pxToMinutes(event.clientY - element.getBoundingClientRect().top, from, hourPx),
-      grabOffset: 0,
+      pressMinutes: this.pointerMinutes(event, element),
       startX: event.clientX,
       startY: event.clientY,
       dragging: false,
@@ -310,39 +241,61 @@ export class WeekCalendarComponent implements OnDestroy {
     this.listenForEscape();
   }
 
-  protected onColumnPointerUp(event: PointerEvent): void {
+  /** Moves of a captured item bubble up to its column, so one handler serves items and draws. */
+  protected onPointerMove(event: PointerEvent): void {
     const drag = this.drag;
-    if (drag === null || drag.kind !== 'draw' || event.pointerId !== drag.pointerId) {
+    if (drag === null || event.pointerId !== drag.pointerId) {
       return;
     }
-    this.releaseCapture(event);
-    const day = this.days()[drag.dayIndex];
-    const { from, to } = this.hours();
-    this.finishDrag();
-    if (drag.drawn !== null) {
-      this.rangeSelected.emit({
-        start: minutesOnDay(day, drag.drawn.start),
-        end: minutesOnDay(day, drag.drawn.end),
-      });
+    if (!drag.dragging && this.belowThreshold(drag, event)) {
       return;
     }
-    // A press without a drag selects 30 minutes from the slot pressed.
-    const start = Math.min(Math.max(snap(drag.originStart), from), to - 30);
-    this.rangeSelected.emit({
-      start: minutesOnDay(day, start),
-      end: minutesOnDay(day, start + 30),
+    drag.dragging = true;
+    const bounds = this.hours();
+    const delta = this.pointerMinutes(event, drag.colEl) - drag.pressMinutes;
+    if (drag.kind === 'draw') {
+      drag.drawn = drawnRange(drag.pressMinutes, drag.pressMinutes + delta, bounds);
+      this.draft.set({ dayIndex: drag.dayIndex, ...drag.drawn, lane: 0, lanes: 1 });
+      return;
+    }
+    const item = drag.item!;
+    let dayIndex = drag.dayIndex;
+    if (drag.kind === 'move') {
+      dayIndex = this.columnIndexAt(event.clientX, drag.colEl);
+      drag.result = moveItem(item, delta, this.dayDelta(drag.dayIndex, dayIndex), bounds);
+    } else {
+      drag.result = resizeItem(item, drag.kind, delta, bounds);
+    }
+    this.draft.set({
+      dayIndex,
+      start: minutesOf(drag.result.start),
+      end: minutesOf(drag.result.end),
+      lane: drag.lane,
+      lanes: drag.lanes,
     });
   }
 
-  protected onEventPointerCancel(event: PointerEvent): void {
-    if (this.drag !== null && event.pointerId === this.drag.pointerId) {
-      this.releaseCapture(event);
-      this.finishDrag();
+  protected onPointerUp(event: PointerEvent): void {
+    const drag = this.drag;
+    if (drag === null || event.pointerId !== drag.pointerId) {
+      return;
+    }
+    this.finishDrag();
+    if (drag.kind === 'draw') {
+      this.emitDrawn(drag);
+      return;
+    }
+    if (drag.result !== null) {
+      // The following click belongs to the drag, not to a fresh press.
+      this.suppressClick = true;
+      this.itemChanged.emit({ id: drag.item!.id, start: drag.result.start, end: drag.result.end });
     }
   }
 
-  protected onColumnPointerCancel(event: PointerEvent): void {
-    this.onEventPointerCancel(event);
+  protected onPointerCancel(event: PointerEvent): void {
+    if (this.drag !== null && event.pointerId === this.drag.pointerId) {
+      this.finishDrag();
+    }
   }
 
   protected onEventClick(placed: PlacedItem): void {
@@ -353,33 +306,34 @@ export class WeekCalendarComponent implements OnDestroy {
     this.itemClicked.emit(placed.id);
   }
 
-  protected onEventKeydown(event: KeyboardEvent, placed: PlacedItem): void {
+  protected onEventKeydown(event: KeyboardEvent, column: DayColumn, placed: PlacedItem): void {
     const item = placed.item;
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.itemClicked.emit(placed.id);
       return;
     }
-    if (!this.editable()) {
+    if (!placed.draggable) {
       return;
     }
-    const bounds = { from: this.hours().from, to: this.hours().to };
+    const bounds = this.hours();
     switch (event.key) {
       case 'ArrowUp':
       case 'ArrowDown': {
-        const direction = event.key === 'ArrowUp' ? -15 : 15;
+        const delta = event.key === 'ArrowUp' ? -15 : 15;
         if (event.shiftKey) {
-          const edge: 'top' | 'bottom' = event.key === 'ArrowUp' ? 'top' : 'bottom';
-          this.changeItem(resizeItem(item, edge, direction, bounds), 'resized to');
+          // Shift+↑ shortens and Shift+↓ lengthens, both at the end.
+          this.changeItem(resizeItem(item, 'bottom', delta, bounds), 'resized to');
         } else {
-          this.changeItem(moveItem(item, direction, 0, bounds), 'moved to');
+          this.changeItem(moveItem(item, delta, 0, bounds), 'moved to');
         }
         event.preventDefault();
         break;
       }
       case 'ArrowLeft':
       case 'ArrowRight': {
-        this.changeItem(moveItem(item, 0, event.key === 'ArrowLeft' ? -1 : 1, bounds), 'moved to');
+        const target = this.clampColumn(column.index + (event.key === 'ArrowLeft' ? -1 : 1));
+        this.changeItem(moveItem(item, 0, this.dayDelta(column.index, target), bounds), 'moved to');
         event.preventDefault();
         break;
       }
@@ -403,25 +357,43 @@ export class WeekCalendarComponent implements OnDestroy {
     return Math.abs(event.clientX - drag.startX) < 4 && Math.abs(event.clientY - drag.startY) < 4;
   }
 
-  /** The day column under `clientX`, or the column the drag started in when none matches. */
+  /** The pointer's position as minutes from midnight, measured from the column's top. */
+  private pointerMinutes(event: PointerEvent, colEl: HTMLElement): number {
+    const top = colEl.getBoundingClientRect().top;
+    return pxToMinutes(event.clientY - top, this.hours().from, this.hourPx());
+  }
+
+  /** The visible column under `clientX`, clamped to the first or last column. */
   private columnIndexAt(clientX: number, colEl: HTMLElement): number {
     const columns = Array.from(colEl.parentElement?.children ?? []).filter(
       (el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains('cal-col'),
     );
-    const index = columns.findIndex((column) => {
-      const rect = column.getBoundingClientRect();
-      return clientX >= rect.left && clientX < rect.right;
-    });
-    return index === -1 ? columns.indexOf(colEl) : index;
+    const rects = columns.map((column) => column.getBoundingClientRect());
+    const index = rects.findIndex((rect) => clientX >= rect.left && clientX < rect.right);
+    if (index !== -1) {
+      return index;
+    }
+    return rects.length > 0 && clientX < rects[0].left ? 0 : Math.max(0, columns.length - 1);
   }
 
-  private releaseCapture(event: PointerEvent): void {
-    const element = event.currentTarget as HTMLElement;
-    try {
-      element.releasePointerCapture(event.pointerId);
-    } catch {
-      // The capture is already gone (for example after a cancel).
-    }
+  private clampColumn(index: number): number {
+    return Math.min(Math.max(index, 0), this.days().length - 1);
+  }
+
+  /** Calendar days between two visible columns (columns can skip days that aren't shown). */
+  private dayDelta(fromIndex: number, toIndex: number): number {
+    const days = this.days();
+    return weekdayIndex(days[toIndex]) - weekdayIndex(days[fromIndex]);
+  }
+
+  private emitDrawn(drag: DragState): void {
+    const day = this.days()[drag.dayIndex];
+    // A press without a drag selects 30 minutes from the slot pressed.
+    const range = drag.drawn ?? clickedRange(drag.pressMinutes, this.hours());
+    this.rangeSelected.emit({
+      start: minutesOnDay(day, range.start),
+      end: minutesOnDay(day, range.end),
+    });
   }
 
   private listenForEscape(): void {
@@ -431,11 +403,22 @@ export class WeekCalendarComponent implements OnDestroy {
   private readonly escapeHandler = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && this.drag !== null) {
       event.preventDefault();
+      // The release that follows (and its click) belongs to the cancelled drag.
+      this.suppressClick = true;
       this.finishDrag();
     }
   };
 
+  /** Ends the drag: releases the pointer capture, removes the draft and the Escape listener. */
   private finishDrag(): void {
+    const drag = this.drag;
+    if (drag !== null) {
+      try {
+        drag.captureEl.releasePointerCapture(drag.pointerId);
+      } catch {
+        // The capture is already gone (for example after a cancel).
+      }
+    }
     this.drag = null;
     this.draft.set(null);
     document.removeEventListener('keydown', this.escapeHandler, true);
@@ -492,6 +475,7 @@ export class WeekCalendarComponent implements OnDestroy {
             lane: assignment.lane,
             lanes: assignment.lanes,
             editable: item.editable === true,
+            draggable: this.editable() && item.editable === true,
           };
         });
       const isOff = !settings.workDays.includes(isoWeekday(day));
@@ -530,4 +514,9 @@ export class WeekCalendarComponent implements OnDestroy {
       };
     });
   }
+}
+
+/** Monday 0 to Sunday 6. */
+function weekdayIndex(day: Date): number {
+  return (day.getDay() + 6) % 7;
 }

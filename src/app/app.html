@@ -1,62 +1,21 @@
-<header class="app-header">
-  <div class="brand">
-    <span class="brand-mark"><app-icon name="clock" /></span>
-    Timesheets
-  </div>
-  <app-week-nav [weekStart]="weekStart()" (weekChange)="onWeekChange($event)" />
-  <div class="header-actions">
-    <button
-      type="button"
-      class="btn btn-ghost"
-      title="Copy this week as a table"
-      (click)="copyTimesheet()"
-    >
-      <app-icon name="copy" /><span class="copy-label">{{ copied() ? 'Copied' : 'Copy' }}</span>
-    </button>
-    <button type="button" class="icon-btn" aria-label="Settings" (click)="openSettings()">
-      <app-icon name="settings" />
-    </button>
-  </div>
-</header>
-
-@if (loading()) {
-  <div class="progress indeterminate" aria-hidden="true"><i></i></div>
-}
-
-@if (error()) {
-  <div class="banner banner-error" role="alert">
-    <app-icon name="alert" />
-    <div>
-      <strong>{{ error() }}</strong>
-    </div>
-    <button type="button" class="btn btn-ghost btn-sm" (click)="retry()">Retry</button>
-  </div>
-}
-
 <router-outlet />
 
 @if (settingsService.settingsOpen()) {
-  <app-dialog [open]="true" heading="Settings" (closed)="onSettingsClosed()">
-    @defer (on viewport) {
-      <app-settings-dialog
-        [open]="true"
-        [settings]="settingsService.settings()"
-        [credentials]="credentials()"
-        [githubCredentials]="settingsService.githubCredentials()"
-        [jiraStatus]="jiraStatus()"
-        [githubStatus]="githubStatus()"
-        [microsoftStatus]="microsoftStatus()"
-        (save)="onSave($event)"
-        (closed)="onSettingsClosed()"
-        (testJira)="onTestJira()"
-        (testGithub)="onTestGithub()"
-        (signInMicrosoft)="onSignInMicrosoft()"
-        (signOutMicrosoft)="onSignOutMicrosoft()"
-      />
-    } @placeholder {
-      <div dialog-body class="settings-loading" aria-hidden="true">
-        <div class="progress indeterminate"><i></i></div>
-      </div>
-    }
-  </app-dialog>
+  @defer (on immediate) {
+    <app-settings-dialog
+      [open]="true"
+      [settings]="settingsService.settings()"
+      [credentials]="settingsService.credentials()"
+      [githubCredentials]="settingsService.githubCredentials()"
+      [jiraStatus]="jiraStatus()"
+      [githubStatus]="githubStatus()"
+      [microsoftStatus]="microsoftStatus()"
+      (save)="onSave($event)"
+      (closed)="onSettingsClosed()"
+      (testJira)="checkJira($event)"
+      (testGithub)="checkGithub($event)"
+      (signInMicrosoft)="onSignInMicrosoft()"
+      (signOutMicrosoft)="onSignOutMicrosoft()"
+    />
+  }
 }

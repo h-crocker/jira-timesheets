@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import type { UserSettings } from '../../models/domain';
-import { WeekCalendarComponent, type CalendarItemChange } from './week-calendar';
+import {
+  WeekCalendarComponent,
+  type CalendarItemChange,
+  type CalendarRange,
+} from './week-calendar';
 import type { CalendarItem } from './calendar-types';
 
 /** Monday 2 November 2026. */
@@ -127,7 +131,7 @@ describe('WeekCalendarComponent', () => {
   });
 
   it('emits itemDeleteRequested on Delete', () => {
-    const fixture = create([item('a', 0, 9 * 60, 10 * 60)], true);
+    const fixture = create([item('a', 0, 9 * 60, 10 * 60, { editable: true })], true);
     const emitted: string[] = [];
     fixture.componentInstance.itemDeleteRequested.subscribe((id) => emitted.push(id));
     const event = fixture.nativeElement.querySelector('[data-testid="cal-event"]');
@@ -139,7 +143,7 @@ describe('WeekCalendarComponent', () => {
   });
 
   it('emits itemChanged for arrow keys and announces the change', () => {
-    const fixture = create([item('a', 0, 9 * 60, 10 * 60)], true);
+    const fixture = create([item('a', 0, 9 * 60, 10 * 60, { editable: true })], true);
     const emitted: CalendarItemChange[] = [];
     fixture.componentInstance.itemChanged.subscribe((change) => emitted.push(change));
     const event = fixture.nativeElement.querySelector('[data-testid="cal-event"]');
@@ -171,4 +175,354 @@ describe('WeekCalendarComponent', () => {
     expect(changes).toEqual([]);
     expect(deletions).toEqual([]);
   });
+
+  describe('keyboard', () => {
+    function press(fixture: ReturnType<typeof create>, key: string, shiftKey = false, index = 0) {
+      const element = fixture.nativeElement.querySelectorAll('[data-testid="cal-event"]')[index];
+      element.focus();
+      const event = new KeyboardEvent('keydown', {
+        key,
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      element.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    function changesOf(fixture: ReturnType<typeof create>): CalendarItemChange[] {
+      const emitted: CalendarItemChange[] = [];
+      fixture.componentInstance.itemChanged.subscribe((change) => emitted.push(change));
+      return emitted;
+    }
+
+    it('shortens by 15 minutes on Shift+ArrowUp and lengthens on Shift+ArrowDown', () => {
+      const fixture = create([item('a', 0, 9 * 60, 10 * 60, { editable: true })], true);
+      const emitted = changesOf(fixture);
+      press(fixture, 'ArrowUp', true);
+      press(fixture, 'ArrowDown', true);
+      expect(emitted.map((change) => [minutes(change.start), minutes(change.end)])).toEqual([
+        [9 * 60, 9 * 60 + 45],
+        [9 * 60, 10 * 60 + 15],
+      ]);
+      expect(fixture.nativeElement.textContent).toContain('WEB-142 resized to Mon 09:00–10:15');
+    });
+
+    it('moves to the next and previous visible column, skipping hidden days', () => {
+      const fixture = TestBed.createComponent(WeekCalendarComponent);
+      fixture.componentRef.setInput('weekStart', WEEK_START);
+      fixture.componentRef.setInput('settings', { ...SETTINGS, workDays: [1, 2, 4, 5] });
+      fixture.componentRef.setInput('items', [item('a', 1, 9 * 60, 10 * 60, { editable: true })]);
+      fixture.componentRef.setInput('editable', true);
+      fixture.detectChanges();
+      const emitted = changesOf(fixture);
+      press(fixture, 'ArrowRight');
+      press(fixture, 'ArrowLeft');
+      expect(emitted.map((change) => change.start.getDate())).toEqual([5, 2]);
+      expect(minutes(emitted[0].start)).toBe(9 * 60);
+    });
+
+    it('keeps day moves inside the visible columns', () => {
+      const fixture = create([item('a', 4, 9 * 60, 10 * 60, { editable: true })], true);
+      const emitted = changesOf(fixture);
+      press(fixture, 'ArrowRight');
+      expect(emitted.every((change) => change.start.getDate() === 6)).toBe(true);
+    });
+
+    it('emits itemClicked on Space', () => {
+      const fixture = create([item('a', 0, 9 * 60, 10 * 60)]);
+      const emitted: string[] = [];
+      fixture.componentInstance.itemClicked.subscribe((id) => emitted.push(id));
+      const event = press(fixture, ' ');
+      expect(emitted).toEqual(['a']);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it("doesn't move, resize or delete items that aren't editable", () => {
+      const fixture = create([item('a', 0, 9 * 60, 10 * 60)], true);
+      const emitted = changesOf(fixture);
+      const deletions: string[] = [];
+      fixture.componentInstance.itemDeleteRequested.subscribe((id) => deletions.push(id));
+      for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Delete']) {
+        press(fixture, key);
+        press(fixture, key, true);
+      }
+      expect(emitted).toEqual([]);
+      expect(deletions).toEqual([]);
+    });
+  });
+
+  describe('pointer', () => {
+    const COLUMN_WIDTH = 100;
+    const captures: { set: number; release: number } = { set: 0, release: 0 };
+    let originals: {
+      rect: typeof HTMLElement.prototype.getBoundingClientRect;
+      set: typeof HTMLElement.prototype.setPointerCapture;
+      release: typeof HTMLElement.prototype.releasePointerCapture;
+    };
+
+    /** Lays the columns out side by side at the top of the page, and items by their styles. */
+    function fakeRect(this: HTMLElement): DOMRect {
+      if (this.classList.contains('cal-col')) {
+        const columns = Array.from(this.parentElement!.querySelectorAll(':scope > .cal-col'));
+        const left = columns.indexOf(this) * COLUMN_WIDTH;
+        const height = parseFloat(this.style.height);
+        return new DOMRect(left, 0, COLUMN_WIDTH, height);
+      }
+      if (this.classList.contains('cal-event')) {
+        const column = fakeRect.call(this.parentElement!);
+        return new DOMRect(
+          column.left,
+          parseFloat(this.style.top),
+          COLUMN_WIDTH,
+          parseFloat(this.style.height),
+        );
+      }
+      return new DOMRect(0, 0, 0, 0);
+    }
+
+    beforeEach(() => {
+      captures.set = 0;
+      captures.release = 0;
+      originals = {
+        rect: HTMLElement.prototype.getBoundingClientRect,
+        set: HTMLElement.prototype.setPointerCapture,
+        release: HTMLElement.prototype.releasePointerCapture,
+      };
+      HTMLElement.prototype.getBoundingClientRect = fakeRect;
+      HTMLElement.prototype.setPointerCapture = () => {
+        captures.set++;
+      };
+      HTMLElement.prototype.releasePointerCapture = () => {
+        captures.release++;
+      };
+    });
+
+    afterEach(() => {
+      HTMLElement.prototype.getBoundingClientRect = originals.rect;
+      HTMLElement.prototype.setPointerCapture = originals.set;
+      HTMLElement.prototype.releasePointerCapture = originals.release;
+    });
+
+    function pointer(target: Element, type: string, clientX: number, clientY: number): void {
+      target.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, clientX, clientY, bubbles: true, cancelable: true }),
+      );
+    }
+
+    function setup(items: CalendarItem[], options: { creatable?: boolean } = {}) {
+      const fixture = create(items, true);
+      fixture.componentRef.setInput('creatable', options.creatable ?? false);
+      fixture.detectChanges();
+      const changes: CalendarItemChange[] = [];
+      const clicks: string[] = [];
+      const ranges: CalendarRange[] = [];
+      fixture.componentInstance.itemChanged.subscribe((change) => changes.push(change));
+      fixture.componentInstance.itemClicked.subscribe((id) => clicks.push(id));
+      fixture.componentInstance.rangeSelected.subscribe((range) => ranges.push(range));
+      const event = (): HTMLElement =>
+        fixture.nativeElement.querySelector('[data-testid="cal-event"]:not(.is-draft)');
+      const columns = (): HTMLElement[] =>
+        Array.from(fixture.nativeElement.querySelectorAll('[data-testid="day-column"]'));
+      return { fixture, changes, clicks, ranges, event, columns };
+    }
+
+    // Hours start at 08:00 and an hour is 64px, so Mon 09:00–10:00 sits at 65px, 62px tall.
+    const EDITABLE = item('a', 0, 9 * 60, 10 * 60, { editable: true });
+
+    it('moves an item by the pointer travel, snapped, without jumping', () => {
+      const { fixture, changes, event } = setup([EDITABLE]);
+      const element = event();
+      pointer(element, 'pointerdown', 50, 95);
+      pointer(element, 'pointermove', 50, 95 + 64);
+      fixture.detectChanges();
+      const draft = fixture.nativeElement.querySelector('.cal-event.is-draft');
+      expect(draft?.textContent).toContain('10:00–11:00');
+      pointer(element, 'pointerup', 50, 95 + 64);
+      expect(changes).toHaveLength(1);
+      expect([minutes(changes[0].start), minutes(changes[0].end)]).toEqual([10 * 60, 11 * 60]);
+      expect(changes[0].start.getDate()).toBe(2);
+    });
+
+    it('a small pointer move keeps the item where it is', () => {
+      const { changes, event } = setup([EDITABLE]);
+      const element = event();
+      pointer(element, 'pointerdown', 50, 95);
+      pointer(element, 'pointermove', 50, 95 + 5);
+      pointer(element, 'pointerup', 50, 95 + 5);
+      expect([minutes(changes[0].start), minutes(changes[0].end)]).toEqual([9 * 60, 10 * 60]);
+    });
+
+    it('moves an item to the visible column under the pointer', () => {
+      const fixture = TestBed.createComponent(WeekCalendarComponent);
+      fixture.componentRef.setInput('weekStart', WEEK_START);
+      fixture.componentRef.setInput('settings', { ...SETTINGS, workDays: [1, 2, 4, 5] });
+      fixture.componentRef.setInput('items', [item('a', 1, 9 * 60, 10 * 60, { editable: true })]);
+      fixture.componentRef.setInput('editable', true);
+      fixture.detectChanges();
+      const changes: CalendarItemChange[] = [];
+      fixture.componentInstance.itemChanged.subscribe((change) => changes.push(change));
+      const element = fixture.nativeElement.querySelector('[data-testid="cal-event"]');
+      pointer(element, 'pointerdown', 150, 95);
+      pointer(element, 'pointermove', 250, 95);
+      pointer(element, 'pointerup', 250, 95);
+      // The third visible column is Thursday 5 November.
+      expect(changes[0].start.getDate()).toBe(5);
+      expect(minutes(changes[0].start)).toBe(9 * 60);
+    });
+
+    it('resizes from the bottom edge', () => {
+      const { changes, event } = setup([EDITABLE]);
+      const element = event();
+      pointer(element, 'pointerdown', 50, 65 + 59);
+      pointer(element, 'pointermove', 50, 65 + 59 + 32);
+      pointer(element, 'pointerup', 50, 65 + 59 + 32);
+      expect([minutes(changes[0].start), minutes(changes[0].end)]).toEqual([9 * 60, 10 * 60 + 30]);
+    });
+
+    it('resizes from the top edge', () => {
+      const { changes, event } = setup([EDITABLE]);
+      const element = event();
+      pointer(element, 'pointerdown', 50, 65 + 3);
+      pointer(element, 'pointermove', 50, 65 + 3 - 32);
+      pointer(element, 'pointerup', 50, 65 + 3 - 32);
+      expect([minutes(changes[0].start), minutes(changes[0].end)]).toEqual([8 * 60 + 30, 10 * 60]);
+    });
+
+    it('treats a press that moves less than 4px as a click', () => {
+      const { fixture, changes, clicks, event } = setup([EDITABLE]);
+      const element = event();
+      pointer(element, 'pointerdown', 50, 95);
+      pointer(element, 'pointermove', 52, 98);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.is-draft')).toBeNull();
+      pointer(element, 'pointerup', 52, 98);
+      element.click();
+      expect(changes).toEqual([]);
+      expect(clicks).toEqual(['a']);
+    });
+
+    it("doesn't treat the click that ends a drag as a click", () => {
+      const { changes, clicks, event } = setup([EDITABLE]);
+      const element = event();
+      pointer(element, 'pointerdown', 50, 95);
+      pointer(element, 'pointermove', 50, 159);
+      pointer(element, 'pointerup', 50, 159);
+      element.click();
+      expect(changes).toHaveLength(1);
+      expect(clicks).toEqual([]);
+    });
+
+    it('cancels a drag on Escape, releasing the pointer and swallowing only its click', () => {
+      const { fixture, changes, clicks, event } = setup([EDITABLE]);
+      const element = event();
+      pointer(element, 'pointerdown', 50, 95);
+      pointer(element, 'pointermove', 50, 159);
+      fixture.detectChanges();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.is-draft')).toBeNull();
+      expect(captures.release).toBe(1);
+      pointer(element, 'pointerup', 50, 159);
+      element.click();
+      expect(changes).toEqual([]);
+      expect(clicks).toEqual([]);
+
+      // A later real click still counts.
+      pointer(element, 'pointerdown', 50, 95);
+      pointer(element, 'pointerup', 50, 95);
+      element.click();
+      expect(clicks).toEqual(['a']);
+    });
+
+    it("doesn't drag items that aren't editable", () => {
+      const { fixture, changes, event } = setup([item('a', 0, 9 * 60, 10 * 60)]);
+      const element = event();
+      pointer(element, 'pointerdown', 50, 95);
+      pointer(element, 'pointermove', 50, 159);
+      fixture.detectChanges();
+      pointer(element, 'pointerup', 50, 159);
+      expect(fixture.nativeElement.querySelector('.is-draft')).toBeNull();
+      expect(changes).toEqual([]);
+      expect(captures.set).toBe(0);
+    });
+
+    it("doesn't drag when the calendar isn't editable", () => {
+      const fixture = create([EDITABLE]);
+      const changes: CalendarItemChange[] = [];
+      fixture.componentInstance.itemChanged.subscribe((change) => changes.push(change));
+      const element = fixture.nativeElement.querySelector('[data-testid="cal-event"]');
+      pointer(element, 'pointerdown', 50, 95);
+      pointer(element, 'pointermove', 50, 159);
+      pointer(element, 'pointerup', 50, 159);
+      expect(changes).toEqual([]);
+    });
+
+    it('draws a block on empty space, showing a draft, and emits the range', () => {
+      const { fixture, ranges, columns } = setup([EDITABLE], { creatable: true });
+      const column = columns()[1];
+      pointer(column, 'pointerdown', 150, 128);
+      pointer(column, 'pointermove', 150, 192);
+      fixture.detectChanges();
+      const draft = column.querySelector('.cal-event.is-draft');
+      expect(draft?.textContent).toContain('10:00–11:00');
+      pointer(column, 'pointerup', 150, 192);
+      fixture.detectChanges();
+      expect(column.querySelector('.is-draft')).toBeNull();
+      expect(ranges).toHaveLength(1);
+      expect(ranges[0].start.getDate()).toBe(3);
+      expect([minutes(ranges[0].start), minutes(ranges[0].end)]).toEqual([10 * 60, 11 * 60]);
+    });
+
+    it('selects 30 minutes when empty space is clicked without dragging', () => {
+      const { ranges, columns } = setup([EDITABLE], { creatable: true });
+      const column = columns()[1];
+      pointer(column, 'pointerdown', 150, 128);
+      pointer(column, 'pointerup', 150, 128);
+      expect([minutes(ranges[0].start), minutes(ranges[0].end)]).toEqual([10 * 60, 10 * 60 + 30]);
+    });
+
+    it("doesn't draw when the calendar isn't creatable", () => {
+      const { ranges, columns } = setup([EDITABLE]);
+      const column = columns()[1];
+      pointer(column, 'pointerdown', 150, 128);
+      pointer(column, 'pointermove', 150, 192);
+      pointer(column, 'pointerup', 150, 192);
+      expect(ranges).toEqual([]);
+      expect(captures.set).toBe(0);
+    });
+
+    it('cancels a draw on Escape', () => {
+      const { ranges, columns } = setup([EDITABLE], { creatable: true });
+      const column = columns()[1];
+      pointer(column, 'pointerdown', 150, 128);
+      pointer(column, 'pointermove', 150, 192);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      pointer(column, 'pointerup', 150, 192);
+      expect(ranges).toEqual([]);
+      expect(captures.release).toBe(1);
+    });
+
+    it('turns off touch scrolling on editable items and drawable columns only', () => {
+      const { fixture, columns } = setup([EDITABLE, item('b', 1, 9 * 60, 10 * 60)], {
+        creatable: true,
+      });
+      const events = fixture.nativeElement.querySelectorAll('[data-testid="cal-event"]');
+      expect(events[0].style.touchAction).toBe('none');
+      expect(events[1].style.touchAction).toBe('');
+      expect(columns()[0].style.touchAction).toBe('none');
+
+      const readOnly = create([EDITABLE]);
+      const readOnlyEvent = readOnly.nativeElement.querySelector('[data-testid="cal-event"]');
+      expect(readOnlyEvent.style.touchAction).toBe('');
+      expect(
+        readOnly.nativeElement.querySelector('[data-testid="day-column"]').style.touchAction,
+      ).toBe('');
+    });
+  });
 });
+
+function minutes(date: Date): number {
+  return date.getHours() * 60 + date.getMinutes();
+}

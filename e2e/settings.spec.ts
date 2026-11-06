@@ -1,55 +1,130 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { useMocks } from './support/setup';
 import { checkScreen } from './support/checks';
 
+/** The settings dialog's fields and buttons, in the order Tab should reach them. */
+const FIELDS_IN_ORDER = [
+  'input#jira-site',
+  'input#jira-email',
+  'input#jira-token',
+  'input#gh-api',
+  'input#gh-token',
+  'input#gh-orgs',
+  'input#ms-tenant',
+  'input#ms-client',
+  'input#ms-graph',
+  'input#w-start',
+  'input#w-hours',
+  'input#w-lunch',
+  'input:Leave ticket',
+  'input:General work ticket',
+  'input#t-tester',
+  'button:Export',
+  'button:Import',
+  'button:Cancel',
+  'button:Save',
+];
+
+/** Where focus is: "body", "outside", or the focused control inside the settings dialog. */
+async function focused(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    if (el === null || el === document.body) return 'body';
+    const dialog = document.querySelector('app-settings-dialog dialog');
+    if (dialog === null || !dialog.contains(el)) return `outside:${el.tagName.toLowerCase()}`;
+    const tag = el.tagName.toLowerCase();
+    if (el.id !== '' && !el.id.startsWith('ticket-input-')) return `${tag}#${el.id}`;
+    const label =
+      (el as HTMLInputElement).labels?.[0]?.textContent ??
+      el.getAttribute('aria-label') ??
+      el.textContent ??
+      '';
+    return `${tag}:${label.trim()}`;
+  });
+}
+
+async function openSettings(page: Page): Promise<void> {
+  await useMocks(page);
+  await page.goto('/?week=2026-09-28');
+  await expect(page.locator('.cal-event').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.locator('app-settings-dialog dialog')).toBeVisible();
+}
+
 test.describe('Settings dialog', () => {
-  test('open with the gear, tab through every field, Escape closes', async ({ page }) => {
-    useMocks(page);
-    await page.goto('/');
-    await page.locator('app-week-calendar').waitFor({ timeout: 60000 });
-
-    // Open the settings dialog with the gear button.
-    await page.getByRole('button', { name: 'Settings' }).click();
-    const dialog = page.locator('.dialog').filter({ hasText: 'Settings' });
-    await expect(dialog).toBeVisible();
+  test('opens from the gear with its fields and buttons showing', async ({ page }) => {
+    await openSettings(page);
+    const dialog = page.locator('app-settings-dialog dialog');
     await expect(dialog.getByRole('heading', { name: 'Settings' })).toBeVisible();
-
-    // Tab through every focusable control: focus must never leave the dialog.
-    // This covers inputs, buttons, links, and segmented controls.
-    for (let i = 0; i < 40; i++) {
-      await page.keyboard.press('Tab');
-      const result = await page.evaluate(() => {
-        const el = document.activeElement;
-        if (!el || el === document.body) return { inDialog: true, label: 'body' };
-        const dialogs = Array.from(document.querySelectorAll('.dialog'));
-        const d = dialogs.find((d) => (d.textContent ?? '').includes('Settings'));
-        const inDialog = d ? d.contains(el) : true;
-        const tag = el.tagName.toLowerCase();
-        const label =
-          el.getAttribute('aria-label') ?? (el.textContent ?? '').trim().slice(0, 40) ?? el.id;
-        return { inDialog, label: `${tag}:${label}` };
-      });
-      expect(result.inDialog, `Focus left the dialog at step ${i}: ${result.label}`).toBe(true);
-    }
-
-    // Escape closes the dialog.
-    await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible();
+    await expect(dialog.locator('#jira-site')).toBeVisible();
+    await expect(dialog.locator('#jira-site')).toHaveValue('http://localhost:3000');
+    await expect(dialog.getByLabel('Start time')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Save' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await expect(dialog.locator('.connection-head .badge').first()).toHaveText(
+      'Connected as Developer',
+    );
   });
 
-  // Playwright runs this test once per project (desktop/laptop/phone × light/dark),
-  // so checkScreen is exercised in all six viewports and colour schemes.
-  test('checkScreen with the dialog open', async ({ page }) => {
-    useMocks(page);
-    await page.goto('/');
-    await page.locator('app-week-calendar').waitFor();
+  test('Tab reaches every field in order and wraps inside the dialog', async ({ page }) => {
+    await openSettings(page);
+    const start = await focused(page);
+    expect(start).not.toBe('body');
 
-    // Open the settings dialog.
+    // Record each new place focus lands (a time input takes several presses).
+    const seen: string[] = [start];
+    let wrapped = false;
+    for (let i = 0; i < 120 && !wrapped; i++) {
+      await page.keyboard.press('Tab');
+      const now = await focused(page);
+      expect(now, `Focus left the dialog after ${seen.at(-1)}`).not.toMatch(/^(body|outside)/);
+      if (now !== seen.at(-1)) {
+        wrapped = seen.length > 1 && now === start;
+        seen.push(now);
+      }
+    }
+    expect(wrapped, `Tab never came back to ${start}: ${seen.join(', ')}`).toBe(true);
+
+    const positions = FIELDS_IN_ORDER.map((field) => seen.indexOf(field));
+    expect(
+      positions.every((position) => position >= 0),
+      `Not reached: ${FIELDS_IN_ORDER.filter((_, i) => positions[i] < 0).join(', ')}`,
+    ).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  test('Escape closes and gives focus back to the gear', async ({ page }) => {
+    await openSettings(page);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('app-settings-dialog dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
+  });
+
+  test('Cancel and Save give focus back to the gear', async ({ page }) => {
+    await openSettings(page);
+    await page.locator('app-settings-dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.locator('app-settings-dialog dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
+
     await page.getByRole('button', { name: 'Settings' }).click();
-    const dialog = page.locator('.dialog').filter({ hasText: 'Settings' });
-    await expect(dialog).toBeVisible();
+    await page.locator('app-settings-dialog').getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('app-settings-dialog dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
+  });
 
-    // The screen should pass all checks (scroll, controls in view, a11y) with the dialog open.
+  test('Open settings on the not-set-up home opens the dialog', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open settings' }).click();
+    const dialog = page.locator('app-settings-dialog dialog');
+    await expect(dialog.locator('#jira-site')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('button', { name: 'Open settings' })).toBeFocused();
+  });
+
+  // Playwright runs this once per project (desktop/laptop/phone × light/dark).
+  test('checkScreen with the dialog open', async ({ page }) => {
+    await openSettings(page);
+    await expect(page.locator('app-settings-dialog #jira-site')).toBeVisible();
     await checkScreen(page);
   });
 });

@@ -4,8 +4,9 @@ import type { Page } from '@playwright/test';
  * Writes the settings and credentials the app reads from localStorage so it talks to the
  * mock servers (Jira on port 3000, GitHub on port 3001).
  */
-export function useMocks(page: Page): void {
-  page.addInitScript(() => {
+export async function useMocks(page: Page): Promise<void> {
+  // Awaited, or the first page.goto can race it and load with no credentials.
+  await page.addInitScript(() => {
     localStorage.setItem(
       'jira-timesheets:credentials',
       JSON.stringify({

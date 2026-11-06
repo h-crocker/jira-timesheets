@@ -10,6 +10,16 @@ import {
   type ElementRef,
 } from '@angular/core';
 
+/** Controls Tab can reach. */
+const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]';
+
+function canTabTo(element: HTMLElement): boolean {
+  const disabled = (element as HTMLButtonElement).disabled === true;
+  const visible =
+    typeof element.checkVisibility === 'function' ? element.checkVisibility() : !element.hidden;
+  return !disabled && element.tabIndex >= 0 && visible;
+}
+
 @Component({
   selector: 'app-dialog',
   template: `
@@ -95,6 +105,31 @@ export class Dialog {
   protected onKeydown(event: KeyboardEvent): void {
     if (!this.dismissable() && event.key === 'Escape') {
       event.preventDefault();
+    }
+    if (event.key === 'Tab') {
+      this.keepFocusInside(event);
+    }
+  }
+
+  /**
+   * Past the last control a modal dialog lets Tab leave the page (to the browser's own UI, or
+   * the body), so Tab and Shift+Tab wrap round inside the dialog instead.
+   */
+  private keepFocusInside(event: KeyboardEvent): void {
+    const dialog = this.dialogReady();
+    if (!dialog) {
+      return;
+    }
+    const controls = Array.from(dialog.querySelectorAll<HTMLElement>(TABBABLE)).filter(canTabTo);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    const active = dialog.ownerDocument.activeElement;
+    if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
     }
   }
 

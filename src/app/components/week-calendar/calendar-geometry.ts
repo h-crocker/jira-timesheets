@@ -50,8 +50,8 @@ export function visibleHours(
 }
 
 /**
- * The week's visible days: its working days, plus Saturday or Sunday only when an item falls
- * on them, in week order.
+ * The week's visible days: its working days (Saturday and Sunday included when they are
+ * working days), plus Saturday or Sunday when an item falls on them, in week order.
  */
 export function visibleDays(
   items: CalendarItem[],
@@ -59,14 +59,10 @@ export function visibleDays(
   weekStart: Date,
 ): Date[] {
   const days: Date[] = [];
-  for (let weekday = 1; weekday <= 5; weekday++) {
-    if (settings.workDays.includes(weekday)) {
-      days.push(addDays(weekStart, weekday - 1));
-    }
-  }
-  for (const weekday of [6, 7]) {
+  for (let weekday = 1; weekday <= 7; weekday++) {
     const day = addDays(weekStart, weekday - 1);
-    if (items.some((item) => sameDay(item.start, day))) {
+    const used = weekday >= 6 && items.some((item) => sameDay(item.start, day));
+    if (settings.workDays.includes(weekday) || used) {
       days.push(day);
     }
   }
@@ -175,6 +171,31 @@ export function resizeItem(
   }
   const newEnd = clamp(snap(end + deltaMinutes), start + 15, bounds.to);
   return { ...item, end: minutesOnDay(item.end, newEnd) };
+}
+
+/** A drawn range between two pointer positions, snapped, at least 15 minutes, in bounds. */
+export function drawnRange(
+  pressMinutes: number,
+  pointerMinutes: number,
+  bounds: { from: number; to: number },
+): { start: number; end: number } {
+  let start = Math.min(snap(pressMinutes), snap(pointerMinutes));
+  let end = Math.max(snap(pressMinutes), snap(pointerMinutes));
+  if (end - start < 15) {
+    end = start + 15;
+  }
+  start = Math.min(Math.max(start, bounds.from), bounds.to - 15);
+  end = Math.min(Math.max(end, start + 15), bounds.to);
+  return { start, end };
+}
+
+/** The 30 minutes selected by a click without a drag: from the slot pressed, in bounds. */
+export function clickedRange(
+  pressMinutes: number,
+  bounds: { from: number; to: number },
+): { start: number; end: number } {
+  const start = clamp(snap(pressMinutes), bounds.from, bounds.to - 30);
+  return { start, end: start + 30 };
 }
 
 export type DayTotalState = '' | 'is-under' | 'is-full' | 'is-over';

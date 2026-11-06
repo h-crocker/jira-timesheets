@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { WeekSummaryComponent } from './week-summary';
 import type { DayTotal } from '../../components/week-calendar/calendar-geometry';
 
-const TARGET = 450; // 7.5 hours in minutes
+const TARGET = 450; // A day's hours: 7.5 hours in minutes.
+const WEEK_TARGET = 5 * TARGET; // Five working days: 37h 30m.
 
 function day(minutes: number, dayOffset = 0): DayTotal {
   const state =
@@ -14,7 +15,8 @@ describe('WeekSummaryComponent', () => {
   function create(days: DayTotal[]) {
     const fixture = TestBed.createComponent(WeekSummaryComponent);
     fixture.componentRef.setInput('days', days);
-    fixture.componentRef.setInput('targetMinutes', TARGET);
+    fixture.componentRef.setInput('targetMinutes', WEEK_TARGET);
+    fixture.componentRef.setInput('dayTargetMinutes', TARGET);
     fixture.detectChanges();
     return fixture;
   }
@@ -24,13 +26,19 @@ describe('WeekSummaryComponent', () => {
     expect(fixture.nativeElement.querySelector('strong').textContent).toBe('7h 30m');
   });
 
-  it('shows the target minutes', () => {
+  it("shows the total against the week's hours", () => {
     const fixture = create([day(300)]);
-    expect(fixture.nativeElement.textContent).toContain('7h 30m logged');
+    expect(fixture.nativeElement.textContent).toContain('of 37h 30m logged');
   });
 
-  it('shows the progress percentage', () => {
-    const fixture = create([day(450)]);
+  it("fills the progress bar against the week's hours", () => {
+    const fixture = create([day(450), day(450, 1)]);
+    const progress = fixture.nativeElement.querySelector('.progress i');
+    expect(progress.style.width).toBe('40%');
+  });
+
+  it('fills the progress bar when the week is full', () => {
+    const fixture = create([0, 1, 2, 3, 4].map((offset) => day(450, offset)));
     const progress = fixture.nativeElement.querySelector('.progress i');
     expect(progress.style.width).toBe('100%');
   });
@@ -39,16 +47,18 @@ describe('WeekSummaryComponent', () => {
     const fixture = create([day(500), day(0, 1)]);
     const badges = fixture.nativeElement.querySelectorAll('.week-summary-status span');
     expect(badges.length).toBe(2);
-    expect(badges[0].textContent).toContain('over by');
-    expect(badges[0].className).toContain('badge-danger');
+    expect(badges[0].textContent).toBe('Mon over by 50m');
+    expect(badges[0].classList).toContain('badge');
+    expect(badges[0].classList).toContain('badge-danger');
   });
 
   it('shows badges for days under', () => {
     const fixture = create([day(300), day(0, 1)]);
     const badges = fixture.nativeElement.querySelectorAll('.week-summary-status span');
     expect(badges.length).toBe(2);
-    expect(badges[0].textContent).toContain('to go');
-    expect(badges[0].className).toContain('badge-warning');
+    expect(badges[0].textContent).toBe('Mon 2h 30m to go');
+    expect(badges[0].classList).toContain('badge');
+    expect(badges[0].classList).toContain('badge-warning');
   });
 
   it('groups consecutive not-started days', () => {
@@ -64,6 +74,7 @@ describe('WeekSummaryComponent', () => {
     expect(badges.length).toBe(2);
     expect(badges[0].textContent).toBe('Mon not started');
     expect(badges[1].textContent).toBe('Wed, Thu, Fri not started');
+    expect(badges[1].className).toBe('badge');
   });
 
   it('shows no badge for a full day', () => {

@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 
 export interface SegmentedOption {
   value: string;
@@ -9,13 +9,9 @@ export interface SegmentedOption {
   selector: 'app-segmented',
   template: `
     <div class="segmented" role="group" [attr.aria-label]="label()">
-      @for (option of options(); track option.value) {
-        <button
-          type="button"
-          [attr.aria-pressed]="pressed(option.value)"
-          (click)="toggle(option.value)"
-        >
-          {{ option.label }}
+      @for (button of buttons(); track button.value) {
+        <button type="button" [attr.aria-pressed]="button.pressed" (click)="toggle(button.value)">
+          {{ button.label }}
         </button>
       }
     </div>
@@ -29,10 +25,14 @@ export class Segmented {
   readonly label = input.required<string>();
   readonly valueChange = output<string | string[]>();
 
-  protected pressed(value: string): boolean {
+  /** The options, each with whether it is pressed. */
+  protected readonly buttons = computed(() => {
     const current = this.value();
-    return Array.isArray(current) ? current.includes(value) : current === value;
-  }
+    return this.options().map((option) => ({
+      ...option,
+      pressed: Array.isArray(current) ? current.includes(option.value) : current === option.value,
+    }));
+  });
 
   protected toggle(value: string): void {
     const current = this.value();

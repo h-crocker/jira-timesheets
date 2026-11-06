@@ -35,10 +35,12 @@
           class="cal-col"
           [class.is-off]="column.isOff"
           [style.height.px]="column.height"
+          [style.touch-action]="creatable() ? 'none' : null"
           data-testid="day-column"
           (pointerdown)="onColumnPointerDown($event, column)"
-          (pointerup)="onColumnPointerUp($event)"
-          (pointercancel)="onColumnPointerCancel($event)"
+          (pointermove)="onPointerMove($event)"
+          (pointerup)="onPointerUp($event)"
+          (pointercancel)="onPointerCancel($event)"
         >
           @if (column.outsideTop > 0) {
             <div class="cal-outside" [style.height.px]="column.outsideTop"></div>
@@ -70,20 +72,18 @@
               [style.height.px]="placed.height"
               [style.left]="placed.left"
               [style.width]="placed.width"
+              [style.touch-action]="placed.draggable ? 'none' : null"
               data-testid="cal-event"
               (pointerdown)="onEventPointerDown($event, column, placed)"
-              (pointermove)="onEventPointerMove($event)"
-              (pointerup)="onEventPointerUp($event)"
-              (pointercancel)="onEventPointerCancel($event)"
               (click)="onEventClick(placed)"
-              (keydown)="onEventKeydown($event, placed)"
+              (keydown)="onEventKeydown($event, column, placed)"
             >
               <span class="ev-label"
                 ><span class="ev-key mono">{{ placed.key }}</span>
                 <span class="ev-title">{{ placed.title }}</span></span
               >
               <span class="ev-time">{{ placed.time }}</span>
-              @if (editable() && placed.editable) {
+              @if (placed.draggable) {
                 <span class="ev-handle ev-handle-top"></span>
                 <span class="ev-handle ev-handle-bottom"></span>
               }

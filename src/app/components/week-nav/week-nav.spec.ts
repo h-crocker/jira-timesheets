@@ -37,8 +37,8 @@ describe('WeekNavComponent', () => {
   it('renders the week label', () => {
     const label = root().querySelector('.week-label');
     expect(label).toBeTruthy();
-    expect(label!.textContent).toContain('Sep 28');
-    expect(label!.textContent).toContain('Oct 4');
+    // The working days, day first, with the year (design.md Principles).
+    expect(label!.textContent!.trim()).toBe('28 Sep – 2 Oct 2026');
   });
 
   it('emits the previous week when ‹ is clicked', () => {

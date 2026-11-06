@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TicketInput, type TicketOption } from './ticket-input';
 
@@ -31,6 +31,8 @@ describe('TicketInput', () => {
 
     onChange(value: string) {
       this.changed = value;
+      // As a parent that keeps the value would.
+      this.value = value;
     }
   }
 
@@ -72,6 +74,43 @@ describe('TicketInput', () => {
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
     type(input, ' web-142 ');
     expect(host.changed).toBe('WEB-142');
+  });
+
+  it("doesn't rewrite what you type while you type", () => {
+    const fixture = createHost();
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    type(input, 'web-1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.value).toBe('WEB-1');
+    expect(input.value).toBe('web-1');
+  });
+
+  it('shows the normalised value when you leave the field', () => {
+    const fixture = createHost();
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    type(input, ' web-1 ');
+    fixture.detectChanges();
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(input.value).toBe('WEB-1');
+  });
+
+  it('shows a value the parent changes', () => {
+    @Component({
+      template: `<app-ticket-input [value]="value()" label="Leave ticket" />`,
+      imports: [TicketInput],
+    })
+    class SignalHost {
+      value = signal('');
+    }
+    const fixture = TestBed.createComponent(SignalHost);
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    type(input, 'web-1');
+    fixture.detectChanges();
+    fixture.componentInstance.value.set('API-87');
+    fixture.detectChanges();
+    expect(input.value).toBe('API-87');
   });
 
   it('shows the field-error and is-invalid when an error is set', () => {

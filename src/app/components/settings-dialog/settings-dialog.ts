@@ -1,4 +1,15 @@
-import { Component, computed, effect, input, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  viewChild,
+  type ElementRef,
+} from '@angular/core';
+import { Dialog } from '../dialog/dialog';
+import { Icon } from '../icon/icon';
 import { Segmented } from '../segmented/segmented';
 import { TicketInput } from '../ticket-input/ticket-input';
 import { draftFromInputs, type ConnectionStatus, type SettingsDraft } from './settings-draft';
@@ -24,397 +35,414 @@ const THEME_OPTIONS = [
 
 @Component({
   selector: 'app-settings-dialog',
-  imports: [Segmented, TicketInput],
+  imports: [Dialog, Icon, Segmented, TicketInput],
   template: `
-    <div dialog-body>
-      @if (draftReady()) {
-        <div class="settings-layout">
-          <nav class="settings-nav" aria-label="Settings sections">
-            <a
-              href="#s-connections"
-              [attr.aria-current]="activeSection() === 'connections' ? 'true' : null"
-              (click)="onNavClick('connections', $event)"
-              >Connections</a
-            >
-            <a
-              href="#s-week"
-              [attr.aria-current]="activeSection() === 'week' ? 'true' : null"
-              (click)="onNavClick('week', $event)"
-              >Working week</a
-            >
-            <a
-              href="#s-tickets"
-              [attr.aria-current]="activeSection() === 'tickets' ? 'true' : null"
-              (click)="onNavClick('tickets', $event)"
-              >Tickets</a
-            >
-            <a
-              href="#s-meetings"
-              [attr.aria-current]="activeSection() === 'meetings' ? 'true' : null"
-              (click)="onNavClick('meetings', $event)"
-              >Meeting tickets</a
-            >
-            <a
-              href="#s-appearance"
-              [attr.aria-current]="activeSection() === 'appearance' ? 'true' : null"
-              (click)="onNavClick('appearance', $event)"
-              >Appearance</a
-            >
-          </nav>
-          <div>
-            <section class="settings-section" id="s-connections">
-              <h3>Connections</h3>
+    <app-dialog [open]="open()" heading="Settings" (closed)="closed.emit()">
+      <div dialog-body class="dialog-body">
+        @if (draftReady()) {
+          <div class="settings-layout">
+            <nav class="settings-nav" aria-label="Settings sections">
+              <a
+                href="#s-connections"
+                [attr.aria-current]="activeSection() === 'connections' ? 'true' : null"
+                (click)="onNavClick('connections', $event)"
+                >Connections</a
+              >
+              <a
+                href="#s-week"
+                [attr.aria-current]="activeSection() === 'week' ? 'true' : null"
+                (click)="onNavClick('week', $event)"
+                >Working week</a
+              >
+              <a
+                href="#s-tickets"
+                [attr.aria-current]="activeSection() === 'tickets' ? 'true' : null"
+                (click)="onNavClick('tickets', $event)"
+                >Tickets</a
+              >
+              <a
+                href="#s-meetings"
+                [attr.aria-current]="activeSection() === 'meetings' ? 'true' : null"
+                (click)="onNavClick('meetings', $event)"
+                >Meeting tickets</a
+              >
+              <a
+                href="#s-appearance"
+                [attr.aria-current]="activeSection() === 'appearance' ? 'true' : null"
+                (click)="onNavClick('appearance', $event)"
+                >Appearance</a
+              >
+            </nav>
+            <div>
+              <section class="settings-section" id="s-connections" #connections>
+                <h3>Connections</h3>
 
-              <div class="connection">
-                <div class="connection-head">
-                  <strong>Jira</strong>
-                  <span
-                    class="badge"
-                    [class.badge-success]="jiraStatus().kind === 'connected'"
-                    [class.badge-error]="jiraStatus().kind === 'error'"
-                  >
-                    {{ jiraStatusText() }}
-                  </span>
-                </div>
-                <div class="field-grid">
-                  <div class="field">
-                    <label for="jira-site">Site</label>
-                    <input
-                      class="input"
-                      id="jira-site"
-                      [value]="draft()!.jira.host"
-                      (input)="onJiraHostInput($event)"
-                    />
-                  </div>
-                  <div class="field">
-                    <label for="jira-email">Email</label>
-                    <input
-                      class="input"
-                      id="jira-email"
-                      [value]="draft()!.jira.email"
-                      (input)="onJiraEmailInput($event)"
-                    />
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="jira-token">API token</label>
-                  <input
-                    class="input"
-                    id="jira-token"
-                    type="password"
-                    [value]="draft()!.jira.apiToken"
-                    (input)="onJiraTokenInput($event)"
-                  />
-                  <span class="field-hint"
-                    >Saved in this browser only. Create one at id.atlassian.com → Security → API
-                    tokens.</span
-                  >
-                </div>
-                <div>
-                  <button type="button" class="btn btn-sm" (click)="testJira.emit()">
-                    Test connection
-                  </button>
-                </div>
-              </div>
-
-              <div class="connection">
-                <div class="connection-head">
-                  <strong>GitHub</strong>
-                  <span
-                    class="badge"
-                    [class.badge-success]="githubStatus().kind === 'connected'"
-                    [class.badge-error]="githubStatus().kind === 'error'"
-                  >
-                    {{ githubStatusText() }}
-                  </span>
-                </div>
-                <div class="field-grid">
-                  <div class="field">
-                    <label for="gh-api">API URL</label>
-                    <input
-                      class="input"
-                      id="gh-api"
-                      [value]="draft()!.github.apiUrl"
-                      (input)="onGithubApiUrlInput($event)"
-                    />
-                  </div>
-                  <div class="field">
-                    <label for="gh-token">Token</label>
-                    <input
-                      class="input"
-                      id="gh-token"
-                      type="password"
-                      [value]="draft()!.github.token"
-                      (input)="onGithubTokenInput($event)"
-                    />
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="gh-orgs">Organisations</label>
-                  <input
-                    class="input"
-                    id="gh-orgs"
-                    [value]="draft()!.settings.githubOrgs.join(', ')"
-                    placeholder="All repositories your token can see"
-                    (input)="onGithubOrgsInput($event)"
-                  />
-                  <span class="field-hint"
-                    >Optional. Comma-separated; leave empty to search every repository.</span
-                  >
-                </div>
-                <div>
-                  <button type="button" class="btn btn-sm" (click)="testGithub.emit()">
-                    Test connection
-                  </button>
-                </div>
-              </div>
-
-              <div class="connection">
-                <div class="connection-head">
-                  <strong>Microsoft 365 (Outlook and Teams)</strong>
-                  <span
-                    class="badge"
-                    [class.badge-success]="microsoftStatus().kind === 'connected'"
-                    [class.badge-error]="microsoftStatus().kind === 'error'"
-                  >
-                    {{ microsoftStatusText() }}
-                  </span>
-                </div>
-                <div class="field-grid">
-                  <div class="field">
-                    <label for="ms-tenant">Tenant ID</label>
-                    <input
-                      class="input"
-                      id="ms-tenant"
-                      [value]="draft()!.settings.microsoft.tenantId"
-                      [class.is-invalid]="validationErrors()['microsoft.tenantId'] !== undefined"
-                      placeholder="00000000-0000-0000-0000-000000000000"
-                      (input)="onMsTenantInput($event)"
-                    />
-                    @if (validationErrors()['microsoft.tenantId'] !== undefined) {
-                      <span class="field-error">{{
-                        validationErrors()['microsoft.tenantId']
-                      }}</span>
-                    }
-                  </div>
-                  <div class="field">
-                    <label for="ms-client">Application (client) ID</label>
-                    <input
-                      class="input"
-                      id="ms-client"
-                      [value]="draft()!.settings.microsoft.clientId"
-                      [class.is-invalid]="validationErrors()['microsoft.clientId'] !== undefined"
-                      placeholder="00000000-0000-0000-0000-000000000000"
-                      (input)="onMsClientIdInput($event)"
-                    />
-                    @if (validationErrors()['microsoft.clientId'] !== undefined) {
-                      <span class="field-error">{{
-                        validationErrors()['microsoft.clientId']
-                      }}</span>
-                    }
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="ms-graph">Graph API URL</label>
-                  <input
-                    class="input"
-                    id="ms-graph"
-                    [value]="draft()!.settings.microsoft.graphUrl"
-                    [class.is-invalid]="validationErrors()['microsoft.graphUrl'] !== undefined"
-                    (input)="onMsGraphUrlInput($event)"
-                  />
-                  <span class="field-hint"
-                    >Leave as it is. To try the app with the mock Outlook and Teams, use
-                    http://localhost:3002/v1.0.</span
-                  >
-                  @if (validationErrors()['microsoft.graphUrl'] !== undefined) {
-                    <span class="field-error">{{ validationErrors()['microsoft.graphUrl'] }}</span>
-                  }
-                </div>
-                <div>
-                  <button type="button" class="btn" (click)="signInMicrosoft.emit()">
-                    Sign in with Microsoft
-                  </button>
-                  <button type="button" class="btn" (click)="signOutMicrosoft.emit()">
-                    Sign out
-                  </button>
-                </div>
-                <span class="field-hint"
-                  >Reads your calendar and the times of Teams chat messages you sent. Message text
-                  is only scanned for ticket keys and never stored.</span
-                >
-              </div>
-            </section>
-
-            <section class="settings-section" id="s-week">
-              <h3>Working week</h3>
-              <div class="field-grid">
-                <div class="field">
-                  <label for="w-start">Start time</label>
-                  <input
-                    class="input"
-                    id="w-start"
-                    type="time"
-                    step="900"
-                    [value]="draft()!.settings.startTime"
-                    [class.is-invalid]="validationErrors()['startTime'] !== undefined"
-                    (input)="onStartTimeInput($event)"
-                  />
-                  @if (validationErrors()['startTime'] !== undefined) {
-                    <span class="field-error">{{ validationErrors()['startTime'] }}</span>
-                  }
-                </div>
-                <div class="field">
-                  <label for="w-hours">Hours a day</label>
-                  <input
-                    class="input"
-                    id="w-hours"
-                    type="number"
-                    step="0.25"
-                    [value]="draft()!.settings.hoursPerDay"
-                    [class.is-invalid]="validationErrors()['hoursPerDay'] !== undefined"
-                    (input)="onHoursInput($event)"
-                  />
-                  @if (validationErrors()['hoursPerDay'] !== undefined) {
-                    <span class="field-error">{{ validationErrors()['hoursPerDay'] }}</span>
-                  }
-                </div>
-                <div class="field">
-                  <label for="w-lunch">Lunch (minutes)</label>
-                  <input
-                    class="input"
-                    id="w-lunch"
-                    type="number"
-                    step="15"
-                    [value]="draft()!.settings.lunchMinutes"
-                    [class.is-invalid]="validationErrors()['lunchMinutes'] !== undefined"
-                    (input)="onLunchInput($event)"
-                  />
-                  @if (validationErrors()['lunchMinutes'] !== undefined) {
-                    <span class="field-error">{{ validationErrors()['lunchMinutes'] }}</span>
-                  }
-                </div>
-              </div>
-              <div class="field">
-                <span class="field-label">Working days</span>
-                <app-segmented
-                  [options]="WORK_DAY_OPTIONS"
-                  [value]="workDayValues()"
-                  [multiple]="true"
-                  label="Working days"
-                  (valueChange)="onWorkDaysChange($event)"
-                />
-              </div>
-            </section>
-
-            <section class="settings-section" id="s-tickets">
-              <h3>Tickets</h3>
-              <div class="field-grid">
-                <div class="ticket-field">
-                  <app-ticket-input
-                    [value]="draft()!.settings.leaveIssueKey"
-                    label="Leave ticket"
-                    [error]="validationErrors()['leaveIssueKey'] ?? null"
-                    (valueChange)="onLeaveTicketChange($event)"
-                  />
-                  <span class="field-hint">Annual and sick leave.</span>
-                </div>
-                <div class="ticket-field">
-                  <app-ticket-input
-                    [value]="draft()!.settings.generalIssueKey"
-                    label="General work ticket"
-                    [error]="validationErrors()['generalIssueKey'] ?? null"
-                    (valueChange)="onGeneralTicketChange($event)"
-                  />
-                  <span class="field-hint">Used when there's no evidence.</span>
-                </div>
-                <div class="field">
-                  <label for="t-tester">Tester field</label>
-                  <input
-                    class="input"
-                    id="t-tester"
-                    [value]="draft()!.settings.testerFieldName"
-                    [class.is-invalid]="validationErrors()['testerFieldName'] !== undefined"
-                    (input)="onTesterFieldInput($event)"
-                  />
-                  <span class="field-hint"
-                    >Name of the Jira field that says who tests a ticket.</span
-                  >
-                  @if (validationErrors()['testerFieldName'] !== undefined) {
-                    <span class="field-error">{{ validationErrors()['testerFieldName'] }}</span>
-                  }
-                </div>
-              </div>
-            </section>
-
-            <section class="settings-section" id="s-meetings">
-              <h3>Meeting tickets</h3>
-              <p class="muted">
-                Remembered when you choose a ticket for a meeting. Recurring meetings are matched by
-                series, others by title.
-              </p>
-              <div>
-                @for (mapping of draft()!.settings.meetingMappings; track mapping.id) {
-                  <div class="mapping-row">
-                    <span>
-                      {{ mapping.subject }}
-                      @if (mapping.seriesId !== undefined) {
-                        <span class="badge">Series</span>
-                      }
-                    </span>
-                    <span class="key">{{ mapping.issueKey }}</span>
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-sm btn-danger"
-                      (click)="forgetMapping(mapping.id)"
+                <div class="connection">
+                  <div class="connection-head">
+                    <strong>Jira</strong>
+                    <span
+                      class="badge"
+                      [class.badge-success]="jiraStatus().kind === 'connected'"
+                      [class.badge-danger]="jiraStatus().kind === 'error'"
                     >
-                      Forget
+                      @if (jiraStatus().kind === 'connected') {
+                        <app-icon name="check" />
+                      }
+                      {{ jiraStatusText() }}
+                    </span>
+                  </div>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="jira-site">Site</label>
+                      <input
+                        class="input"
+                        id="jira-site"
+                        [value]="draft()!.jira.host"
+                        (input)="onJiraHostInput($event)"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="jira-email">Email</label>
+                      <input
+                        class="input"
+                        id="jira-email"
+                        [value]="draft()!.jira.email"
+                        (input)="onJiraEmailInput($event)"
+                      />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="jira-token">API token</label>
+                    <input
+                      class="input"
+                      id="jira-token"
+                      type="password"
+                      [value]="draft()!.jira.apiToken"
+                      (input)="onJiraTokenInput($event)"
+                    />
+                    <span class="field-hint"
+                      >Saved in this browser only. Create one at id.atlassian.com → Security → API
+                      tokens.</span
+                    >
+                  </div>
+                  <div>
+                    <button type="button" class="btn btn-sm" (click)="testJira.emit(draft()!.jira)">
+                      Test connection
                     </button>
                   </div>
-                }
-              </div>
-              <div>
-                <button type="button" class="btn btn-sm" (click)="doExport()">Export</button>
-                <button type="button" class="btn btn-sm" (click)="triggerImport()">Import</button>
-              </div>
-              <input
-                #importFile
-                type="file"
-                accept=".json"
-                hidden
-                aria-hidden="true"
-                tabindex="-1"
-                (change)="onImportFile($event)"
-              />
-              @if (importMessage() !== null) {
-                <p class="muted">{{ importMessage() }}</p>
-              }
-            </section>
+                </div>
 
-            <section class="settings-section" id="s-appearance">
-              <h3>Appearance</h3>
-              <app-segmented
-                [options]="THEME_OPTIONS"
-                [value]="draft()!.settings.theme"
-                label="Theme"
-                (valueChange)="onThemeChange($event)"
-              />
-            </section>
+                <div class="connection">
+                  <div class="connection-head">
+                    <strong>GitHub</strong>
+                    <span
+                      class="badge"
+                      [class.badge-success]="githubStatus().kind === 'connected'"
+                      [class.badge-danger]="githubStatus().kind === 'error'"
+                    >
+                      @if (githubStatus().kind === 'connected') {
+                        <app-icon name="check" />
+                      }
+                      {{ githubStatusText() }}
+                    </span>
+                  </div>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="gh-api">API URL</label>
+                      <input
+                        class="input"
+                        id="gh-api"
+                        [value]="draft()!.github.apiUrl"
+                        (input)="onGithubApiUrlInput($event)"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="gh-token">Token</label>
+                      <input
+                        class="input"
+                        id="gh-token"
+                        type="password"
+                        [value]="draft()!.github.token"
+                        (input)="onGithubTokenInput($event)"
+                      />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="gh-orgs">Organisations</label>
+                    <input
+                      class="input"
+                      id="gh-orgs"
+                      [value]="githubOrgsText()"
+                      placeholder="All repositories your token can see"
+                      (input)="onGithubOrgsInput($event)"
+                    />
+                    <span class="field-hint"
+                      >Optional. Comma-separated; leave empty to search every repository.</span
+                    >
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      (click)="testGithub.emit(draft()!.github)"
+                    >
+                      Test connection
+                    </button>
+                  </div>
+                </div>
+
+                <div class="connection">
+                  <div class="connection-head">
+                    <strong>Microsoft 365 (Outlook and Teams)</strong>
+                    <span
+                      class="badge"
+                      [class.badge-success]="microsoftStatus().kind === 'connected'"
+                      [class.badge-danger]="microsoftStatus().kind === 'error'"
+                    >
+                      @if (microsoftStatus().kind === 'connected') {
+                        <app-icon name="check" />
+                      }
+                      {{ microsoftStatusText() }}
+                    </span>
+                  </div>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="ms-tenant">Tenant ID</label>
+                      <input
+                        class="input"
+                        id="ms-tenant"
+                        [value]="draft()!.settings.microsoft.tenantId"
+                        [class.is-invalid]="validationErrors()['microsoft.tenantId'] !== undefined"
+                        placeholder="00000000-0000-0000-0000-000000000000"
+                        (input)="onMsTenantInput($event)"
+                      />
+                      @if (validationErrors()['microsoft.tenantId'] !== undefined) {
+                        <span class="field-error">{{
+                          validationErrors()['microsoft.tenantId']
+                        }}</span>
+                      }
+                    </div>
+                    <div class="field">
+                      <label for="ms-client">Application (client) ID</label>
+                      <input
+                        class="input"
+                        id="ms-client"
+                        [value]="draft()!.settings.microsoft.clientId"
+                        [class.is-invalid]="validationErrors()['microsoft.clientId'] !== undefined"
+                        placeholder="00000000-0000-0000-0000-000000000000"
+                        (input)="onMsClientIdInput($event)"
+                      />
+                      @if (validationErrors()['microsoft.clientId'] !== undefined) {
+                        <span class="field-error">{{
+                          validationErrors()['microsoft.clientId']
+                        }}</span>
+                      }
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="ms-graph">Graph API URL</label>
+                    <input
+                      class="input"
+                      id="ms-graph"
+                      [value]="draft()!.settings.microsoft.graphUrl"
+                      [class.is-invalid]="validationErrors()['microsoft.graphUrl'] !== undefined"
+                      (input)="onMsGraphUrlInput($event)"
+                    />
+                    <span class="field-hint"
+                      >Leave as it is. To try the app with the mock Outlook and Teams, use
+                      http://localhost:3002/v1.0.</span
+                    >
+                    @if (validationErrors()['microsoft.graphUrl'] !== undefined) {
+                      <span class="field-error">{{
+                        validationErrors()['microsoft.graphUrl']
+                      }}</span>
+                    }
+                  </div>
+                  <div>
+                    <button type="button" class="btn" (click)="signInMicrosoft.emit()">
+                      Sign in with Microsoft
+                    </button>
+                    <button type="button" class="btn" (click)="signOutMicrosoft.emit()">
+                      Sign out
+                    </button>
+                  </div>
+                  <span class="field-hint"
+                    >Reads your calendar and the times of Teams chat messages you sent. Message text
+                    is only scanned for ticket keys and never stored.</span
+                  >
+                </div>
+              </section>
+
+              <section class="settings-section" id="s-week" #week>
+                <h3>Working week</h3>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="w-start">Start time</label>
+                    <input
+                      class="input"
+                      id="w-start"
+                      type="time"
+                      step="900"
+                      [value]="draft()!.settings.startTime"
+                      [class.is-invalid]="validationErrors()['startTime'] !== undefined"
+                      (input)="onStartTimeInput($event)"
+                    />
+                    @if (validationErrors()['startTime'] !== undefined) {
+                      <span class="field-error">{{ validationErrors()['startTime'] }}</span>
+                    }
+                  </div>
+                  <div class="field">
+                    <label for="w-hours">Hours a day</label>
+                    <input
+                      class="input"
+                      id="w-hours"
+                      type="number"
+                      step="0.25"
+                      [value]="draft()!.settings.hoursPerDay"
+                      [class.is-invalid]="validationErrors()['hoursPerDay'] !== undefined"
+                      (input)="onHoursInput($event)"
+                    />
+                    @if (validationErrors()['hoursPerDay'] !== undefined) {
+                      <span class="field-error">{{ validationErrors()['hoursPerDay'] }}</span>
+                    }
+                  </div>
+                  <div class="field">
+                    <label for="w-lunch">Lunch (minutes)</label>
+                    <input
+                      class="input"
+                      id="w-lunch"
+                      type="number"
+                      step="15"
+                      [value]="draft()!.settings.lunchMinutes"
+                      [class.is-invalid]="validationErrors()['lunchMinutes'] !== undefined"
+                      (input)="onLunchInput($event)"
+                    />
+                    @if (validationErrors()['lunchMinutes'] !== undefined) {
+                      <span class="field-error">{{ validationErrors()['lunchMinutes'] }}</span>
+                    }
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="field-label">Working days</span>
+                  <app-segmented
+                    [options]="WORK_DAY_OPTIONS"
+                    [value]="workDayValues()"
+                    [multiple]="true"
+                    label="Working days"
+                    (valueChange)="onWorkDaysChange($event)"
+                  />
+                </div>
+              </section>
+
+              <section class="settings-section" id="s-tickets" #tickets>
+                <h3>Tickets</h3>
+                <div class="field-grid">
+                  <div class="ticket-field">
+                    <app-ticket-input
+                      [value]="draft()!.settings.leaveIssueKey"
+                      label="Leave ticket"
+                      [error]="validationErrors()['leaveIssueKey'] ?? null"
+                      (valueChange)="onLeaveTicketChange($event)"
+                    />
+                    <span class="field-hint">Annual and sick leave.</span>
+                  </div>
+                  <div class="ticket-field">
+                    <app-ticket-input
+                      [value]="draft()!.settings.generalIssueKey"
+                      label="General work ticket"
+                      [error]="validationErrors()['generalIssueKey'] ?? null"
+                      (valueChange)="onGeneralTicketChange($event)"
+                    />
+                    <span class="field-hint">Used when there's no evidence.</span>
+                  </div>
+                  <div class="field">
+                    <label for="t-tester">Tester field</label>
+                    <input
+                      class="input"
+                      id="t-tester"
+                      [value]="draft()!.settings.testerFieldName"
+                      [class.is-invalid]="validationErrors()['testerFieldName'] !== undefined"
+                      (input)="onTesterFieldInput($event)"
+                    />
+                    <span class="field-hint"
+                      >Name of the Jira field that says who tests a ticket.</span
+                    >
+                    @if (validationErrors()['testerFieldName'] !== undefined) {
+                      <span class="field-error">{{ validationErrors()['testerFieldName'] }}</span>
+                    }
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-section" id="s-meetings" #meetings>
+                <h3>Meeting tickets</h3>
+                <p class="muted">
+                  Remembered when you choose a ticket for a meeting. Recurring meetings are matched
+                  by series, others by title.
+                </p>
+                <div>
+                  @for (mapping of draft()!.settings.meetingMappings; track mapping.id) {
+                    <div class="mapping-row">
+                      <span>
+                        {{ mapping.subject }}
+                        @if (mapping.seriesId !== undefined) {
+                          <span class="badge"><app-icon name="repeat" />Series</span>
+                        }
+                      </span>
+                      <span class="key">{{ mapping.issueKey }}</span>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm btn-danger"
+                        (click)="forgetMapping(mapping.id)"
+                      >
+                        Forget
+                      </button>
+                    </div>
+                  }
+                </div>
+                <div>
+                  <button type="button" class="btn btn-sm" (click)="doExport()">Export</button>
+                  <button type="button" class="btn btn-sm" (click)="triggerImport()">Import</button>
+                </div>
+                <input
+                  #importFile
+                  type="file"
+                  accept=".json"
+                  hidden
+                  aria-hidden="true"
+                  tabindex="-1"
+                  (change)="onImportFile($event)"
+                />
+                @if (importMessage() !== null) {
+                  <p class="muted">{{ importMessage() }}</p>
+                }
+              </section>
+
+              <section class="settings-section" id="s-appearance" #appearance>
+                <h3>Appearance</h3>
+                <app-segmented
+                  [options]="THEME_OPTIONS"
+                  [value]="draft()!.settings.theme"
+                  label="Theme"
+                  (valueChange)="onThemeChange($event)"
+                />
+              </section>
+            </div>
           </div>
-        </div>
-      }
-    </div>
-    <div dialog-footer>
-      <button type="button" class="btn" (click)="cancel()">Cancel</button>
-      <button
-        type="button"
-        class="btn btn-primary"
-        [disabled]="saveDisabled()"
-        (click)="save.emit(draft()!)"
-      >
-        Save
-      </button>
-    </div>
+        }
+      </div>
+      <div dialog-footer class="dialog-footer">
+        <button type="button" class="btn" (click)="cancel()">Cancel</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="saveDisabled()"
+          (click)="save.emit(draft()!)"
+        >
+          Save
+        </button>
+      </div>
+    </app-dialog>
   `,
   styles: `
     .settings-layout {
@@ -522,16 +550,32 @@ export class SettingsDialog {
 
   readonly save = output<SettingsDraft>();
   readonly closed = output<void>();
-  readonly testJira = output<void>();
-  readonly testGithub = output<void>();
+  /** Test connection: the Jira credentials as typed, not saved. */
+  readonly testJira = output<JiraCredentials>();
+  /** Test connection: the GitHub credentials as typed, not saved. */
+  readonly testGithub = output<GithubCredentials>();
   readonly signInMicrosoft = output<void>();
   readonly signOutMicrosoft = output<void>();
 
   readonly WORK_DAY_OPTIONS = WORK_DAY_OPTIONS;
   readonly THEME_OPTIONS = THEME_OPTIONS;
-  readonly importFile = viewChild.required<HTMLInputElement>('importFile');
+  private readonly importFile = viewChild<ElementRef<HTMLInputElement>>('importFile');
+  private readonly connectionsSection = viewChild<ElementRef<HTMLElement>>('connections');
+  private readonly weekSection = viewChild<ElementRef<HTMLElement>>('week');
+  private readonly ticketsSection = viewChild<ElementRef<HTMLElement>>('tickets');
+  private readonly meetingsSection = viewChild<ElementRef<HTMLElement>>('meetings');
+  private readonly appearanceSection = viewChild<ElementRef<HTMLElement>>('appearance');
+  private readonly sections: Record<string, () => ElementRef<HTMLElement> | undefined> = {
+    connections: this.connectionsSection,
+    week: this.weekSection,
+    tickets: this.ticketsSection,
+    meetings: this.meetingsSection,
+    appearance: this.appearanceSection,
+  };
 
-  private readonly draft = signal<SettingsDraft | null>(null);
+  protected readonly draft = signal<SettingsDraft | null>(null);
+  /** The organisations as typed, so the caret stays put; the draft holds them parsed. */
+  protected readonly githubOrgsText = signal('');
   private readonly previousOpen = signal(false);
   readonly validationErrors = computed(() =>
     this.draft() === null ? {} : validateSettings(this.draft()!.settings),
@@ -559,9 +603,9 @@ export class SettingsDialog {
     const open = this.open();
     const wasOpen = this.previousOpen();
     if (open && !wasOpen) {
-      this.draft.set(
-        draftFromInputs(this.settings(), this.credentials(), this.githubCredentials()),
-      );
+      const draft = draftFromInputs(this.settings(), this.credentials(), this.githubCredentials());
+      this.draft.set(draft);
+      this.githubOrgsText.set(draft.settings.githubOrgs.join(', '));
       this.importMessage.set(null);
       this.activeSection.set('connections');
     }
@@ -575,8 +619,10 @@ export class SettingsDialog {
   protected onNavClick(section: string, event: Event): void {
     event.preventDefault();
     this.activeSection.set(section);
-    const element = document.getElementById(`s-${section}`);
-    element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    this.sections[section]?.()?.nativeElement.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
   }
 
   protected onJiraHostInput(event: Event): void {
@@ -606,6 +652,7 @@ export class SettingsDialog {
 
   protected onGithubOrgsInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
+    this.githubOrgsText.set(value);
     const orgs = value
       .split(',')
       .map((part) => part.trim())
@@ -742,7 +789,7 @@ export class SettingsDialog {
   }
 
   protected triggerImport(): void {
-    this.importFile().click();
+    this.importFile()?.nativeElement.click();
   }
 
   protected onImportFile(event: Event): void {

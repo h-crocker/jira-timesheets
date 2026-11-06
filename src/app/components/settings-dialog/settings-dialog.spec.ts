@@ -36,6 +36,23 @@ const GITHUB: GithubCredentials = {
 
 const NOT_CONNECTED: ConnectionStatus = { kind: 'not-connected' };
 
+// jsdom has no <dialog> methods or scrollIntoView.
+if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+}
+if (typeof HTMLDialogElement.prototype.close !== 'function') {
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+}
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = function () {
+    // Not laid out in jsdom.
+  };
+}
+
 @Component({
   template: `
     <app-settings-dialog
@@ -48,6 +65,8 @@ const NOT_CONNECTED: ConnectionStatus = { kind: 'not-connected' };
       [microsoftStatus]="microsoftStatus"
       (save)="onSave($event)"
       (closed)="onClosed()"
+      (testJira)="testedJira = $event"
+      (testGithub)="testedGithub = $event"
     />
   `,
   imports: [SettingsDialog],
@@ -61,6 +80,8 @@ class Host {
   microsoftStatus: ConnectionStatus = NOT_CONNECTED;
   saved: SettingsDraft | null = null;
   closedCount = 0;
+  testedJira: JiraCredentials | null = null;
+  testedGithub: GithubCredentials | null = null;
 
   onSave(draft: SettingsDraft): void {
     this.saved = draft;
@@ -190,5 +211,145 @@ describe('SettingsDialog', () => {
     const saved = fixture.componentInstance.saved;
     expect(saved).not.toBeNull();
     expect(saved!.settings.meetingMappings).toHaveLength(0);
+  });
+
+  function render(configure?: (host: Host) => void) {
+    const fixture = TestBed.createComponent(Host);
+    configure?.(fixture.componentInstance);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function type(root: HTMLElement, selector: string, value: string) {
+    const input = root.querySelector(selector) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function button(root: HTMLElement, text: string, within: ParentNode = root) {
+    return Array.from(within.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === text,
+    ) as HTMLButtonElement;
+  }
+
+  it('renders its body and footer inside the dialog', () => {
+    const fixture = render();
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector('dialog.dialog')!;
+    expect(dialog).toBeTruthy();
+    expect(dialog.querySelector('h2')!.textContent).toBe('Settings');
+    expect(dialog.querySelector('.dialog-body #jira-site')).toBeTruthy();
+    expect(dialog.querySelector('.dialog-body #w-start')).toBeTruthy();
+    const footer = dialog.querySelector('.dialog-footer')!;
+    expect(button(footer as HTMLElement, 'Save', footer)).toBeTruthy();
+    expect(button(footer as HTMLElement, 'Cancel', footer)).toBeTruthy();
+  });
+
+  it('Test connection sends the Jira values as typed, without saving', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    type(root, '#jira-site', 'https://other.atlassian.net');
+    type(root, '#jira-email', 'other@example.com');
+    type(root, '#jira-token', 'typed-token');
+    fixture.detectChanges();
+    const jira = root.querySelectorAll('.connection')[0] as HTMLElement;
+    button(root, 'Test connection', jira).click();
+    expect(fixture.componentInstance.testedJira).toEqual({
+      host: 'https://other.atlassian.net',
+      email: 'other@example.com',
+      apiToken: 'typed-token',
+    });
+    expect(fixture.componentInstance.saved).toBeNull();
+  });
+
+  it('Test connection sends the GitHub values as typed, without saving', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    type(root, '#gh-api', 'http://localhost:3001');
+    type(root, '#gh-token', 'typed-token');
+    fixture.detectChanges();
+    const github = root.querySelectorAll('.connection')[1] as HTMLElement;
+    button(root, 'Test connection', github).click();
+    expect(fixture.componentInstance.testedGithub).toEqual({
+      apiUrl: 'http://localhost:3001',
+      token: 'typed-token',
+    });
+    expect(fixture.componentInstance.saved).toBeNull();
+  });
+
+  it('shows a connected status with the check icon and an error as badge-danger', () => {
+    const fixture = render((host) => {
+      host.jiraStatus = { kind: 'connected', name: 'Developer' };
+      host.githubStatus = { kind: 'error', message: 'GitHub request failed: 401' };
+    });
+    const badges = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.connection-head .badge',
+    );
+    expect(badges[0].classList).toContain('badge-success');
+    expect(badges[0].textContent!.trim()).toBe('Connected as Developer');
+    expect(badges[0].querySelector('use')!.getAttribute('href')).toBe('#i-check');
+    expect(badges[1].classList).toContain('badge-danger');
+    expect(badges[1].classList).not.toContain('badge-error');
+    expect(badges[1].querySelector('use')).toBeNull();
+  });
+
+  it('marks a series mapping with the repeat icon', () => {
+    const fixture = render((host) => {
+      host.settings = {
+        ...SETTINGS,
+        meetingMappings: [
+          {
+            id: 'm1',
+            subject: 'Daily stand-up',
+            seriesId: 'series-1',
+            issueKey: 'OPS-12',
+            updatedAt: '2026-11-01T09:00:00Z',
+          },
+        ],
+      };
+    });
+    const badge = (fixture.nativeElement as HTMLElement).querySelector('.mapping-row .badge')!;
+    expect(badge.textContent!.trim()).toBe('Series');
+    expect(badge.querySelector('use')!.getAttribute('href')).toBe('#i-repeat');
+  });
+
+  it('scrolls to a section from the nav and marks it current', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    const scrolled: Element[] = [];
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+      this: Element,
+    ) {
+      scrolled.push(this);
+    });
+    try {
+      (root.querySelector('a[href="#s-tickets"]') as HTMLAnchorElement).click();
+      fixture.detectChanges();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(scrolled.map((element) => element.id)).toEqual(['s-tickets']);
+    expect(root.querySelector('a[href="#s-tickets"]')!.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('Import opens the file chooser', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    const fileInput = root.querySelector('input[type="file"]') as HTMLInputElement;
+    const click = vi.spyOn(fileInput, 'click').mockImplementation(() => undefined);
+    button(root, 'Import').click();
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the organisations as typed and saves them parsed', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    type(root, '#gh-orgs', 'acme, ');
+    fixture.detectChanges();
+    expect((root.querySelector('#gh-orgs') as HTMLInputElement).value).toBe('acme, ');
+    type(root, '#gh-orgs', 'acme, tools');
+    fixture.detectChanges();
+    (root.querySelector('.dialog-footer .btn-primary') as HTMLButtonElement).click();
+    expect(fixture.componentInstance.saved!.settings.githubOrgs).toEqual(['acme', 'tools']);
   });
 });

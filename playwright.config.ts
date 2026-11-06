@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
-  retries: 1,
+  retries: 0,
   workers: 3,
   reporter: 'list',
   use: {
