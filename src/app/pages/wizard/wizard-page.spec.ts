@@ -226,4 +226,46 @@ describe('WizardPage', () => {
     expect(current(el)).toBe('General work');
     expect(el.textContent).toContain('Waiting for Teams…');
   });
+
+  it('needs a ticket for each ticked meeting before Next, and remembers it on Next', async () => {
+    week.set({
+      ...evidence(),
+      events: [
+        {
+          id: 'evt-standup',
+          subject: 'Daily stand-up',
+          start: new Date(2026, 10, 4, 9, 30),
+          end: new Date(2026, 10, 4, 9, 45),
+          isAllDay: false,
+          isCancelled: false,
+          showAs: 'busy',
+          response: 'accepted',
+          seriesId: 'series-standup',
+          organizerName: 'Sam Example',
+        },
+      ],
+    });
+    const { el, click, harness } = await open();
+    await click('.step[aria-label="Meetings"]');
+    const next = el.querySelector('.wizard-nav .btn-primary') as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    expect(next.title).toBe('Choose a ticket for 1 meeting');
+    expect(el.querySelector('.wizard-nav .nav-hint')?.textContent?.trim()).toBe(
+      'Choose a ticket for 1 meeting',
+    );
+    expect(el.querySelectorAll('.cal-event.ev-meeting')).toHaveLength(1);
+
+    const ticket = el.querySelector('app-meetings-step .row-controls input') as HTMLInputElement;
+    ticket.value = 'ops-12';
+    ticket.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(next.disabled).toBe(false);
+    expect(el.querySelector('.wizard-nav .nav-hint')).toBeNull();
+
+    await click('.wizard-nav .btn-primary');
+    expect(current(el)).toBe('General work');
+    expect(TestBed.inject(SettingsService).settings().meetingMappings).toMatchObject([
+      { seriesId: 'series-standup', subject: 'Daily stand-up', issueKey: 'OPS-12' },
+    ]);
+  });
 });

@@ -103,6 +103,59 @@ test.describe('Wizard', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('step 2 asks for meeting tickets, keeps the answers and remembers them', async ({
+    page,
+  }) => {
+    await useMocks(page);
+    await openWizard(page);
+    await page.getByRole('button', { name: 'Next: Meetings' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Which meetings did you go to?' }),
+    ).toBeVisible();
+
+    const next = page.getByRole('button', { name: 'Next: General work' });
+    await expect(next).toBeDisabled();
+    await expect(page.locator('.nav-hint')).toHaveText(/^Choose a ticket for \d+ meetings?$/);
+    await expect(
+      page.getByRole('checkbox', { name: 'Attended Lunch talk: accessible forms' }),
+    ).not.toBeChecked();
+    await expect(page.locator('details.collapsible summary')).toHaveText(
+      'Declined (1) and cancelled (1)',
+    );
+    await expect(page.locator('.wizard-preview .ev-meeting').first()).toBeVisible();
+    await checkScreen(page);
+
+    // Untick one, choose a ticket for another.
+    const planning = page.getByRole('checkbox', { name: 'Attended Sprint planning' });
+    await planning.uncheck();
+    await expect(page.getByRole('combobox', { name: 'Ticket for Sprint planning' })).toHaveCount(0);
+    const review = page.getByRole('combobox', { name: 'Ticket for Design review: card list' });
+    await review.fill('NOPE-404');
+    await expect(page.getByText('No such ticket in Jira')).toBeVisible();
+    await review.fill('web-142');
+
+    // To step 3 and back: the answers are kept.
+    await page.getByRole('button', { name: 'General work', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(planning).not.toBeChecked();
+    await expect(review).toHaveValue('WEB-142');
+
+    // Tickets for the rest, then Next remembers them.
+    const tickets = page.locator('app-meetings-step .row-controls input.input');
+    for (const input of await tickets.all()) {
+      if ((await input.inputValue()) === '') await input.fill('GWP-100');
+    }
+    await expect(next).toBeEnabled();
+    await expect(page.locator('.nav-hint')).toHaveCount(0);
+    await next.click();
+    await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back' }).click();
+    const reviewRow = page.locator('app-meetings-step .row', { hasText: 'Design review' });
+    await expect(reviewRow.locator('.badge-success')).toHaveText('Remembered');
+    await checkScreen(page);
+  });
+
   test("a source that isn't connected doesn't block the wizard", async ({ page }) => {
     await useMocks(page);
     // A real Graph URL with no app registration: not signed in to Microsoft.

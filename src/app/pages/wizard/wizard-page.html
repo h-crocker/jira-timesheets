@@ -50,12 +50,14 @@
             />
           }
           @case (2) {
-            <div class="stack">
-              <div class="wizard-panel-head">
-                <h2>Which meetings did you go to?</h2>
-                <p>From your Outlook calendar. Tickets you choose are remembered for next time.</p>
-              </div>
-            </div>
+            <app-meetings-step
+              [view]="store.meetingStep()"
+              [options]="store.meetingTicketOptions()"
+              [loaded]="outlookLoaded()"
+              (attendedChange)="onAttended($event)"
+              (ticketChange)="onMeetingTicket($event)"
+              (rememberChange)="onRemember($event)"
+            />
           }
           @case (3) {
             <div class="stack">
@@ -106,9 +108,20 @@
           Back
         </button>
         @if (step() < 5) {
-          <button type="button" class="btn btn-primary" (click)="store.next()">
-            {{ nextLabel() }}
-          </button>
+          <div class="wizard-nav-next">
+            @if (nextBlocked(); as reason) {
+              <span class="nav-hint">{{ reason }}</span>
+            }
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="nextBlocked() !== null"
+              [attr.title]="nextBlocked()"
+              (click)="store.next()"
+            >
+              {{ nextLabel() }}
+            </button>
+          </div>
         } @else {
           <button type="button" class="btn btn-primary" disabled title="Nothing to save yet">
             Save changes
@@ -151,6 +164,9 @@
           [settings]="settings()"
           [today]="today()"
           [compact]="true"
+          [editable]="store.previewEditable()"
+          (itemChanged)="onItemChanged($event)"
+          (itemDeleteRequested)="onItemDelete($event)"
         />
       </div>
     </section>

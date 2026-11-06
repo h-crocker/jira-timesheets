@@ -131,4 +131,17 @@ describe('TicketInput', () => {
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
     expect(input.classList.contains('input-sm')).toBe(true);
   });
+
+  it('keeps the label for screen readers only when labelHidden is set', () => {
+    const fixture = TestBed.createComponent(TicketInput);
+    fixture.componentRef.setInput('label', 'Ticket for Daily stand-up');
+    fixture.detectChanges();
+    const label = fixture.nativeElement.querySelector('label') as HTMLLabelElement;
+    expect(label.classList.contains('visually-hidden')).toBe(false);
+
+    fixture.componentRef.setInput('labelHidden', true);
+    fixture.detectChanges();
+    expect(label.classList.contains('visually-hidden')).toBe(true);
+    expect(label.textContent?.trim()).toBe('Ticket for Daily stand-up');
+  });
 });

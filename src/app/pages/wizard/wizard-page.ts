@@ -3,8 +3,17 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Dialog } from '../../components/dialog/dialog';
 import { Icon } from '../../components/icon/icon';
+import {
+  MeetingsStep,
+  type MeetingAttendedChange,
+  type MeetingRememberChange,
+  type MeetingTicketChange,
+} from '../../components/meetings-step/meetings-step';
 import { TimeOffStep, type TimeOffChange } from '../../components/time-off-step/time-off-step';
-import { WeekCalendarComponent } from '../../components/week-calendar/week-calendar';
+import {
+  type CalendarItemChange,
+  WeekCalendarComponent,
+} from '../../components/week-calendar/week-calendar';
 import { formatWeekLabel } from '../../components/week-nav/week-label';
 import { WizardStepper } from '../../components/wizard-stepper/wizard-stepper';
 import { EVIDENCE_SOURCES, type EvidenceSource } from '../../services/evidence.service';
@@ -58,7 +67,7 @@ function weekFromKey(key: string | null): Date {
 /** The timesheet wizard for one week (D2): header, step panel and live preview. */
 @Component({
   selector: 'app-wizard-page',
-  imports: [Dialog, Icon, TimeOffStep, WeekCalendarComponent, WizardStepper],
+  imports: [Dialog, Icon, MeetingsStep, TimeOffStep, WeekCalendarComponent, WizardStepper],
   providers: [WizardStore],
   templateUrl: './wizard-page.html',
   styleUrl: './wizard-page.scss',
@@ -76,6 +85,16 @@ export class WizardPage {
 
   readonly step = this.store.step;
   readonly nextLabel = computed(() => NEXT_LABELS[this.step()] ?? '');
+
+  /** Why Next is disabled, or null: in step 2, meetings still needing a ticket. */
+  readonly nextBlocked = computed(() => {
+    if (this.step() !== 2) return null;
+    const missing = this.store.meetingStep().missing;
+    if (missing === 0) return null;
+    return `Choose a ticket for ${missing} ${missing === 1 ? 'meeting' : 'meetings'}`;
+  });
+
+  readonly outlookLoaded = computed(() => this.store.status().outlook.state === 'done');
 
   /** The loading checklist: shown while anything loads or has failed. */
   readonly checklist = computed(() => {
@@ -166,6 +185,26 @@ export class WizardPage {
 
   protected onLeaveComment(comment: LeaveComment): void {
     this.store.setLeaveComment(comment);
+  }
+
+  protected onAttended(change: MeetingAttendedChange): void {
+    this.store.setMeeting(change.id, { attended: change.attended });
+  }
+
+  protected onMeetingTicket(change: MeetingTicketChange): void {
+    this.store.setMeeting(change.id, { issueKey: change.issueKey });
+  }
+
+  protected onRemember(change: MeetingRememberChange): void {
+    this.store.setMeeting(change.id, { remember: change.remember });
+  }
+
+  protected onItemChanged(change: CalendarItemChange): void {
+    this.store.moveItem(change);
+  }
+
+  protected onItemDelete(id: string): void {
+    this.store.deleteItem(id);
   }
 
   protected retry(source: EvidenceSource): void {

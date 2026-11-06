@@ -131,14 +131,14 @@ Note: Timeline, classification, claims, spans and the estimate; all 12 worked ex
 
 Note: Wizard page, stepper, per-week draft, evidence loading with source statuses, step 1 time off with Outlook out-of-office suggestions; 593 tests green.
 
-## Phase 14: Step 2, Meetings · status: todo
+## Phase 14: Step 2, Meetings · status: done
 
-- [ ] 14.1 Meeting rows
-- [ ] 14.2 Meeting blocks
-- [ ] 14.3 The step
-- [ ] 14.4 Preview
+- [x] 14.1 Meeting rows
+- [x] 14.2 Meeting blocks
+- [x] 14.3 The step
+- [x] 14.4 Preview
 
-Note:
+Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket check and remembered tickets (D17); meetings editable in the preview; 625 tests green.
 
 ## Phase 15: Step 3, General work · status: todo
 
@@ -146,7 +146,7 @@ Note:
 - [ ] 15.2 Other work
 - [ ] 15.3 The step
 
-Note:
+Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket check and remembered tickets (D17); meetings editable in the preview; 625 tests green.
 
 ## Phase 16: Step 4, Ticket work · status: todo
 

@@ -9,7 +9,7 @@ export interface TicketOption {
   selector: 'app-ticket-input',
   template: `
     <div class="field">
-      <label [for]="id">{{ label() }}</label>
+      <label [for]="id" [class.visually-hidden]="labelHidden()">{{ label() }}</label>
       <input
         [id]="id"
         class="input"
@@ -37,6 +37,8 @@ export class TicketInput {
   readonly options = input<TicketOption[]>([]);
   readonly error = input<string | null>(null);
   readonly size = input<'md' | 'sm'>('md');
+  /** Keeps the label for screen readers only, where the row around the input names it. */
+  readonly labelHidden = input<boolean>(false);
   /** The value, upper-cased and trimmed. */
   readonly valueChange = output<string>();
 
