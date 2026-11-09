@@ -1,0 +1,133 @@
+<ng-template #changeRow let-row let-action="action">
+  <div class="change-row">
+    <input
+      type="checkbox"
+      [checked]="row.ticked"
+      [attr.aria-label]="action + ' ' + row.issueKey + ' ' + row.when"
+      (change)="onTick(row, $event)"
+    />
+    <div>
+      <div>
+        <span class="key">{{ row.issueKey }}</span> {{ row.when }}
+      </div>
+      <div class="row-meta">{{ row.meta }}</div>
+    </div>
+    <span class="row-time">{{ row.time }}</span>
+  </div>
+</ng-template>
+
+<div class="stack">
+  <div class="wizard-panel-head">
+    <h2>Review and save</h2>
+    <p>Drag or resize anything on the calendar. Only ticked changes are saved.</p>
+  </div>
+
+  <div class="stack">
+    <div class="group-title">Daily totals</div>
+    <table class="totals">
+      <thead>
+        <tr>
+          <th>Day</th>
+          <th>Status</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (day of view().days; track day.label) {
+          <tr>
+            <td>{{ day.label }}</td>
+            <td>
+              <span class="badge" [class]="badges[day.status]">{{ day.status }}</span>
+            </td>
+            <td>{{ day.total }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (checkCount() > 0) {
+    <div class="stack">
+      <div class="group-title">Checks ({{ checkCount() }})</div>
+      @if (view().leaveTicketMissing) {
+        <div class="check-item is-warning">
+          <app-icon name="alert" />
+          <span
+            >Set a leave ticket in settings to save leave
+            <button type="button" class="btn btn-sm" (click)="openSettings.emit()">
+              Open settings
+            </button></span
+          >
+        </div>
+      }
+      @for (check of view().checks; track $index) {
+        <div class="check-item" [class.is-warning]="check.level === 'warning'">
+          <app-icon [name]="check.level === 'warning' ? 'alert' : 'info'" />
+          <span>{{ check.message }}</span>
+        </div>
+      }
+    </div>
+  }
+
+  @if (view().added.length > 0) {
+    <div class="stack">
+      <div class="group-title">
+        <span>New worklogs ({{ view().added.length }})</span>
+        <label class="check all-check"
+          ><input
+            type="checkbox"
+            [checked]="view().allAddedTicked"
+            (change)="onAll($event)"
+          />All</label
+        >
+      </div>
+      <div>
+        @for (row of firstRows(); track row.id) {
+          <ng-container
+            [ngTemplateOutlet]="changeRow"
+            [ngTemplateOutletContext]="{ $implicit: row, action: 'Save' }"
+          />
+        }
+        @if (moreRows().length > 0) {
+          <details class="collapsible">
+            <summary>Show {{ moreRows().length }} more</summary>
+            @for (row of moreRows(); track row.id) {
+              <ng-container
+                [ngTemplateOutlet]="changeRow"
+                [ngTemplateOutletContext]="{ $implicit: row, action: 'Save' }"
+              />
+            }
+          </details>
+        }
+      </div>
+    </div>
+  }
+
+  @if (view().changed.length > 0) {
+    <div class="stack">
+      <div class="group-title">Changed ({{ view().changed.length }})</div>
+      <div>
+        @for (row of view().changed; track row.id) {
+          <ng-container
+            [ngTemplateOutlet]="changeRow"
+            [ngTemplateOutletContext]="{ $implicit: row, action: 'Save change to' }"
+          />
+        }
+      </div>
+    </div>
+  }
+
+  @if (view().deleted.length > 0) {
+    <div class="stack">
+      <div class="group-title">Deleted ({{ view().deleted.length }})</div>
+      <div>
+        @for (row of view().deleted; track row.id) {
+          <ng-container
+            [ngTemplateOutlet]="changeRow"
+            [ngTemplateOutletContext]="{ $implicit: row, action: 'Delete' }"
+          />
+        }
+      </div>
+    </div>
+  }
+</div>

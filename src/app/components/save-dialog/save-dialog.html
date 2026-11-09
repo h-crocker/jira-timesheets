@@ -1,0 +1,66 @@
+<app-dialog
+  [open]="open()"
+  heading="Saving to Jira"
+  size="sm"
+  [dismissable]="finished()"
+  (closed)="dismissed.emit()"
+>
+  <div dialog-body class="dialog-body">
+    <div class="stack">
+      <div class="save-bar">
+        <div class="save-figures" role="status">
+          @if (finished()) {
+            <span
+              ><strong>{{ outcome() }}</strong></span
+            >
+          } @else {
+            <span
+              ><strong>{{ progress().saved }}</strong> of {{ progress().total }} saved</span
+            >
+            <span>{{ progress().left }} left · {{ concurrency() }} at a time</span>
+          }
+        </div>
+        <div
+          class="progress"
+          [class.is-done]="finished() && allSaved()"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-label="Saved"
+          [attr.aria-valuemax]="progress().total"
+          [attr.aria-valuenow]="progress().saved"
+        >
+          <i [style.width.%]="percent()"></i>
+        </div>
+      </div>
+      @if (failures().length > 0) {
+        <div class="stack">
+          <div class="group-title">Not saved ({{ failures().length }})</div>
+          @for (failure of failures(); track failure.id) {
+            <div class="failure">
+              <span
+                ><span class="key">{{ failure.issueKey }}</span> {{ failure.when }} ·
+                {{ failure.message }}</span
+              >
+              <button
+                type="button"
+                class="btn btn-sm"
+                [disabled]="!finished()"
+                (click)="retry.emit(failure.id)"
+              >
+                Retry
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+  <div dialog-footer class="dialog-footer">
+    <button type="button" class="btn" [disabled]="finished()" (click)="cancelRemaining.emit()">
+      Cancel remaining
+    </button>
+    <button type="button" class="btn btn-primary" [disabled]="!finished()" (click)="done.emit()">
+      Back to week
+    </button>
+  </div>
+</app-dialog>

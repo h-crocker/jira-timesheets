@@ -53,7 +53,7 @@ export class JiraWriteError extends Error {
 }
 
 // D23: four at a time; a 429 is retried up to 3 times, a 5xx or network error once.
-const DEFAULT_CONCURRENCY = 4;
+export const DEFAULT_CONCURRENCY = 4;
 const RATE_LIMIT_RETRIES = 3;
 const SERVER_RETRY_MS = 1000;
 const REJECTED_CREDENTIALS = 'Jira rejected your credentials';
@@ -84,10 +84,18 @@ export async function saveChanges(
     concurrency?: number;
     signal?: AbortSignal;
     onProgress?: (p: SaveProgress) => void;
+    /** Each change as it finishes, so failures can be shown while the rest carries on. */
+    onResult?: (result: SaveResult) => void;
     sleep?: (ms: number) => Promise<void>;
   },
 ): Promise<SaveResult[]> {
-  const { concurrency = DEFAULT_CONCURRENCY, signal, onProgress, sleep = realSleep } = options;
+  const {
+    concurrency = DEFAULT_CONCURRENCY,
+    signal,
+    onProgress,
+    onResult,
+    sleep = realSleep,
+  } = options;
   const progress: SaveProgress = {
     total: changes.length,
     saved: 0,
@@ -102,6 +110,7 @@ export async function saveChanges(
     results.set(result.id, result);
     progress[result.status]++;
     onProgress?.({ ...progress });
+    onResult?.(result);
   };
 
   const attempt = async (change: WorklogChange): Promise<SaveResult> => {

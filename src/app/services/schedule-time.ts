@@ -1,10 +1,4 @@
-import {
-  type CalendarEvent,
-  type JiraWorklog,
-  LAST_WEEK_OF_MONTH,
-  type RecurringSchedule,
-  type UserSettings,
-} from '../models/domain';
+import type { UserSettings } from '../models/domain';
 
 /** The settings that decide a working day's hours and lunch break. */
 export type WorkdaySettings = Pick<UserSettings, 'startTime' | 'hoursPerDay' | 'lunchMinutes'>;
@@ -43,19 +37,8 @@ export function overlaps(a: Interval, b: Interval): boolean {
   return a.start < b.end && b.start < a.end;
 }
 
-export function sameMinute(a: Date, b: Date): boolean {
-  return Math.floor(a.getTime() / 60000) === Math.floor(b.getTime() / 60000);
-}
-
 export function durationSeconds(interval: Interval): number {
   return (interval.end.getTime() - interval.start.getTime()) / 1000;
-}
-
-export function worklogInterval(worklog: JiraWorklog): Interval {
-  return {
-    start: worklog.started,
-    end: new Date(worklog.started.getTime() + worklog.timeSpentSeconds * 1000),
-  };
 }
 
 /**
@@ -93,38 +76,6 @@ export function workIntervals(
 ): Interval[] {
   const lunch = lunchBreak(weekStart, weekday, settings);
   return freeGaps(daySlot(weekStart, weekday, settings), lunch === null ? [] : [lunch]);
-}
-
-/**
- * One weekday's free working time: the parts of its working hours that none of `occupied`
- * covers, from the start of the day, adding up to no more than the day's hours less everything
- * in `occupied` that starts that day. Time logged over lunch or outside working hours still
- * counts toward the day, so the day never adds up to more than its hours.
- */
-export function freeWorkTime(
-  weekStart: Date,
-  weekday: number,
-  settings: UserSettings,
-  occupied: Interval[],
-): Interval[] {
-  const day = addDays(weekStart, weekday - 1);
-  let left =
-    settings.hoursPerDay * 3600 -
-    occupied
-      .filter((interval) => startOfDay(interval.start).getTime() === startOfDay(day).getTime())
-      .reduce((sum, interval) => sum + durationSeconds(interval), 0);
-  const free: Interval[] = [];
-  for (const interval of workIntervals(weekStart, weekday, settings)) {
-    for (const gap of freeGaps(interval, occupied)) {
-      if (left <= 0) {
-        return free;
-      }
-      const seconds = Math.min(durationSeconds(gap), left);
-      free.push({ start: gap.start, end: new Date(gap.start.getTime() + seconds * 1000) });
-      left -= seconds;
-    }
-  }
-  return free;
 }
 
 /** The parts of `slot` that none of `occupied` covers, in order. */
@@ -166,107 +117,6 @@ export function parseDateKey(key: string): Date | null {
 /** The Monday of the week `date` falls in, at local midnight. */
 export function startOfWeek(date: Date): Date {
   return addDays(startOfDay(date), 1 - isoWeekday(date));
-}
-
-/**
- * Which of its weekday in the month `date` is: 1 for the first Monday, Tuesday, …, up to 5, and
- * `LAST_WEEK_OF_MONTH` when it is the last one; a fourth that is also the last counts as both.
- */
-function weekOfMonthMatches(date: Date, weekOfMonth: number): boolean {
-  if (weekOfMonth === LAST_WEEK_OF_MONTH) {
-    return addDays(date, 7).getMonth() !== date.getMonth();
-  }
-  return Math.ceil(date.getDate() / 7) === weekOfMonth;
-}
-
-/** Whether the schedule happens on `day`, which is one of its weekdays. */
-export function scheduleOccursOn(schedule: RecurringSchedule, day: Date): boolean {
-  switch (schedule.repeat ?? 'weekly') {
-    case 'weekly':
-      return true;
-    case 'fortnightly': {
-      const anchor = parseDateKey(schedule.anchorWeek ?? '');
-      if (anchor === null) {
-        return true;
-      }
-      const weeks = Math.round(
-        (startOfWeek(day).getTime() - startOfWeek(anchor).getTime()) / (7 * 24 * 3600 * 1000),
-      );
-      return weeks % 2 === 0;
-    }
-    case 'monthly':
-      return weekOfMonthMatches(day, schedule.weekOfMonth ?? 1);
-  }
-}
-
-/**
- * One event per enabled schedule and scheduled work day of the week it happens in: every week,
- * every other week from its anchor week, or on the given weekday of the month. Where two events
- * overlap, only one is kept: the longer, or of equally long ones the one whose schedule comes
- * later in the list. The other is neither logged nor counted against the week's time.
- */
-export function recurringEvents(weekStart: Date, settings: UserSettings): CalendarEvent[] {
-  const events: (CalendarEvent & { rank: number })[] = [];
-  settings.schedules.forEach((schedule, rank) => {
-    if (!schedule.enabled) {
-      return;
-    }
-    for (const weekday of schedule.weekdays) {
-      if (!settings.workDays.includes(weekday)) {
-        continue;
-      }
-      const day = addDays(weekStart, weekday - 1);
-      if (!scheduleOccursOn(schedule, day)) {
-        continue;
-      }
-      const start = timeOnDay(day, schedule.startTime);
-      events.push({
-        id: `${schedule.id}-weekday-${weekday}`,
-        issueKey: schedule.issueKey,
-        summary: schedule.summary,
-        start,
-        end: new Date(start.getTime() + schedule.durationSeconds * 1000),
-        timeSpentSeconds: schedule.durationSeconds,
-        source: 'recurring',
-        rank,
-      });
-    }
-  });
-
-  const kept: CalendarEvent[] = [];
-  for (const { rank: _rank, ...event } of [...events].sort(
-    (a, b) => b.timeSpentSeconds - a.timeSpentSeconds || b.rank - a.rank,
-  )) {
-    if (!kept.some((other) => overlaps(other, event))) {
-      kept.push(event);
-    }
-  }
-  return kept.sort((a, b) => a.start.getTime() - b.start.getTime());
-}
-
-/**
- * Splits recurring events into those some worklog already records (same issue, start minute and
- * duration) and those still to log. Each worklog records at most one event.
- */
-export function matchRecorded(
-  events: CalendarEvent[],
-  worklogs: JiraWorklog[],
-): { recorded: Set<string>; unrecorded: CalendarEvent[] } {
-  const recorded = new Set<string>();
-  const unrecorded = events.filter((event) => {
-    const record = worklogs.find(
-      (worklog) =>
-        !recorded.has(worklog.id) &&
-        worklog.issueKey === event.issueKey &&
-        sameMinute(worklog.started, event.start) &&
-        worklog.timeSpentSeconds === event.timeSpentSeconds,
-    );
-    if (record !== undefined) {
-      recorded.add(record.id);
-    }
-    return record === undefined;
-  });
-  return { recorded, unrecorded };
 }
 
 /** A week's key in settings and Jira properties: its Monday as a local yyyy-mm-dd date. */

@@ -59,9 +59,11 @@ Save on every change (debounced 300 ms). Header shows "Draft saved".
 `src/app/wizard/wizard-store.ts`: an injectable store provided by `WizardPage` holding the draft
 signal, loaded data and source statuses, and `computed` signals for each layer of the preview. Keep
 the logic in pure functions in `src/app/wizard/` (one per layer, each with a spec); the store only
-combines them. Item ids, unique per item (a meeting or burst trimmed into pieces gets one id per
-piece, numbered from 0 in time order): `wl:<worklogId>`, `leave:<date>:<n>`,
-`meeting:<eventId>:<n>`, `teams:<burstId>:<n>`, `other:<id>`, `pin:<id>`,
+combines them. Item ids, unique per item (a piece of leave or a meeting is numbered from 0 in time
+order; a burst piece is named by `<minutes>` from the burst's first working minute to the piece's
+start before other work is taken out, so it never renumbers; a burst piece or pinned block cut in
+two adds `~<minutes>` for its later parts): `wl:<worklogId>`, `leave:<date>:<n>`,
+`meeting:<eventId>:<n>`, `teams:<burstId>:<minutes>`, `other:<id>`, `pin:<id>`,
 `est:<issueKey>:<startISO>`. `overrides` are keyed by these item ids. The change id in step 5 is the
 item id (`wl:<worklogId>` for updates and deletions).
 

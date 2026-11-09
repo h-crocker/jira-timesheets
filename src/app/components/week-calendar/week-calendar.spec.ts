@@ -15,13 +15,9 @@ const SETTINGS: UserSettings = {
   hoursPerDay: 7.5,
   lunchMinutes: 60,
   workDays: [1, 2, 3, 4, 5],
-  allocations: [],
-  schedules: [],
-  spreadPrefixes: [],
-  weekAllocations: {},
   leaveIssueKey: 'LEAVE-1',
-  placeholderIssueKey: 'GEN-0',
   githubOrgs: [],
+  teamsIssueKey: '',
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
   meetingMappings: [],
@@ -177,6 +173,58 @@ describe('WeekCalendarComponent', () => {
   });
 
   describe('keyboard', () => {
+    describe('keeping the focus on a changed item', () => {
+      function focused(fixture: ReturnType<typeof create>, id: string): HTMLElement {
+        const el = fixture.nativeElement.querySelector(`[data-item-id="${id}"]`) as HTMLElement;
+        document.body.appendChild(fixture.nativeElement);
+        el.focus();
+        return el;
+      }
+
+      const press = (el: HTMLElement, key: string) =>
+        el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+      const active = () => document.activeElement?.getAttribute('data-item-id');
+
+      it('follows an item the keyboard moved to another day', () => {
+        const original = item('a', 0, 9 * 60, 10 * 60, { editable: true });
+        const fixture = create([original], true);
+        press(focused(fixture, 'a'), 'ArrowRight');
+        fixture.componentRef.setInput('items', [item('a', 1, 9 * 60, 10 * 60, { editable: true })]);
+        fixture.detectChanges();
+        const column = fixture.nativeElement.querySelectorAll('[data-testid="day-column"]')[1];
+        expect(column.contains(document.activeElement)).toBe(true);
+        expect(active()).toBe('a');
+      });
+
+      it('finds an item that came back with a new id, by its ticket and times', () => {
+        const fixture = create([item('est:a', 0, 9 * 60, 10 * 60, { editable: true })], true);
+        press(focused(fixture, 'est:a'), 'ArrowDown');
+        fixture.componentRef.setInput('items', [
+          item('pin:p1', 0, 9 * 60 + 15, 10 * 60 + 15, { editable: true }),
+          // The time left behind is refilled by the estimate, under the old id.
+          item('est:a', 0, 9 * 60, 9 * 60 + 15, { editable: true }),
+        ]);
+        fixture.detectChanges();
+        expect(active()).toBe('pin:p1');
+      });
+
+      it('only takes the focus back once', () => {
+        const fixture = create([item('a', 0, 9 * 60, 10 * 60, { editable: true })], true);
+        press(focused(fixture, 'a'), 'ArrowDown');
+        const moved = item('a', 0, 9 * 60 + 15, 10 * 60 + 15, { editable: true });
+        fixture.componentRef.setInput('items', [moved]);
+        fixture.detectChanges();
+        const other = document.createElement('input');
+        document.body.appendChild(other);
+        other.focus();
+        fixture.componentRef.setInput('items', [{ ...moved }]);
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(other);
+        other.remove();
+      });
+    });
+
     function press(fixture: ReturnType<typeof create>, key: string, shiftKey = false, index = 0) {
       const element = fixture.nativeElement.querySelectorAll('[data-testid="cal-event"]')[index];
       element.focus();

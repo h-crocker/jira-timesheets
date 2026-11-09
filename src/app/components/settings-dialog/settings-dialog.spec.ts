@@ -14,13 +14,9 @@ const SETTINGS: UserSettings = {
   hoursPerDay: 7.5,
   lunchMinutes: 60,
   workDays: [1, 2, 3, 4, 5],
-  allocations: [],
-  schedules: [],
-  spreadPrefixes: ['MT'],
-  weekAllocations: {},
   leaveIssueKey: 'LEAVE-1',
-  placeholderIssueKey: '',
   githubOrgs: [],
+  teamsIssueKey: '',
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
   meetingMappings: [],
@@ -167,6 +163,30 @@ describe('SettingsDialog', () => {
     expect(saved!.settings.lunchMinutes).toBe(60);
     expect(saved!.jira).toEqual(CREDENTIALS);
     expect(saved!.github).toEqual(GITHUB);
+  });
+
+  it('edits the Teams chats ticket, shown before the general work ticket', () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const fields = Array.from(root.querySelectorAll('#s-tickets .ticket-field'));
+    expect(fields.map((field) => field.querySelector('label')?.textContent)).toEqual([
+      'Leave ticket',
+      'Teams chats ticket',
+      'General work ticket',
+    ]);
+    expect(fields[1].querySelector('.field-hint')?.textContent).toBe(
+      'Used for Teams chats you log in step 3.',
+    );
+
+    const input = fields[1].querySelector('input') as HTMLInputElement;
+    input.value = 'CHAT-1';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    (root.querySelector('button.btn-primary') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.saved!.settings.teamsIssueKey).toBe('CHAT-1');
   });
 
   it('Forget removes a mapping from the local copy', () => {

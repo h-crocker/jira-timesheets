@@ -68,6 +68,11 @@ export class WeekCache {
     }
   }
 
+  /** Forgets a week, so the next load reads Jira before showing it (after saving). */
+  forget(weekStart: Date): void {
+    this.cache.delete(weekKey(weekStart));
+  }
+
   /** Clears the error and reloads the current week. */
   async retry(jira: JiraIntegrationService, credentials: JiraCredentials | null): Promise<void> {
     const key = this.weekKey();

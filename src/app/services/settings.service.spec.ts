@@ -1,5 +1,4 @@
 import { SettingsService } from './settings.service';
-import type { PercentageAllocation, RecurringSchedule } from '../models/domain';
 
 const SETTINGS_KEY = 'jira-timesheets:settings';
 const CREDENTIALS_KEY = 'jira-timesheets:credentials';
@@ -9,25 +8,14 @@ const DEFAULTS = {
   hoursPerDay: 7.5,
   lunchMinutes: 60,
   workDays: [1, 2, 3, 4, 5],
-  allocations: [],
-  schedules: [],
-  spreadPrefixes: ['MT'],
-  weekAllocations: {},
   leaveIssueKey: '',
-  placeholderIssueKey: '',
   githubOrgs: [],
+  teamsIssueKey: '',
   generalIssueKey: '',
   testerFieldName: 'Tester',
   meetingMappings: [],
   microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
   theme: 'system',
-};
-
-const ALLOCATION: PercentageAllocation = {
-  id: 'activity-GWP-1',
-  issueKey: 'GWP-1',
-  summary: 'Work',
-  percentage: 100,
 };
 
 describe('SettingsService', () => {
@@ -116,59 +104,6 @@ describe('SettingsService', () => {
     expect(stored.workDays).toEqual([1, 2, 3]);
   });
 
-  it('allocation mutators update the signal and localStorage', () => {
-    const service = new SettingsService();
-    const allocation: PercentageAllocation = {
-      id: 'a1',
-      issueKey: 'GWP-1',
-      summary: 'Allocation one',
-      percentage: 50,
-    };
-
-    service.addAllocation(allocation);
-    expect(service.settings().allocations).toEqual([allocation]);
-
-    service.updateAllocation({ ...allocation, percentage: 30 });
-    expect(service.settings().allocations).toEqual([{ ...allocation, percentage: 30 }]);
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '').allocations[0].percentage).toBe(30);
-
-    service.setAllocations([]);
-    expect(service.settings().allocations).toEqual([]);
-
-    service.addAllocation(allocation);
-    service.removeAllocation('a1');
-    expect(service.settings().allocations).toEqual([]);
-
-    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '');
-    expect(stored.allocations).toEqual([]);
-  });
-
-  it('schedule mutators update the signal and localStorage', () => {
-    const service = new SettingsService();
-    const schedule: RecurringSchedule = {
-      id: 's1',
-      issueKey: 'GWP-2',
-      summary: 'Standup',
-      weekdays: [1, 3],
-      startTime: '09:00',
-      durationSeconds: 1800,
-      enabled: true,
-    };
-
-    service.addSchedule(schedule);
-    expect(service.settings().schedules).toEqual([schedule]);
-
-    service.setSchedules([]);
-    expect(service.settings().schedules).toEqual([]);
-
-    service.addSchedule(schedule);
-    service.removeSchedule('s1');
-    expect(service.settings().schedules).toEqual([]);
-
-    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '');
-    expect(stored.schedules).toEqual([]);
-  });
-
   it('setCredentials persists and clearCredentials removes', () => {
     const service = new SettingsService();
     const credentials = {
@@ -193,39 +128,13 @@ describe('SettingsService', () => {
         leaveIssueKey: 'HR-1',
         placeholderIssueKey: 42,
         githubOrgs: ['acme', 7],
-        weekAllocations: { '2026-09-28': [ALLOCATION], '2026-10-05': 'nope' },
       }),
     );
     expect(new SettingsService().settings()).toEqual({
       ...DEFAULTS,
       leaveIssueKey: 'HR-1',
       githubOrgs: ['acme'],
-      weekAllocations: { '2026-09-28': [ALLOCATION] },
     });
-  });
-
-  it('loads the scattered ticket prefixes, keeping MT when they were never saved', () => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ spreadPrefixes: ['OPS', 7, 'MT-'] }));
-    expect(new SettingsService().settings().spreadPrefixes).toEqual(['OPS', 'MT-']);
-
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ spreadPrefixes: [] }));
-    expect(new SettingsService().settings().spreadPrefixes).toEqual([]);
-
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ startTime: '08:00' }));
-    expect(new SettingsService().settings().spreadPrefixes).toEqual(['MT']);
-  });
-
-  it("sets and clears one week's allocations, leaving the others", () => {
-    const service = new SettingsService();
-    service.setWeekAllocations('2026-09-28', [ALLOCATION]);
-    service.setWeekAllocations('2026-10-05', []);
-    service.clearWeekAllocations('2026-10-05');
-
-    expect(service.settings().weekAllocations).toEqual({ '2026-09-28': [ALLOCATION] });
-    expect(new SettingsService().settings().weekAllocations).toEqual({
-      '2026-09-28': [ALLOCATION],
-    });
-    expect(service.settings().allocations).toEqual([]);
   });
 
   it('keeps the GitHub token apart from the Jira credentials', () => {
@@ -247,12 +156,20 @@ describe('SettingsService', () => {
   it('loads old settings with only a placeholder ticket, keeping it as the general ticket', () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ placeholderIssueKey: 'GEN-1' }));
     const settings = new SettingsService().settings();
-    expect(settings.placeholderIssueKey).toBe('GEN-1');
     expect(settings.generalIssueKey).toBe('GEN-1');
     expect(settings.testerFieldName).toBe('Tester');
     expect(settings.meetingMappings).toEqual([]);
     expect(settings.microsoft).toEqual(DEFAULTS.microsoft);
     expect(settings.theme).toBe('system');
+  });
+
+  it('loads saved settings with no Teams chats ticket, and keeps one that is saved', () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ generalIssueKey: 'GEN-1' }));
+    expect(new SettingsService().settings().teamsIssueKey).toBe('');
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ teamsIssueKey: 'CHAT-1' }));
+    expect(new SettingsService().settings().teamsIssueKey).toBe('CHAT-1');
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ teamsIssueKey: 42 }));
+    expect(new SettingsService().settings().teamsIssueKey).toBe('');
   });
 
   it('prefers the general ticket over the placeholder when both are saved', () => {
@@ -346,9 +263,15 @@ describe('SettingsService', () => {
       githubOrgs: ['acme'],
     };
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(old));
+    // The old planner's fields are no longer settings, so they are ignored (D27).
     expect(new SettingsService().settings()).toEqual({
       ...DEFAULTS,
-      ...old,
+      startTime: '08:30',
+      hoursPerDay: 8,
+      lunchMinutes: 45,
+      workDays: [1, 2, 3, 4, 5],
+      leaveIssueKey: 'HR-1',
+      githubOrgs: ['acme'],
       generalIssueKey: 'GEN-1',
     });
   });

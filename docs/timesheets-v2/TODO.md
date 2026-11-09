@@ -148,33 +148,33 @@ Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket ch
 
 Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket check and remembered tickets (D17); meetings editable in the preview; 625 tests green.
 
-## Phase 16: Step 4, Ticket work · status: todo
+## Phase 16: Step 4, Ticket work · status: done
 
-- [ ] 16.1 Estimate input
-- [ ] 16.2 Ticket cards
-- [ ] 16.3 The step
-- [ ] 16.4 Editing in the preview
+- [x] 16.1 Estimate input
+- [x] 16.2 Ticket cards
+- [x] 16.3 The step
+- [x] 16.4 Editing in the preview
 
 Note: Teams bursts (D19, no message text, D7) and other work by form or by drawing; general items editable in the preview; 676 tests green.
 
-## Phase 17: Step 5, Review and save · status: todo
+## Phase 17: Step 5, Review and save · status: done
 
-- [ ] 17.1 Changes
-- [ ] 17.2 Week checks
-- [ ] 17.3 The step
-- [ ] 17.4 Saving
+- [x] 17.1 Changes
+- [x] 17.2 Week checks
+- [x] 17.3 The step
+- [x] 17.4 Saving
 
-Note:
+Note: Ticket cards, estimate in the preview, exclude/link/pin/clear; every free slot accounted for.
 
-## Phase 18: Remove the old app and update the docs · status: todo
+## Phase 18: Remove the old app and update the docs · status: done
 
-- [ ] 18.1 Delete the old planner and UI
-- [ ] 18.2 Old settings fields
-- [ ] 18.3 Style lint list empty
-- [ ] 18.4 README
-- [ ] 18.5 Old plan docs
+- [x] 18.1 Delete the old planner and UI
+- [x] 18.2 Old settings fields
+- [x] 18.3 Style lint list empty
+- [x] 18.4 README
+- [x] 18.5 Old plan docs
 
-Note:
+Note: Old planner and UI removed, old settings fields dropped (old saved settings still load), README rewritten; dumb-components spec kept as the v2 guard.
 
 ## Phase 19: End-to-end flow and polish · status: todo
 
@@ -183,4 +183,4 @@ Note:
 - [ ] 19.3 Every screen, every size
 - [ ] 19.4 Fix what fails
 
-Note:
+Note: Changes list, week checks, save dialog with progress and retry; save blocked without a leave ticket (D20); nothing with an empty ticket is ever sent.

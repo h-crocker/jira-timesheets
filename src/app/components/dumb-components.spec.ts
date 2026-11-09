@@ -3,9 +3,6 @@ import { join } from 'node:path';
 
 describe('display components', () => {
   const dirs = [
-    'week-selector',
-    'calendar-grid',
-    'settings-panel',
     'week-nav',
     'week-summary',
     'segmented',
@@ -15,6 +12,9 @@ describe('display components', () => {
     'meetings-step',
     'work-form',
     'general-work-step',
+    'ticket-work-step',
+    'review-step',
+    'save-dialog',
   ];
 
   for (const dir of dirs) {

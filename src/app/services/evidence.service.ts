@@ -38,6 +38,8 @@ export interface WeekEvidence {
   githubEvidence: Evidence[];
   /** Pull requests that name no ticket Jira knows. */
   unlinkedPulls: PullRequestActivity[];
+  /** The titles of every pull request read, by "owner/repo#123", for worklog comments (D24). */
+  pullTitles: ReadonlyMap<string, string>;
   /** Outlook events in the week. */
   events: CalendarEventInfo[];
   /** Teams messages you sent over the timeline. */
@@ -60,6 +62,7 @@ function emptyEvidence(): WeekEvidence {
     inProgress: [],
     githubEvidence: [],
     unlinkedPulls: [],
+    pullTitles: new Map(),
     events: [],
     messages: [],
     messageKeys: new Set(),
@@ -95,10 +98,13 @@ export class EvidenceService {
     return state.asReadonly();
   }
 
-  /** Reads everything for the week again. */
-  reload(weekStart: Date): Promise<void> {
+  /**
+   * Reads everything for the week again. `worklogTickets` are read for worklogs even if Jira's
+   * search doesn't list them yet, as it may not just after a save.
+   */
+  reload(weekStart: Date, worklogTickets: string[] = []): Promise<void> {
     this.week(weekStart);
-    return this.loadAll(weekStart);
+    return this.loadAll(weekStart, worklogTickets);
   }
 
   /** Reads one source for the week again. */
@@ -116,16 +122,16 @@ export class EvidenceService {
     }
   }
 
-  private async loadAll(weekStart: Date): Promise<void> {
+  private async loadAll(weekStart: Date, worklogTickets: string[] = []): Promise<void> {
     await Promise.all([
-      this.loadJira(weekStart),
+      this.loadJira(weekStart, worklogTickets),
       this.loadGithub(weekStart),
       this.loadOutlook(weekStart),
       this.loadTeams(weekStart),
     ]);
   }
 
-  private async loadJira(weekStart: Date): Promise<void> {
+  private async loadJira(weekStart: Date, worklogTickets: string[] = []): Promise<void> {
     if (this.settingsService.credentials() === null) {
       this.update(weekStart, { worklogs: [] }, 'jira', { state: 'not-connected' });
       return;
@@ -133,7 +139,7 @@ export class EvidenceService {
     await this.run(weekStart, 'jira', async (current) => {
       const { from, to } = timeline(weekStart);
       const worklogsRead = this.jira
-        .fetchMyWorklogs(weekStart, addDays(weekStart, 7))
+        .fetchMyWorklogs(weekStart, addDays(weekStart, 7), worklogTickets)
         .then(async (worklogs) => {
           // The preview shows the week's worklogs as soon as they arrive.
           if (current()) this.update(weekStart, { worklogs });
@@ -161,7 +167,8 @@ export class EvidenceService {
       const pulls = await this.github.fetchMyPullRequestActivity(from, to);
       const valid = await this.knownKeys(pulls.flatMap((pull) => candidateIssueKeys(pull)));
       const { evidence, unlinked } = evidenceFromGithub(pulls, (key) => valid.has(key));
-      return { githubEvidence: evidence, unlinkedPulls: unlinked };
+      const pullTitles = new Map(pulls.map((pull) => [`${pull.repo}#${pull.number}`, pull.title]));
+      return { githubEvidence: evidence, unlinkedPulls: unlinked, pullTitles };
     });
   }
 

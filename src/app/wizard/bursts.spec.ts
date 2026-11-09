@@ -138,6 +138,13 @@ describe('burstRows', () => {
     expect(row.meta).toBe('1 message in 1 chat, no ticket mentioned');
   });
 
+  it('uses the ticket it is given as the default, and your answer over it', () => {
+    const burst = free();
+    expect(burstRows([burst], {}, 'CHAT-1')[0].issueKey).toBe('CHAT-1');
+    const answers = { [burst.id]: { include: false, issueKey: 'OPS-12' } };
+    expect(burstRows([burst], answers, 'CHAT-1')[0].issueKey).toBe('OPS-12');
+  });
+
   it('takes your answer', () => {
     const [row] = burstRows([free()], { 'b-1': { include: true, issueKey: 'OPS-12' } }, 'GEN-1');
     expect(row.ticked).toBe(true);
@@ -188,8 +195,184 @@ describe('burstBlocks', () => {
     );
     const rows = burstRows(all, { 'b-1': { include: true, issueKey: 'GEN-1' } }, 'GEN-1');
     const blocks = burstBlocks(rows);
-    expect(blocks.map((b) => b.id)).toEqual(['teams:b-1:0', 'teams:b-1:1']);
+    expect(blocks.map((b) => b.id)).toEqual(['teams:b-1:0', 'teams:b-1:45']);
     expect(times(blocks)).toEqual(['13:45–14:00', '14:30–14:45']);
     expect(blocks.every((b) => b.comment === 'Teams chats' && b.issueKey === 'GEN-1')).toBe(true);
+  });
+});
+
+describe('bursts next to each other', () => {
+  beforeEach(() => (nextId = 1));
+
+  it('leaves the shared quarter hour with the earlier burst', () => {
+    const [first, second] = bursts([msg(at(5, 9, 56)), msg(at(5, 10, 17))]);
+    expect(times(first.pieces)).toEqual(['09:45–10:15']);
+    expect(times(second.span)).toEqual(['10:00–10:30']);
+    expect(times(second.pieces)).toEqual(['10:15–10:30']);
+  });
+
+  it('disables a burst left with less than 15 minutes', () => {
+    // 10:11 runs to 10:30; 10:32 is 10:15–10:45, of which only 10:30–10:45 is its own.
+    const [, second] = bursts(
+      [msg(at(5, 10, 11)), msg(at(5, 10, 32))],
+      [{ start: at(5, 10, 30), end: at(5, 10, 45) }],
+    );
+    expect(second.pieces).toEqual([]);
+    expect(second.overlapsLogged).toBe(true);
+  });
+});
+
+describe('moved and trimmed burst pieces', () => {
+  beforeEach(() => (nextId = 1));
+
+  const yes = { 'b-1': { include: true, issueKey: 'GEN-1' } };
+  const range = (a: Date, b: Date) => ({ start: a.toISOString(), end: b.toISOString() });
+  const onThu = (from: [number, number], to: [number, number]): Interval => ({
+    start: at(5, ...from),
+    end: at(5, ...to),
+  });
+  const blocksOf = (rows: ReturnType<typeof burstRows>) =>
+    burstBlocks(rows).map((b) => [b.id, `${hhmm(b.start)}–${hhmm(b.end)}`]);
+
+  it('keeps a moved piece when other work fills the slot it left', () => {
+    const rows = burstRows(bursts([msg(at(5, 14, 2)), msg(at(5, 14, 11))]), yes, 'GEN-1', {
+      overrides: { 'teams:b-1:0': range(at(5, 15), at(5, 15, 45)) },
+      taken: [],
+      otherWork: [onThu([13, 45], [14, 30])],
+    });
+    expect(rows[0].ticked).toBe(true);
+    expect(rows[0].overlapsLogged).toBe(false);
+    expect(blocksOf(rows)).toEqual([['teams:b-1:0', '15:00–15:45']]);
+  });
+
+  it('does not renumber pieces when other work splits or removes an earlier one', () => {
+    const all = bursts(
+      [msg(at(5, 13, 50)), msg(at(5, 14, 5)), msg(at(5, 14, 20)), msg(at(5, 14, 40))],
+      [onThu([14, 0], [14, 30])],
+    );
+    const placed = burstRows(all, yes, 'GEN-1', {
+      overrides: { 'teams:b-1:45': range(at(5, 16), at(5, 16, 15)) },
+      taken: [],
+      otherWork: [onThu([13, 45], [14, 0])],
+    });
+    expect(blocksOf(placed)).toEqual([['teams:b-1:45', '16:00–16:15']]);
+  });
+
+  it('trims a moved piece around other work and earlier layers, keeping stable part ids', () => {
+    const rows = burstRows(bursts([msg(at(5, 14, 2)), msg(at(5, 14, 11))]), yes, 'GEN-1', {
+      overrides: { 'teams:b-1:0': range(at(5, 15), at(5, 16)) },
+      taken: [onThu([15, 15], [15, 30])],
+      otherWork: [onThu([15, 45], [16, 0])],
+    });
+    expect(blocksOf(rows)).toEqual([
+      ['teams:b-1:0', '15:00–15:15'],
+      ['teams:b-1:0~30', '15:30–15:45'],
+    ]);
+  });
+
+  it('drops a moved piece with nothing left, and disables the burst', () => {
+    const rows = burstRows(bursts([msg(at(5, 14, 2)), msg(at(5, 14, 11))]), yes, 'GEN-1', {
+      overrides: { 'teams:b-1:0': range(at(5, 15), at(5, 15, 30)) },
+      taken: [],
+      otherWork: [onThu([15, 0], [15, 30])],
+    });
+    expect(blocksOf(rows)).toEqual([]);
+    expect(rows[0].ticked).toBe(false);
+  });
+
+  it('keeps a piece that has not moved clear of one that has', () => {
+    const both = {
+      'b-1': { include: true, issueKey: 'GEN-1' },
+      'b-2': { include: true, issueKey: 'GEN-1' },
+    };
+    const rows = burstRows(bursts([msg(at(5, 14, 2)), msg(at(5, 14, 40))]), both, 'GEN-1', {
+      overrides: { 'teams:b-2:0': range(at(5, 14), at(5, 14, 15)) },
+      taken: [],
+      otherWork: [],
+    });
+    expect(blocksOf(rows)).toEqual([
+      ['teams:b-1:0', '13:45–14:00'],
+      ['teams:b-2:0', '14:00–14:15'],
+    ]);
+  });
+
+  it('does not bring a moved piece back when a meeting later covers the start of its slot', () => {
+    // 13:45–14:30 moved, then a meeting takes 13:45–14:00: what is left of the slot stays empty.
+    const rows = burstRows(
+      bursts([msg(at(5, 14, 2)), msg(at(5, 14, 11))], [onThu([13, 45], [14, 0])]),
+      yes,
+      'GEN-1',
+      { overrides: { 'teams:b-1:0': range(at(5, 15), at(5, 15, 45)) }, taken: [], otherWork: [] },
+    );
+    expect(blocksOf(rows)).toEqual([['teams:b-1:0', '15:00–15:45']]);
+  });
+
+  it('keeps a later piece when the moved one is covered entirely', () => {
+    const rows = burstRows(
+      bursts(
+        [msg(at(5, 13, 50)), msg(at(5, 14, 5)), msg(at(5, 14, 20)), msg(at(5, 14, 40))],
+        [onThu([13, 45], [14, 0]), onThu([14, 0], [14, 30])],
+      ),
+      yes,
+      'GEN-1',
+      { overrides: { 'teams:b-1:0': range(at(5, 15), at(5, 15, 15)) }, taken: [], otherWork: [] },
+    );
+    expect(blocksOf(rows)).toEqual([
+      ['teams:b-1:45', '14:30–14:45'],
+      ['teams:b-1:0', '15:00–15:15'],
+    ]);
+  });
+
+  it('ignores an override from an old draft numbered by position', () => {
+    const rows = burstRows(bursts([msg(at(5, 14, 2)), msg(at(5, 14, 11))]), yes, 'GEN-1', {
+      overrides: { 'teams:b-1:1': range(at(5, 16), at(5, 16, 30)) },
+      taken: [],
+      otherWork: [],
+    });
+    expect(blocksOf(rows)).toEqual([['teams:b-1:0', '13:45–14:30']]);
+  });
+});
+
+describe('burst pieces sharing time', () => {
+  beforeEach(() => (nextId = 1));
+
+  const yes = { 'b-1': { include: true, issueKey: 'GEN-1' } };
+  const range = (a: Date, b: Date) => ({ start: a.toISOString(), end: b.toISOString() });
+  const two = () => bursts([msg(at(5, 14, 2)), msg(at(5, 14, 11))]);
+
+  it('trims a moved piece around another moved piece of the same burst', () => {
+    const rows = burstRows(two(), yes, 'GEN-1', {
+      overrides: {
+        'teams:b-1:0': range(at(5, 15), at(5, 15, 30)),
+        'teams:b-1:15': range(at(5, 15, 15), at(5, 15, 45)),
+      },
+      taken: [],
+      otherWork: [],
+    });
+    expect(burstBlocks(rows).map((b) => [b.id, `${hhmm(b.start)}–${hhmm(b.end)}`])).toEqual([
+      ['teams:b-1:0', '15:00–15:30'],
+      ['teams:b-1:15', '15:30–15:45'],
+    ]);
+  });
+
+  it('gives every piece its own id when a split part meets a moved part', () => {
+    const rows = burstRows(two(), yes, 'GEN-1', {
+      overrides: {
+        'teams:b-1:0': range(at(5, 15), at(5, 16)),
+        'teams:b-1:0~30': range(at(5, 16), at(5, 16, 15)),
+      },
+      taken: [{ start: at(5, 15, 15), end: at(5, 15, 30) }],
+      otherWork: [],
+    });
+    const ids = burstBlocks(rows).map((b) => b.id);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('lets a later burst have the time an unticked earlier one would have kept', () => {
+    const messages = [msg(at(5, 9, 56)), msg(at(5, 10, 17))];
+    const included = (id: string) => id !== 'b-1';
+    const [, second] = buildBursts(messages, isValid, [], SETTINGS, WEEK, included);
+    expect(times(second.pieces)).toEqual(['10:00–10:30']);
   });
 });

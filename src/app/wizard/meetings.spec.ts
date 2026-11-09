@@ -70,6 +70,16 @@ function row(id: string, start: Date, end: Date, extra: Partial<MeetingRow> = {}
 }
 
 describe('buildMeetingRows', () => {
+  it('leaves out events shown as out of office (D16)', () => {
+    const result = rows([
+      event('a', at(4, 9), at(4, 10)),
+      event('away', at(4, 13), at(4, 17), { showAs: 'oof', response: 'organizer' }),
+      event('gone', at(5, 13), at(5, 17), { showAs: 'oof', response: 'declined' }),
+    ]);
+    expect(result.days.flatMap((day) => day.rows).map((row) => row.id)).toEqual(['a']);
+    expect(result.declined).toEqual([]);
+  });
+
   it('ticks accepted meetings and ones you organise, not tentative or unanswered ones', () => {
     const result = rows([
       event('a', at(4, 9), at(4, 10), { response: 'accepted' }),

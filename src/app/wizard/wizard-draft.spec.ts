@@ -54,6 +54,21 @@ describe('wizard draft', () => {
     expect(loadDraft(WEEK)).toEqual(freshDraft(WEEK));
   });
 
+  it('loads a version 1 draft from before saved existed, with nothing saved', () => {
+    const { saved: _saved, ...older } = freshDraft(WEEK);
+    localStorage.setItem(draftStorageKey(WEEK), JSON.stringify({ ...older, step: 4 }));
+    expect(loadDraft(WEEK).step).toBe(4);
+    expect(loadDraft(WEEK).saved).toEqual([]);
+  });
+
+  it('gives a fresh draft when saved is not a list', () => {
+    localStorage.setItem(
+      draftStorageKey(WEEK),
+      JSON.stringify({ ...freshDraft(WEEK), step: 4, saved: 'x' }),
+    );
+    expect(loadDraft(WEEK).step).toBe(1);
+  });
+
   it('clears a week without touching others', () => {
     saveDraft(freshDraft(WEEK));
     saveDraft(freshDraft('2026-11-09'));

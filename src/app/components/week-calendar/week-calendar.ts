@@ -1,4 +1,14 @@
-import { Component, OnDestroy, computed, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import type { UserSettings } from '../../models/domain';
 import { isoWeekday, lunchBreak, timeOnDay } from '../../services/schedule-time';
 import {
@@ -128,6 +138,33 @@ export class WeekCalendarComponent implements OnDestroy {
 
   /** What the aria-live region announces after a keyboard change. */
   readonly announcement = signal('');
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /**
+   * The item last changed with the keyboard, to keep the focus on it once the parent has
+   * applied the change: the item may move to another column, or come back with a new id (an
+   * estimate block becomes a pinned one), so it is found by ticket and times, else by id. Its
+   * old id can't come first: the estimate may refill the time left behind under that same id.
+   */
+  private readonly keyboardChanged = signal<CalendarItem | null>(null);
+
+  protected readonly keepFocus = afterRenderEffect(() => {
+    const changed = this.keyboardChanged();
+    const items = this.items();
+    if (changed === null) return;
+    const same = (item: CalendarItem) =>
+      item.issueKey === changed.issueKey &&
+      item.start.getTime() === changed.start.getTime() &&
+      item.end.getTime() === changed.end.getTime();
+    // Once only: later changes (typing elsewhere) mustn't pull the focus back.
+    this.keyboardChanged.set(null);
+    const target = items.find(same) ?? items.find((item) => item.id === changed.id);
+    if (target === undefined) return;
+    const el = this.host.nativeElement.querySelector<HTMLElement>(
+      `[data-item-id="${CSS.escape(target.id)}"]`,
+    );
+    if (el !== null && el !== document.activeElement) el.focus();
+  });
   readonly dayColumns = computed<DayColumn[]>(() => this.buildColumns());
   readonly hourLabels = computed(() => {
     const { from, to } = this.hours();
@@ -348,6 +385,7 @@ export class WeekCalendarComponent implements OnDestroy {
   }
 
   private changeItem(changed: CalendarItem, verb: 'moved to' | 'resized to'): void {
+    this.keyboardChanged.set(changed);
     const when = `${formatTimeOfDay(minutesOf(changed.start))}–${formatTimeOfDay(minutesOf(changed.end))}`;
     this.itemChanged.emit({ id: changed.id, start: changed.start, end: changed.end });
     this.announcement.set(`${changed.issueKey} ${verb} ${weekdayName(changed.start)} ${when}`);

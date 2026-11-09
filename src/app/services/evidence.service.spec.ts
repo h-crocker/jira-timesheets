@@ -98,6 +98,13 @@ describe('EvidenceService', () => {
     expect(graph.fetchEvents).toHaveBeenCalledWith(WEEK, new Date(2026, 10, 9));
   });
 
+  it('keeps the title of every pull request for worklog comments', async () => {
+    const { service } = setup({});
+    const week = service.week(WEEK);
+    await settle();
+    expect([...week().pullTitles]).toEqual([['acme/web#212', 'WEB-142 Card list skeleton']]);
+  });
+
   it('checks the keys Teams messages name against Jira', async () => {
     const { service, graph, jira } = setup({});
     const messages = [
@@ -123,6 +130,14 @@ describe('EvidenceService', () => {
 
     await service.reload(WEEK);
     expect(jira.fetchMyWorklogs).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the given tickets too on a reload, for worklogs search has not caught up with', async () => {
+    const { service, jira } = setup({});
+    service.week(WEEK);
+    await settle();
+    await service.reload(WEEK, ['WEB-142']);
+    expect(jira.fetchMyWorklogs.mock.lastCall?.[2]).toEqual(['WEB-142']);
   });
 
   it('marks sources that are not set up as not connected', async () => {

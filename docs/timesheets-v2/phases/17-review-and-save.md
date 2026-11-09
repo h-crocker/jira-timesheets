@@ -31,8 +31,10 @@ messages exactly:
 | Day total over its hours                                                                         | warning | "Wed is 45m over 7h 30m"                                |
 | Working day total under its hours                                                                | warning | "Thu has 30m not logged"                                |
 | Anything but leave on a day marked Day off                                                       | warning | "Fri is a day off but has 1h of WEB-1"                  |
+| Two items overlap (you dragged one onto the other)                                               | warning | "Mon 14:00–14:30 has both WEB-1 and OPS-12"             |
 | An item outside working hours                                                                    | info    | "Tue 18:00–18:30 is outside your working hours"         |
 | Time on a ticket after you moved it to Done (your Jira evidence), unless you moved it back later | info    | "WEB-1 has 1h on Thu after you moved it to Done on Wed" |
+| A new block with no ticket, which Save can't write (leave has its own warning, D20)              | warning | "Fri 16:00–17:00 has no ticket and won't be saved"      |
 | No-evidence time on a day                                                                        | info    | "Fri has 1h with no evidence, on GEN-1"                 |
 
 ### 17.3 The step
@@ -42,7 +44,9 @@ list ("Checks (n)", one `.check-item` per check: `is-warning` with the `alert` i
 the `info` icon for info, as in the mockup; hidden when there are none), "New worklogs (n)" with **All** and per-row checkboxes (first 6 rows, then **Show n more**),
 "Changed (n)" with "Was HH:mm–HH:mm · you resized it" / "you moved it", "Deleted (n)". All ticked
 by default. The preview is fully editable here. The primary button is **Save N changes** (N =
-ticked), disabled at 0 with "Nothing to save".
+ticked), disabled at 0 with "Nothing to save". While any leave item is planned and the leave ticket
+in settings is empty (D20), it's also disabled, whatever is ticked, and the checks list shows a
+warning "Set a leave ticket in settings to save leave" with an **Open settings** button.
 
 ### 17.4 Saving
 

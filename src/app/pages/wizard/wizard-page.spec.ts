@@ -3,11 +3,14 @@ import { Component, signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { By } from '@angular/platform-browser';
+import { SaveDialog } from '../../components/save-dialog/save-dialog';
 import { WeekCalendarComponent } from '../../components/week-calendar/week-calendar';
 import type { JiraWorklog } from '../../models/domain';
 import { EvidenceService, type WeekEvidence } from '../../services/evidence.service';
+import { JiraIntegrationService } from '../../services/jira-integration.service';
+import { JiraWriteError, type WorklogWriter } from '../../services/save-queue';
 import { SettingsService } from '../../services/settings.service';
-import { storedDraft } from '../../wizard/wizard-draft';
+import { freshDraft, storedDraft } from '../../wizard/wizard-draft';
 import { SAVE_DELAY_MS } from '../../wizard/wizard-store';
 import { WizardPage } from './wizard-page';
 
@@ -45,6 +48,7 @@ function evidence(overrides: Partial<WeekEvidence['status']> = {}): WeekEvidence
     inProgress: [],
     githubEvidence: [],
     unlinkedPulls: [],
+    pullTitles: new Map(),
     events: [],
     messages: [],
     messageKeys: new Set(),
@@ -216,6 +220,16 @@ describe('WizardPage', () => {
     expect(evidenceService.reload).toHaveBeenCalled();
   });
 
+  it('asks for a leave ticket when leave is planned without one (D20)', async () => {
+    TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: '' });
+    const { el, click } = await open();
+    expect(el.querySelector('app-time-off-step .banner')).toBeNull();
+    await click('[aria-label="Tuesday"] button', 'Day off');
+    await click('app-time-off-step .banner .btn', 'Open settings');
+    expect(TestBed.inject(SettingsService).settingsOpen()).toBe(true);
+    TestBed.inject(SettingsService).settingsOpen.set(false);
+  });
+
   it("says a step's source isn't connected and lets you carry on", async () => {
     week.set(evidence({ outlook: { state: 'not-connected' }, teams: { state: 'loading' } }));
     const { el, click } = await open();
@@ -330,5 +344,181 @@ describe('WizardPage', () => {
       'Training',
       'Training',
     ]);
+  });
+
+  it('shows ticket work in step 4, adds time by drawing, and estimates the rest', async () => {
+    TestBed.inject(SettingsService).updateSettings({ generalIssueKey: 'GEN-1' });
+    week.set({
+      ...evidence(),
+      githubEvidence: [
+        {
+          id: 'gh:acme/web#1:commit:a',
+          issueKey: 'WEB-1',
+          at: new Date(2026, 10, 2, 11),
+          kind: 'commit',
+          label: 'Commit · card list',
+        },
+      ],
+      pullTitles: new Map([['acme/web#1', 'Card list']]),
+      inProgress: [{ key: 'WEB-160', summary: 'Address autocomplete' }],
+    });
+    const { el, click, harness } = await open();
+    await click('.step[aria-label="Ticket work"]');
+    expect(el.querySelector('h2')?.textContent).toBe('Your ticket work');
+    expect(el.querySelector('app-ticket-work-step .ticket-card .key')?.textContent).toBe('WEB-1');
+    expect(el.querySelectorAll('.cal-event.ev-ticket').length).toBeGreaterThan(0);
+    expect(el.querySelectorAll('.cal-event.ev-none').length).toBeGreaterThan(0);
+
+    // Add time on an idle ticket opens the form with it filled in.
+    await click('app-ticket-work-step .btn', 'Add time');
+    const ticket = () => el.querySelector('app-work-form .input[list]') as HTMLInputElement;
+    expect(ticket().value).toBe('WEB-160');
+    await click('app-work-form .btn', 'Cancel');
+
+    // Drawing opens the form with no ticket: you choose it.
+    const calendar = harness.fixture.debugElement.query(By.directive(WeekCalendarComponent));
+    expect(calendar.componentInstance.creatable()).toBe(true);
+    calendar.componentInstance.rangeSelected.emit({
+      start: new Date(2026, 10, 5, 16, 30),
+      end: new Date(2026, 10, 5, 17),
+    });
+    await harness.fixture.whenStable();
+    expect(ticket().value).toBe('');
+    ticket().value = 'WEB-160';
+    ticket().dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    await click('app-work-form .btn-primary', 'Add');
+    expect(el.querySelector('app-work-form')).toBeNull();
+    expect(el.querySelector('[data-item-id="pin:p1"]')).not.toBeNull();
+    // WEB-160 now has a card, so it is no longer idle.
+    expect(el.textContent).not.toContain('In progress with no activity');
+  });
+
+  describe('step 5', () => {
+    const save = () =>
+      [...(harness!.routeNativeElement as HTMLElement).querySelectorAll('.wizard-nav button')].at(
+        -1,
+      ) as HTMLButtonElement;
+
+    async function openReview(): Promise<void> {
+      localStorage.setItem(
+        'jira-timesheets:wizard:2026-11-02',
+        JSON.stringify({
+          ...freshDraft('2026-11-02'),
+          step: 5,
+          timeOff: { '2026-11-06': 'day' },
+        }),
+      );
+      harness = await RouterTestingHarness.create(URL);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+    }
+
+    it('cannot save planned leave with no leave ticket, and says so', async () => {
+      TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: '' });
+      await openReview();
+      expect(save().disabled).toBe(true);
+      expect(harness!.routeNativeElement?.textContent).toContain(
+        'Set a leave ticket in settings to save leave',
+      );
+    });
+
+    it('offers Save N changes with a leave ticket', async () => {
+      TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: 'LEAVE-1' });
+      await openReview();
+      expect(save().disabled).toBe(false);
+      expect(save().textContent).toMatch(/Save \d+ changes?/);
+    });
+
+    describe('saving', () => {
+      /** A writer whose creates wait until `finish` is called, in the order they started. */
+      function heldWriter() {
+        const waiting: (() => void)[] = [];
+        const writer: WorklogWriter = {
+          create: vi.fn(() => new Promise<void>((resolve) => waiting.push(resolve))),
+          update: vi.fn(async () => undefined),
+          delete: vi.fn(async () => undefined),
+        };
+        vi.spyOn(TestBed.inject(JiraIntegrationService), 'worklogWriter').mockReturnValue(writer);
+        return { writer, waiting };
+      }
+      const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+      async function openTwoLeaveDays(): Promise<void> {
+        localStorage.setItem(
+          'jira-timesheets:wizard:2026-11-02',
+          JSON.stringify({
+            ...freshDraft('2026-11-02'),
+            step: 5,
+            timeOff: { '2026-11-04': 'day', '2026-11-05': 'day' },
+          }),
+        );
+        harness = await RouterTestingHarness.create(URL);
+        harness.detectChanges();
+        await harness.fixture.whenStable();
+      }
+
+      it('starts one run however fast Save is clicked', async () => {
+        const { writer } = heldWriter();
+        await openTwoLeaveDays();
+        save().click();
+        save().click();
+        await settle();
+        expect(writer.create).toHaveBeenCalledTimes(4);
+      });
+
+      it('keeps Save disabled from dismissing the dialog until the reload finishes', async () => {
+        const writer: WorklogWriter = {
+          create: vi
+            .fn()
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValue(new JiraWriteError('Locked', 400, null)),
+          update: vi.fn(async () => undefined),
+          delete: vi.fn(async () => undefined),
+        };
+        vi.spyOn(TestBed.inject(JiraIntegrationService), 'worklogWriter').mockReturnValue(writer);
+        // The real service marks Jira as loading before its first await.
+        evidenceService.reload.mockImplementation(() =>
+          week.set(evidence({ jira: { state: 'loading' } })),
+        );
+        await openTwoLeaveDays();
+        save().click();
+        await settle();
+        await harness!.fixture.whenStable();
+
+        const dialog = harness!.fixture.debugElement.query(By.directive(SaveDialog));
+        (dialog.componentInstance as SaveDialog).dismissed.emit();
+        await harness!.fixture.whenStable();
+        expect(evidenceService.reload).toHaveBeenCalled();
+        expect(save().disabled).toBe(true);
+
+        week.set(evidence());
+        await harness!.fixture.whenStable();
+        expect(save().disabled).toBe(false);
+      });
+
+      it('has stored what saved when the tab closes after two of four results', async () => {
+        const { waiting } = heldWriter();
+        await openTwoLeaveDays();
+        save().click();
+        await settle();
+        expect(waiting).toHaveLength(4);
+        waiting[0]();
+        waiting[1]();
+        await settle();
+        // No debounce has run and nothing has been flushed: this is what a closed tab leaves.
+        expect(storedDraft('2026-11-02')?.saved).toHaveLength(2);
+        waiting[2]();
+        waiting[3]();
+        await settle();
+      });
+    });
+
+    it('waits while the week is being read', async () => {
+      TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: 'LEAVE-1' });
+      week.set(evidence({ github: { state: 'loading' } }));
+      await openReview();
+      expect(save().disabled).toBe(true);
+    });
   });
 });

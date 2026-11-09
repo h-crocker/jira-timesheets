@@ -242,6 +242,21 @@ describe('saveChanges', () => {
     expect(progress.at(-1)).toEqual({ total: 5, saved: 4, failed: 1, skipped: 0, inFlight: 0 });
   });
 
+  it('reports each result as it finishes', async () => {
+    const fake = fakeWriter((change) =>
+      change.id === 'bad' ? new JiraWriteError('Refused', 400, null) : undefined,
+    );
+    const results: unknown[] = [];
+    await saveChanges([create('a'), create('bad')], fake.writer, {
+      sleep: fakeSleep().sleep,
+      onResult: (result) => results.push(result),
+    });
+    expect(results).toEqual([
+      { id: 'a', status: 'saved' },
+      { id: 'bad', status: 'failed', message: 'Refused' },
+    ]);
+  });
+
   it('returns nothing and reports nothing for no changes', async () => {
     const onProgress = vi.fn();
     expect(await saveChanges([], fakeWriter().writer, { onProgress })).toEqual([]);

@@ -15,9 +15,9 @@ const DAYS: TimeOffDay[] = [
 ];
 
 describe('TimeOffStep', () => {
-  function render(leaveIssueKey = 'LEAVE-1') {
+  function render(leaveIssueKey = 'LEAVE-1', days = DAYS) {
     const fixture = TestBed.createComponent(TimeOffStep);
-    fixture.componentRef.setInput('days', DAYS);
+    fixture.componentRef.setInput('days', days);
     fixture.componentRef.setInput('leaveIssueKey', leaveIssueKey);
     fixture.componentRef.setInput('leaveComment', 'Sick leave');
     fixture.detectChanges();
@@ -55,6 +55,35 @@ describe('TimeOffStep', () => {
     select.value = 'Other leave';
     select.dispatchEvent(new Event('change'));
     expect(comment).toHaveBeenCalledWith('Other leave');
+  });
+
+  describe('with no leave ticket (D20)', () => {
+    const working = DAYS.map((day): TimeOffDay => ({ ...day, choice: 'working' }));
+
+    it('warns when any day is not Working, and asks to open settings', () => {
+      const fixture = render('');
+      const open = vi.fn();
+      fixture.componentInstance.openSettings.subscribe(open);
+      const el: HTMLElement = fixture.nativeElement;
+      const banner = el.querySelector('.banner.banner-warning')!;
+      expect(banner.textContent).toContain('Set a leave ticket in settings to save leave');
+      const button = banner.querySelector('button') as HTMLButtonElement;
+      expect(button.textContent?.trim()).toBe('Open settings');
+      button.click();
+      expect(open).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the neutral text and no warning when every day is Working', () => {
+      const el: HTMLElement = render('', working).nativeElement;
+      expect(el.querySelector('.banner')).toBeNull();
+      expect(el.querySelector('.wizard-panel-head p')?.textContent).toContain(
+        'Leave goes to the leave ticket',
+      );
+    });
+
+    it('does not warn when there is a ticket', () => {
+      expect(render('LEAVE-1').nativeElement.querySelector('.banner')).toBeNull();
+    });
   });
 
   it('has no dependency injection', () => {

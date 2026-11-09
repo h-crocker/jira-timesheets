@@ -27,8 +27,6 @@ const PAGE_SIZE = 50;
 /** Worklog property that marks the worklogs this app created. */
 const GENERATED_PROPERTY_KEY = 'jira-timesheets';
 const GENERATED_PROPERTY_VALUE = { generated: true, version: 1 };
-/** User property, one per week, holding copies of the worklogs the app replaced. */
-const REPLACED_PROPERTY_PREFIX = 'jira-timesheets.replaced.';
 /** Issue lookups in flight at once. */
 const MAX_LOOKUPS = 4;
 /** Every write leaves the issue's estimate alone and emails nobody (D22). */
@@ -129,40 +127,6 @@ async function asWriteError(write: Promise<unknown>): Promise<void> {
   } catch (error) {
     throw toWriteError(error);
   }
-}
-
-/** The worklogs stored in a week's replaced-worklogs property, skipping anything malformed. */
-function parseReplaced(value: unknown): JiraWorklog[] {
-  const worklogs = (value as { worklogs?: unknown } | null)?.worklogs;
-  if (!Array.isArray(worklogs)) {
-    return [];
-  }
-  return worklogs.flatMap((item): JiraWorklog[] => {
-    const { id, issueKey, started, timeSpentSeconds, comment } = (item ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const date = typeof started === 'string' ? new Date(started) : null;
-    if (
-      typeof id !== 'string' ||
-      typeof issueKey !== 'string' ||
-      date === null ||
-      Number.isNaN(date.getTime()) ||
-      typeof timeSpentSeconds !== 'number'
-    ) {
-      return [];
-    }
-    return [
-      {
-        id,
-        issueKey,
-        started: date,
-        timeSpentSeconds,
-        generated: false,
-        ...(typeof comment === 'string' ? { comment } : {}),
-      },
-    ];
-  });
 }
 
 function asDate(value: unknown): Date | undefined {
@@ -528,54 +492,6 @@ export class JiraIntegrationService {
       displayName: displayName ?? email ?? 'Unknown',
       email: email ?? '',
     };
-  }
-
-  /** Copies of the automatic worklogs that syncs of this week replaced. */
-  async fetchReplaced(weekStart: Date): Promise<JiraWorklog[]> {
-    const client = this.getClient();
-    const accountId = await this.currentAccountId();
-    const propertyKey = REPLACED_PROPERTY_PREFIX + jqlDate(weekStart);
-    // Check the property exists first: until a sync saves one, reading it would be a 404.
-    const { keys = [] } = await client.userProperties.getUserPropertyKeys({ accountId });
-    if (!keys.some((key) => key.key === propertyKey)) {
-      return [];
-    }
-    try {
-      const property = await client.userProperties.getUserProperty({ accountId, propertyKey });
-      return parseReplaced(property.value);
-    } catch (error) {
-      if (httpStatus(error) === 404) {
-        return [];
-      }
-      throw error;
-    }
-  }
-
-  /** Adds copies of `worklogs` to this week's replaced worklogs, before they are deleted. */
-  async saveReplaced(weekStart: Date, worklogs: JiraWorklog[]): Promise<void> {
-    if (worklogs.length === 0) {
-      return;
-    }
-    const merged = new Map(
-      (await this.fetchReplaced(weekStart)).map((worklog) => [worklog.id, worklog]),
-    );
-    for (const worklog of worklogs) {
-      merged.set(worklog.id, worklog);
-    }
-    await this.getClient().userProperties.setUserProperty({
-      accountId: await this.currentAccountId(),
-      propertyKey: REPLACED_PROPERTY_PREFIX + jqlDate(weekStart),
-      body: {
-        version: 1,
-        worklogs: [...merged.values()].map((worklog) => ({
-          id: worklog.id,
-          issueKey: worklog.issueKey,
-          started: worklog.started.toISOString(),
-          timeSpentSeconds: worklog.timeSpentSeconds,
-          ...(worklog.comment === undefined ? {} : { comment: worklog.comment }),
-        })),
-      },
-    });
   }
 
   /**

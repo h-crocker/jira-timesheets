@@ -1,4 +1,3 @@
-import type { ActivityEvent } from '../models/domain';
 import type { PullRequestActivity } from './github-integration.service';
 
 const KEY = '[A-Z][A-Z0-9_]+-\\d+';
@@ -63,48 +62,4 @@ export function candidateIssueKeys(pull: PullText): string[] {
 /** The pull request title without the Jira key it starts with. */
 export function plainTitle(title: string): string {
   return title.replace(LEADING_KEY, '').trim() || title.trim();
-}
-
-export interface MappedPullRequest {
-  pull: PullRequestActivity;
-  /** Issues its work goes to: its own valid keys, or the placeholder. Empty if neither. */
-  issueKeys: string[];
-  /** Whether it had no valid Jira key and went to the placeholder ticket (or nowhere). */
-  unkeyed: boolean;
-}
-
-/**
- * Turns pull request activity into evidence. A pull request naming several valid issues splits
- * its weight between them; one with none goes to the placeholder ticket, if there is one.
- */
-export function mapPullRequests(
-  pulls: PullRequestActivity[],
-  validKeys: ReadonlySet<string>,
-  placeholderIssueKey: string,
-): { events: ActivityEvent[]; mapped: MappedPullRequest[] } {
-  const placeholder = placeholderIssueKey.trim();
-  const events: ActivityEvent[] = [];
-  const mapped: MappedPullRequest[] = [];
-  for (const pull of pulls) {
-    const keys = findIssueKeys(pull, (key) => validKeys.has(key));
-    const unkeyed = keys.length === 0;
-    const issueKeys = unkeyed ? (placeholder === '' ? [] : [placeholder]) : keys;
-    mapped.push({ pull, issueKeys, unkeyed });
-    const name = `${pull.repo}#${pull.number}`;
-    for (const action of pull.actions) {
-      const reviewing = action.kind === 'review' || action.kind === 'comment';
-      for (const issueKey of issueKeys) {
-        events.push({
-          id: `${action.id}:${issueKey}`,
-          issueKey,
-          at: action.at,
-          kind: action.kind,
-          label: reviewing ? `reviewed ${name}` : `${name} ${plainTitle(pull.title)}`,
-          url: pull.url,
-          share: 1 / issueKeys.length,
-        });
-      }
-    }
-  }
-  return { events, mapped };
 }

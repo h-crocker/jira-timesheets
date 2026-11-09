@@ -1,0 +1,165 @@
+<div class="stack">
+  <div class="wizard-panel-head">
+    <h2>Your ticket work</h2>
+    <p>
+      Estimated from commits, pushes, pull requests, reviews, comments and status changes. Drag
+      blocks on the calendar to correct them.
+    </p>
+  </div>
+
+  @if (hasTime() || view().summary.noEvidence !== null) {
+    <div class="summary-card">
+      <div>
+        <strong>{{ view().summary.total }}</strong> {{ view().summary.text }}
+      </div>
+      @if (view().summary.noEvidence; as noEvidence) {
+        <div class="muted summary-note">
+          {{ noEvidence }} with no evidence went to
+          <span class="key">{{ view().generalIssueKey }}</span> (striped).
+        </div>
+      }
+    </div>
+  }
+
+  @if (empty()) {
+    <p class="muted">
+      No ticket activity found this week. Draw on the calendar to add time to a ticket.
+    </p>
+  }
+
+  @for (card of view().cards; track card.key) {
+    <article class="ticket-card">
+      <div class="ticket-card-head">
+        <div class="row-text">
+          <span
+            ><span class="key">{{ card.key }}</span
+            >&ngsp;<span class="badge">{{ card.role }}</span></span
+          >
+          @if (card.summary) {
+            <span class="row-title">{{ card.summary }}</span>
+          }
+        </div>
+        <span class="ticket-hours">{{ card.total }}</span>
+      </div>
+      @if (card.days.length > 0 || card.loggedBefore) {
+        <div class="day-chips">
+          @for (day of card.days; track day.day) {
+            <span class="day-chip"
+              >{{ day.day }} <b>{{ day.time }}</b></span
+            >
+          }
+          @if (card.loggedBefore; as logged) {
+            <span class="day-chip faint">+ {{ logged }} logged before</span>
+          }
+        </div>
+      }
+      @if (card.evidence.length > 0) {
+        <ul class="evidence">
+          @for (line of card.evidence; track line.id) {
+            <li>
+              <app-icon [name]="line.icon" /><time>{{ line.time }}</time
+              ><span>{{ line.label }}</span>
+            </li>
+          }
+        </ul>
+      }
+      @if (card.moreEvidence.length > 0) {
+        <details class="collapsible">
+          <summary>Show all</summary>
+          <ul class="evidence evidence-more">
+            @for (line of card.moreEvidence; track line.id) {
+              <li>
+                <app-icon [name]="line.icon" /><time>{{ line.time }}</time
+                ><span>{{ line.label }}</span>
+              </li>
+            }
+          </ul>
+        </details>
+      }
+      @if (card.why; as why) {
+        <details class="collapsible">
+          <summary>Why this estimate?</summary>
+          <p class="muted why">{{ why }}</p>
+        </details>
+      }
+      <label class="check"
+        ><input
+          type="checkbox"
+          [checked]="card.included"
+          (change)="onInclude(card.key, $event)"
+        />Include this ticket</label
+      >
+    </article>
+  }
+
+  @for (pull of view().pulls; track pull.name) {
+    <article class="ticket-card">
+      <div class="ticket-card-head">
+        <div class="row-text">
+          <span><span class="badge badge-warning">No ticket</span></span
+          ><span class="row-title">{{ pull.title }}</span>
+        </div>
+        <span class="ticket-hours">–</span>
+      </div>
+      <div class="row-controls pull-link">
+        <app-ticket-input
+          size="sm"
+          [value]="pull.link"
+          [label]="'Ticket for ' + pull.name"
+          [labelHidden]="true"
+          placeholder="Link to a ticket"
+          [options]="options()"
+          [error]="pull.error"
+          (valueChange)="linkChange.emit({ name: pull.name, issueKey: $event })"
+        />
+        @if (pull.link === '' || pull.error !== null) {
+          <span class="faint pull-hint">
+            @if (view().generalIssueKey) {
+              Until linked, its time goes to {{ view().generalIssueKey }}
+            } @else {
+              Until linked, its time isn't counted
+            }
+          </span>
+        } @else {
+          <span></span>
+        }
+      </div>
+    </article>
+  }
+
+  @if (view().idle.length > 0) {
+    <details class="collapsible">
+      <summary>In progress with no activity this week ({{ view().idle.length }})</summary>
+      @for (ticket of view().idle; track ticket.key) {
+        <div class="row idle-row">
+          <div class="row-main">
+            <div class="row-text">
+              <span
+                ><span class="key">{{ ticket.key }}</span></span
+              ><span class="row-meta">{{ ticket.meta }}</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm"
+              [attr.aria-label]="'Add time to ' + ticket.key"
+              (click)="addTime.emit(ticket.key)"
+            >
+              Add time
+            </button>
+          </div>
+        </div>
+      }
+    </details>
+  }
+
+  @if (form(); as initial) {
+    <app-work-form
+      [days]="days()"
+      [initial]="initial"
+      [tickets]="options()"
+      [error]="formError()"
+      (submitted)="workSubmitted.emit($event)"
+      (cancelled)="workCancelled.emit()"
+    />
+  }
+</div>

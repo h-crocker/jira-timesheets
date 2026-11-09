@@ -50,7 +50,8 @@ ones. If a phase hits a situation none of these covers, the agent stops and repo
   (striped). Nothing is random.
 - **D13. Order of precedence.** Existing worklogs (as edited in the wizard) → leave → attended
   meetings → general work you accepted or added → blocks you placed or dragged yourself → reviews
-  and touches → estimates → no evidence. Each later kind only uses time not taken by an earlier one.
+  and touches → estimates → no evidence. Each later kind only uses time not taken by an earlier one, whatever order the steps are visited
+  in: a block you placed earlier gives way if you later add leave, a meeting or general work there.
 - **D14. Everything is on a 15-minute grid.** Meetings are rounded to the nearest quarter hour at
   both ends (minimum 15 minutes); everything the wizard creates starts and ends on a quarter hour.
   Settings only allow a start time on a quarter hour, hours a day in quarter hours and lunch in
@@ -61,7 +62,7 @@ ones. If a phase hits a situation none of these covers, the agent stops and repo
   about it.
 - **D16. Meetings.** Accepted meetings and ones you organise are ticked by default; tentative and
   unanswered ones are shown unticked; declined and cancelled ones are folded away under "Declined";
-  all-day events aren't meetings. A meeting overlapping an existing worklog or leave is trimmed
+  all-day events and events shown as out of office aren't meetings. A meeting overlapping an existing worklog or leave is trimmed
   around it, and dropped if nothing is left. Of two overlapping attended meetings, the one that
   starts first keeps the time.
 - **D17. Meeting tickets are remembered.** Choosing a ticket for a meeting with **Remember** ticked
@@ -72,9 +73,12 @@ ones. If a phase hits a situation none of these covers, the agent stops and repo
   half of a morning or afternoon preselects that half (or the whole day) in step 1 the first time a
   draft is created. You can change it.
 - **D19. Teams activity is a suggestion.** Messages without a ticket key are grouped into bursts in
-  step 3. They are unticked by default; ticking one logs it as general work.
+  step 3. They are unticked by default; ticking one logs it as general work, on the Teams chats
+  ticket from settings (the general work ticket when that's empty). You can change the ticket per
+  burst. Bursts are trimmed around everything earlier and around other work you've added.
 - **D20. Leave.** Leave fills the free working time of the chosen day or half day on the leave ticket,
-  with the comment chosen in step 1 (Annual leave, Sick leave or Other leave).
+  with the comment chosen in step 1 (Annual leave, Sick leave or Other leave). Leave needs a ticket:
+  with no leave ticket in settings, step 1 says so and step 5 can't save while any leave is planned.
 
 ## Saving
 

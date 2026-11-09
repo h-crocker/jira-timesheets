@@ -17,6 +17,7 @@ export interface TicketOption {
         [class.is-invalid]="error() !== null"
         [value]="text()"
         [attr.list]="datalistId"
+        [attr.placeholder]="placeholder() || null"
         (input)="onInput($event)"
         (blur)="onBlur()"
       />
@@ -37,6 +38,7 @@ export class TicketInput {
   readonly options = input<TicketOption[]>([]);
   readonly error = input<string | null>(null);
   readonly size = input<'md' | 'sm'>('md');
+  readonly placeholder = input<string>('');
   /** Keeps the label for screen readers only, where the row around the input names it. */
   readonly labelHidden = input<boolean>(false);
   /** The value, upper-cased and trimmed. */

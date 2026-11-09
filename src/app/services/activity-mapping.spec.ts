@@ -1,10 +1,4 @@
-import {
-  candidateIssueKeys,
-  findIssueKeys,
-  issueKeysIn,
-  mapPullRequests,
-  plainTitle,
-} from './activity-mapping';
+import { candidateIssueKeys, findIssueKeys, issueKeysIn, plainTitle } from './activity-mapping';
 import type { PullRequestActivity } from './github-integration.service';
 
 function pull(overrides: Partial<PullRequestActivity> = {}): PullRequestActivity {
@@ -84,57 +78,5 @@ describe('plainTitle', () => {
     expect(plainTitle('[GWP-2070] Add')).toBe('Add');
     expect(plainTitle('GWP-2070')).toBe('GWP-2070');
     expect(plainTitle('Tidy CI')).toBe('Tidy CI');
-  });
-});
-
-describe('mapPullRequests', () => {
-  const at = new Date(2026, 8, 29, 10);
-  const actions: PullRequestActivity['actions'] = [
-    { id: 'gh:acme/api#41:commit:abc', kind: 'commit', at },
-    { id: 'gh:acme/api#41:review:7', kind: 'review', at },
-  ];
-
-  it('turns actions into evidence on the issue, labelled for worklog comments', () => {
-    const { events, mapped } = mapPullRequests(
-      [pull({ title: 'GWP-2070 Add rate limiting', actions })],
-      new Set(['GWP-2070']),
-      'GWP-100',
-    );
-    expect(events).toEqual([
-      {
-        id: 'gh:acme/api#41:commit:abc:GWP-2070',
-        issueKey: 'GWP-2070',
-        at,
-        kind: 'commit',
-        label: 'acme/api#41 Add rate limiting',
-        url: 'https://github.com/acme/api/pull/41',
-        share: 1,
-      },
-      expect.objectContaining({ kind: 'review', label: 'reviewed acme/api#41', share: 1 }),
-    ]);
-    expect(mapped[0]).toMatchObject({ issueKeys: ['GWP-2070'], unkeyed: false });
-  });
-
-  it('splits the weight between several valid keys and drops keys Jira does not know', () => {
-    const { events } = mapPullRequests(
-      [pull({ title: 'UTF-8 names for GWP-1 and GWP-2', actions: actions.slice(0, 1) })],
-      new Set(['GWP-1', 'GWP-2']),
-      '',
-    );
-    expect(events.map((entry) => [entry.issueKey, entry.share])).toEqual([
-      ['GWP-1', 0.5],
-      ['GWP-2', 0.5],
-    ]);
-  });
-
-  it('sends pull requests without a valid key to the placeholder, or nowhere', () => {
-    const unkeyed = pull({ title: 'Tidy CI', actions });
-    const toPlaceholder = mapPullRequests([unkeyed], new Set(), 'GWP-100');
-    expect(toPlaceholder.events.map((entry) => entry.issueKey)).toEqual(['GWP-100', 'GWP-100']);
-    expect(toPlaceholder.mapped[0]).toMatchObject({ issueKeys: ['GWP-100'], unkeyed: true });
-
-    const nowhere = mapPullRequests([unkeyed], new Set(), '');
-    expect(nowhere.events).toEqual([]);
-    expect(nowhere.mapped[0]).toMatchObject({ issueKeys: [], unkeyed: true });
   });
 });

@@ -52,10 +52,27 @@ export interface Burst {
   overlapsLogged: boolean;
 }
 
+/** A piece of a burst where it ends up. `key` is the end of its item id; it never renumbers. */
+export interface PlacedPiece extends Interval {
+  key: string;
+}
+
+/** What else decides where a burst's pieces go, besides its own span and earlier layers. */
+export interface BurstLayers {
+  overrides: WizardDraft['overrides'];
+  /** Existing worklogs, leave and meetings. */
+  taken: Interval[];
+  otherWork: Interval[];
+}
+
+const NO_LAYERS: BurstLayers = { overrides: {}, taken: [], otherWork: [] };
+
 /** A burst in step 3, with your answer or its defaults. */
 export interface BurstRow extends Burst {
   /** The checkbox: included, unless nothing is left of it. */
   ticked: boolean;
+  /** Where its pieces end up, moved ones included, each with its stable key. */
+  placed: PlacedPiece[];
   issueKey: string;
   /** "12 messages in 3 chats, no ticket mentioned", "3 messages in 1 chat · overlaps logged work". */
   meta: string;
@@ -68,7 +85,11 @@ export interface BurstStepRow extends BurstRow {
 
 /** A piece of a ticked burst, as general work. */
 export interface BurstBlock {
-  /** `teams:<burstId>:<n>`, numbered from 0 in time order. */
+  /**
+   * `teams:<burstId>:<minutes>`: minutes from the burst's first working minute to the piece's
+   * start before other work is taken out, so pieces never renumber. A piece cut in two adds
+   * `~<minutes>`, how far the later part is into it.
+   */
   id: string;
   burstId: string;
   issueKey: string;
@@ -120,7 +141,7 @@ function clip(span: Interval, hours: Interval[]): Interval[] {
 }
 
 /** The parts of `span` that none of `taken` covers, on the grid, of 15 minutes or more. */
-function leftOver(span: Interval[], taken: Interval[]): Interval[] {
+export function leftOver(span: Interval[], taken: Interval[]): Interval[] {
   return span
     .flatMap((interval) => freeGaps(interval, taken))
     .map((gap) => ({
@@ -138,7 +159,7 @@ function formatRange(start: Date, end: Date): string {
  * Step 3's Teams bursts (D19): the week's messages that name no valid ticket, grouped where less
  * than 20 minutes pass between them; each covers 5 minutes either side, widened to quarter hours,
  * inside the day's working hours (dropped when none is left), less the time `taken` by existing
- * worklogs, leave and meetings (D13).
+ * worklogs, leave, meetings (D13) and other work you added.
  */
 export function buildBursts(
   messages: SentMessage[],
@@ -146,6 +167,7 @@ export function buildBursts(
   taken: Interval[],
   settings: BurstSettings,
   weekStart: Date,
+  isIncluded: (burstId: string) => boolean = () => true,
 ): Burst[] {
   const weekEnd = addDays(weekStart, 7);
   const loose = messages.filter(
@@ -155,6 +177,8 @@ export function buildBursts(
       !message.issueKeys.some((key) => isValidKey(key)),
   );
   const bursts: Burst[] = [];
+  // Widening can make neighbours overlap: the earlier burst keeps the time.
+  const earlier: Interval[] = [];
   for (const messagesInBurst of group(loose)) {
     const first = messagesInBurst[0];
     const last = messagesInBurst[messagesInBurst.length - 1];
@@ -164,12 +188,14 @@ export function buildBursts(
     };
     const span = clip(widened, workingHours(first.at, weekStart, settings));
     if (span.length === 0) continue;
-    const pieces = leftOver(span, taken);
+    const pieces = leftOver(span, [...taken, ...earlier]);
+    const id = `b-${first.id}`;
+    if (isIncluded(id)) earlier.push(...span);
     const start = span[0].start;
     const range = formatRange(start, span[span.length - 1].end);
     const chats = new Set(messagesInBurst.map((message) => message.chatId)).size;
     bursts.push({
-      id: `b-${first.id}`,
+      id,
       date: weekKey(startOfDay(first.at)),
       title: `${weekdayName(start)} ${range}`,
       label: `${DAY_NAMES[isoWeekday(start) - 1]} chat, ${range}`,
@@ -182,19 +208,118 @@ export function buildBursts(
   return bursts;
 }
 
-/** The bursts with your answers: unticked until you tick them, on the general work ticket. */
+function minutesBetween(start: Date, end: Date): number {
+  return Math.round((end.getTime() - start.getTime()) / MINUTE_MS);
+}
+
+/** `pieces` with their keys: the first is `key`, later ones `key~<minutes into `from`>`. */
+function keyed(pieces: Interval[], key: string, from: Date): PlacedPiece[] {
+  return pieces.map((piece, n) => ({
+    ...piece,
+    key: n === 0 ? key : `${key}~${minutesBetween(from, piece.start)}`,
+  }));
+}
+
+/** The keys of a burst's overrides, for those keyed by minutes (a draft may hold old positions). */
+function overridesOf(
+  burst: Burst,
+  overrides: WizardDraft['overrides'],
+): [string, { start: string; end: string } | 'deleted'][] {
+  const prefix = `teams:${burst.id}:`;
+  return Object.entries(overrides)
+    .filter(
+      ([id]) => id.startsWith(prefix) && Number(id.slice(prefix.length).split('~')[0]) % 15 === 0,
+    )
+    .map(([id, override]) => [id.slice(prefix.length), override]);
+}
+
+/** The pieces you moved, trimmed around `taken`, each added to `taken` for the next. */
+function movedPieces(
+  burst: Burst,
+  overrides: WizardDraft['overrides'],
+  taken: Interval[],
+): PlacedPiece[] {
+  const held = [...taken];
+  return overridesOf(burst, overrides).flatMap(([key, override]) => {
+    if (override === 'deleted') return [];
+    const range = { start: new Date(override.start), end: new Date(override.end) };
+    const pieces = keyed(leftOver([range], held), key, range.start);
+    held.push(...pieces);
+    return pieces;
+  });
+}
+
+/** `pieces` with no key used twice: a split part's `key~N` can meet a moved part of that name. */
+function uniquelyKeyed(pieces: PlacedPiece[]): PlacedPiece[] {
+  const seen = new Set<string>();
+  return pieces.map((piece) => {
+    let key = piece.key;
+    while (seen.has(key)) key = `${key}~${minutesOf(piece.start)}`;
+    seen.add(key);
+    return { ...piece, key };
+  });
+}
+
+/** The pieces still where the burst has them: not moved, clear of other work and moved ones. */
+function stayingPieces(
+  burst: Burst,
+  overrides: WizardDraft['overrides'],
+  taken: Interval[],
+): PlacedPiece[] {
+  const moved = overridesOf(burst, overrides).filter(([key]) => !key.includes('~'));
+  return burst.pieces.flatMap((piece) => {
+    const minutes = minutesBetween(burst.span[0].start, piece.start);
+    // An earlier layer added since may have cut the front off the slot a piece was moved from: what
+    // is left of that slot still counts as moved, up to how long the moved piece is.
+    const vacated = moved.some(([key, override]) => {
+      if (Number(key) === minutes) return true;
+      if (override === 'deleted') return false;
+      const length = minutesBetween(new Date(override.start), new Date(override.end));
+      return minutes > Number(key) && minutes < Number(key) + length;
+    });
+    return vacated ? [] : keyed(leftOver([piece], taken), String(minutes), piece.start);
+  });
+}
+
+/**
+ * The bursts with your answers: unticked until you tick them, on `defaultIssueKey` (D19). A piece
+ * you moved lives at its new time whatever later fills the slot it left, and gives way to other
+ * work and earlier layers like any other; pieces you haven't moved stay clear of moved ones.
+ */
 export function burstRows(
   bursts: Burst[],
   answers: WizardDraft['bursts'],
-  generalIssueKey: string,
+  defaultIssueKey: string,
+  layers: BurstLayers = NO_LAYERS,
 ): BurstRow[] {
+  const held = [...layers.taken, ...layers.otherWork];
+  const moved = new Map(
+    bursts.map((burst) => {
+      const pieces = movedPieces(burst, layers.overrides, held);
+      if (answers[burst.id]?.include === true) held.push(...pieces);
+      return [burst.id, pieces];
+    }),
+  );
+  const allMoved = bursts
+    .filter((burst) => answers[burst.id]?.include === true)
+    .flatMap((burst) => moved.get(burst.id) ?? []);
   return bursts.map((burst) => {
     const answer = answers[burst.id];
+    const placed = uniquelyKeyed(
+      [
+        ...(moved.get(burst.id) ?? []),
+        ...stayingPieces(burst, layers.overrides, [...layers.otherWork, ...allMoved]),
+      ].sort((a, b) => a.start.getTime() - b.start.getTime()),
+    );
+    const nothingLeft = placed.length === 0;
     return {
       ...burst,
-      ticked: !burst.overlapsLogged && (answer?.include ?? false),
-      issueKey: answer?.issueKey ?? generalIssueKey,
-      meta: burst.overlapsLogged
+      pieces: placed.map(({ start, end }) => ({ start, end })),
+      placed,
+      overlapsLogged: nothingLeft,
+      ticked: !nothingLeft && (answer?.include ?? false),
+      issueKey: answer?.issueKey ?? defaultIssueKey,
+      meta: nothingLeft
         ? `${burst.counts} · overlaps logged work`
         : `${burst.counts}, no ticket mentioned`,
     };
@@ -221,8 +346,8 @@ export function burstBlocks(rows: BurstRow[]): BurstBlock[] {
   return rows
     .filter((row) => row.ticked)
     .flatMap((row) =>
-      row.pieces.map((piece, n) => ({
-        id: `teams:${row.id}:${n}`,
+      row.placed.map((piece) => ({
+        id: `teams:${row.id}:${piece.key}`,
         burstId: row.id,
         issueKey: row.issueKey,
         comment: BURST_COMMENT,

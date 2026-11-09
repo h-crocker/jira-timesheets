@@ -159,28 +159,6 @@ describe('JiraIntegrationService', () => {
     expect(updated.comment).toBe('Plan');
   });
 
-  it('remembers the worklogs it replaced, per week, merging what it adds', async () => {
-    const jira = service();
-    expect(await jira.fetchReplaced(MONDAY)).toEqual([]);
-
-    const first = {
-      id: '1',
-      issueKey: 'GWP-2080',
-      started: new Date('2026-09-29T15:00:00Z'),
-      timeSpentSeconds: 900,
-      comment: 'Logged on Done',
-      generated: false,
-    };
-    const { comment: _, ...second } = { ...first, id: '2' };
-    await jira.saveReplaced(MONDAY, [first]);
-    await jira.saveReplaced(MONDAY, [first, second]);
-
-    expect(await jira.fetchReplaced(MONDAY)).toEqual([first, second]);
-    expect(await jira.fetchReplaced(NEXT_MONDAY)).toEqual([]);
-    // Another user's copies are their own.
-    expect(await service('colleague@example.com').fetchReplaced(MONDAY)).toEqual([]);
-  });
-
   it('looks up the summaries of issues that exist, leaving out keys Jira does not know', async () => {
     const summaries = await service().fetchIssueSummaries([
       'GWP-2070',

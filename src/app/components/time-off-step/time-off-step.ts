@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import type { LeaveComment, TimeOffChoice } from '../../wizard/wizard-draft';
 import { LEAVE_COMMENTS } from '../../wizard/wizard-draft';
 import { Icon } from '../icon/icon';
@@ -43,6 +43,12 @@ export class TimeOffStep {
 
   readonly choiceChange = output<TimeOffChange>();
   readonly leaveCommentChange = output<LeaveComment>();
+  readonly openSettings = output<void>();
+
+  /** Leave is planned but has no ticket to go to (D20). */
+  protected readonly needsLeaveTicket = computed(
+    () => this.leaveIssueKey() === '' && this.days().some((day) => day.choice !== 'working'),
+  );
 
   protected readonly choices = CHOICES;
   protected readonly comments = LEAVE_COMMENTS;

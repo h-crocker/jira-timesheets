@@ -20,10 +20,6 @@ export function cloneDraft(draft: SettingsDraft): SettingsDraft {
     settings: {
       ...draft.settings,
       workDays: [...draft.settings.workDays],
-      allocations: [...draft.settings.allocations],
-      schedules: [...draft.settings.schedules],
-      spreadPrefixes: [...draft.settings.spreadPrefixes],
-      weekAllocations: { ...draft.settings.weekAllocations },
       githubOrgs: [...draft.settings.githubOrgs],
       meetingMappings: draft.settings.meetingMappings.map((mapping) => ({ ...mapping })),
       microsoft: { ...draft.settings.microsoft },

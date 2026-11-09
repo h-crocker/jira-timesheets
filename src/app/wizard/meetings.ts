@@ -208,7 +208,7 @@ const byStart = (a: MeetingRow, b: MeetingRow) =>
   a.start.getTime() - b.start.getTime() || a.end.getTime() - b.end.getTime();
 
 /**
- * Step 2's meetings, by day (D16): all-day events left out, declined and cancelled ones folded
+ * Step 2's meetings, by day (D16): all-day and out-of-office events left out, declined and cancelled ones folded
  * away, each with your answers from the draft, else the defaults and the remembered ticket (D17).
  */
 export function buildMeetingRows(
@@ -220,7 +220,11 @@ export function buildMeetingRows(
 ): MeetingRows {
   const weekEnd = addDays(weekStart, 7);
   const inWeek = events.filter(
-    (event) => !event.isAllDay && event.start >= weekStart && event.start < weekEnd,
+    (event) =>
+      !event.isAllDay &&
+      event.showAs !== 'oof' &&
+      event.start >= weekStart &&
+      event.start < weekEnd,
   );
   const rows = inWeek
     .map((event) => toRow(event, draftMeetings[event.id], mappings, settings, weekStart))

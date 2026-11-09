@@ -1,0 +1,36 @@
+.all-check {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.change-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.change-row .row-meta {
+  margin-top: 2px;
+}
+
+.totals {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.totals th,
+.totals td {
+  padding: var(--space-2) var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.totals td:last-child,
+.totals th:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

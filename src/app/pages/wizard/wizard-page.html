@@ -47,6 +47,7 @@
               [leaveComment]="store.draft().leaveComment"
               (choiceChange)="onTimeOff($event)"
               (leaveCommentChange)="onLeaveComment($event)"
+              (openSettings)="openSettings()"
             />
           }
           @case (2) {
@@ -78,23 +79,26 @@
             />
           }
           @case (4) {
-            <div class="stack">
-              <div class="wizard-panel-head">
-                <h2>Your ticket work</h2>
-                <p>
-                  Estimated from commits, pushes, pull requests, reviews, comments and status
-                  changes. Drag blocks on the calendar to correct them.
-                </p>
-              </div>
-            </div>
+            <app-ticket-work-step
+              [view]="store.ticketWorkStep()"
+              [options]="store.generalTicketOptions()"
+              [loaded]="ticketsLoaded()"
+              [days]="store.workDays()"
+              [form]="workForm()"
+              [formError]="workFormError()"
+              (includeChange)="onInclude($event)"
+              (linkChange)="onPullLink($event)"
+              (addTime)="addTime($event)"
+              (workSubmitted)="submitWork($event)"
+              (workCancelled)="closeWorkForm()"
+            />
           }
           @case (5) {
-            <div class="stack">
-              <div class="wizard-panel-head">
-                <h2>Review and save</h2>
-                <p>Drag or resize anything on the calendar. Only ticked changes are saved.</p>
-              </div>
-            </div>
+            <app-review-step
+              [view]="store.reviewStep()"
+              (tickChange)="onTick($event)"
+              (openSettings)="openSettings()"
+            />
           }
         }
 
@@ -130,9 +134,20 @@
             </button>
           </div>
         } @else {
-          <button type="button" class="btn btn-primary" disabled title="Nothing to save yet">
-            Save changes
-          </button>
+          <div class="wizard-nav-next">
+            @if (saveBlocked(); as reason) {
+              <span class="nav-hint">{{ reason }}</span>
+            }
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="saveBlocked() !== null"
+              [attr.title]="saveBlocked()"
+              (click)="save()"
+            >
+              {{ saveLabel() }}
+            </button>
+          </div>
         }
       </div>
     </section>
@@ -197,3 +212,17 @@
     <button type="button" class="btn btn-danger" (click)="discard()">Discard</button>
   </div>
 </app-dialog>
+
+@if (saveRun(); as run) {
+  <app-save-dialog
+    [open]="true"
+    [progress]="run.figures()"
+    [failures]="saveFailures()"
+    [finished]="!run.running()"
+    [concurrency]="saveConcurrency"
+    (retry)="retrySave($event)"
+    (cancelRemaining)="cancelSave()"
+    (done)="finishSave()"
+    (dismissed)="onSaveDismissed()"
+  />
+}

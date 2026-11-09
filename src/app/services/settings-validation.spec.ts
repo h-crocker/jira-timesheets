@@ -7,13 +7,9 @@ function settings(overrides: Partial<UserSettings> = {}): UserSettings {
     hoursPerDay: 7.5,
     lunchMinutes: 60,
     workDays: [1, 2, 3, 4, 5],
-    allocations: [],
-    schedules: [],
-    spreadPrefixes: [],
-    weekAllocations: {},
     leaveIssueKey: '',
-    placeholderIssueKey: '',
     githubOrgs: [],
+    teamsIssueKey: '',
     generalIssueKey: '',
     testerFieldName: 'Tester',
     meetingMappings: [],
@@ -98,6 +94,9 @@ describe('validateSettings', () => {
       expect(validateSettings(settings({ leaveIssueKey: 'nope' }))).toEqual({
         leaveIssueKey: 'Leave blank or enter a key like ABC-123',
       });
+      expect(validateSettings(settings({ teamsIssueKey: 'nope' }))).toEqual({
+        teamsIssueKey: 'Leave blank or enter a key like ABC-123',
+      });
       expect(validateSettings(settings({ generalIssueKey: 'ABC' }))).toEqual({
         generalIssueKey: 'Leave blank or enter a key like ABC-123',
       });
@@ -105,6 +104,10 @@ describe('validateSettings', () => {
         generalIssueKey: 'Leave blank or enter a key like ABC-123',
       });
     });
+  });
+
+  it('accepts a Teams chats ticket shaped like ABC-123', () => {
+    expect(validateSettings(settings({ teamsIssueKey: 'CHAT-1' }))).toEqual({});
   });
 
   describe('testerFieldName', () => {

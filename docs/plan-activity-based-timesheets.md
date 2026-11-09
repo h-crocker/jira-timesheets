@@ -1,3 +1,5 @@
+Superseded by docs/timesheets-v2/README.md.
+
 # Plan: fill the week from GitHub and Jira activity
 
 ## Status

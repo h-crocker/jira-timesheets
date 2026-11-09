@@ -31,8 +31,8 @@ async function useMocksWithGeneral(page: Page): Promise<void> {
   });
 }
 
-async function openWizard(page: Page): Promise<void> {
-  await page.goto(`/week/${thisWeekKey()}/timesheet`);
+async function openWizard(page: Page, week: string = thisWeekKey()): Promise<void> {
+  await page.goto(`/week/${week}/timesheet`);
   await expect(page.getByRole('heading', { name: 'Any time off this week?' })).toBeVisible();
   // Everything read: the loading checklist goes away.
   await expect(page.locator('.check-item')).toHaveCount(0, { timeout: 30_000 });
@@ -257,5 +257,166 @@ test.describe('Wizard', () => {
     await expect(page.locator('body')).not.toContainText('Checking the build');
     const stored = await page.evaluate(() => JSON.stringify(localStorage));
     expect(stored).not.toContain('Checking the build');
+  });
+
+  test('step 4 estimates ticket work and lets you correct it', async ({ page }) => {
+    await useMocksWithGeneral(page);
+    // The week the Jira and GitHub mocks' seeds are in.
+    await openWizard(page, '2026-09-28');
+    await page.getByRole('button', { name: 'Ticket work', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your ticket work' })).toBeVisible();
+    const step = page.locator('app-ticket-work-step');
+    const preview = page.locator('.wizard-preview');
+    await expect(step.locator('.summary-card')).toContainText('filling the rest of your week.');
+    await expect(step.locator('.summary-card')).toContainText('with no evidence went to');
+    await checkScreen(page);
+
+    // Unticking a ticket takes its estimated blocks away; its card stays to tick it again.
+    const card = step.locator('.ticket-card', { hasText: 'GWP-2070' });
+    const blocks = preview.locator('.ev-ticket, .ev-review').filter({ hasText: 'GWP-2070' });
+    await expect(blocks.first()).toBeVisible();
+    await card.getByRole('checkbox', { name: 'Include this ticket' }).uncheck();
+    await expect(blocks).toHaveCount(0);
+    await card.getByRole('checkbox', { name: 'Include this ticket' }).check();
+    await expect(blocks.first()).toBeVisible();
+
+    // A pull request with no ticket: its time goes to the general ticket until it is linked.
+    const pull = step.locator('.ticket-card', {
+      has: page.locator('.badge-warning'),
+      hasText: 'acme/tools#7',
+    });
+    await expect(pull.locator('.badge-warning')).toHaveText('No ticket');
+    await expect(pull).toContainText('Until linked, its time goes to GWP-100');
+    await pull.getByRole('combobox', { name: 'Ticket for acme/tools#7' }).fill('doc-12');
+    await expect(pull).not.toContainText('Until linked');
+    await expect(step.locator('.ticket-card', { hasText: 'DOC-12' }).first()).toBeVisible();
+    await expect(preview.locator('.ev-ticket').filter({ hasText: 'DOC-12' }).first()).toBeVisible();
+    await checkScreen(page);
+
+    // Dragging an estimate block pins it at the new time.
+    const pinned = preview.locator('[data-item-id^="pin:"]');
+    await expect(pinned).toHaveCount(0);
+    const HOUR_PX = 48;
+    const block = blocks.first();
+    await block.evaluate((element) =>
+      element.scrollIntoView({ block: 'center', inline: 'nearest' }),
+    );
+    const box = await block.boundingBox();
+    if (box === null) throw new Error('No block to drag');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + HOUR_PX / 2, { steps: 10 });
+    await page.mouse.up();
+    await expect(pinned).toHaveCount(1);
+    await expect(pinned).toContainText('GWP-2070');
+
+    // The same with the keyboard: the focus stays on the block, now pinned.
+    const estimate = preview.locator('.ev-none[data-item-id^="est:"]').first();
+    await estimate.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(pinned).toHaveCount(2);
+    await expect(preview.locator('[data-item-id^="pin:"]:focus')).toHaveCount(1);
+    await checkScreen(page);
+
+    // Deleting an estimate block leaves its time empty, and survives a reload.
+    const none = preview.locator('.ev-none[data-item-id^="est:"]');
+    const before = await none.count();
+    await none.first().focus();
+    await page.keyboard.press('Delete');
+    await expect(none).toHaveCount(before - 1);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Your ticket work' })).toBeVisible();
+    await expect(pinned).toHaveCount(2, { timeout: 30_000 });
+  });
+
+  test.describe('step 5', () => {
+    // A mock Jira of this worker's own, so the test can read what it was sent and lock issues.
+    const jira = require('../mock-jira-server') as typeof import('../mock-jira-server');
+    const SEED_WEEK = '2026-09-28';
+    let server: Awaited<ReturnType<typeof jira.startServer>>;
+    let port: number;
+
+    test.beforeAll(async ({}, info) => {
+      port = 3100 + info.parallelIndex;
+      server = await jira.startServer(port);
+    });
+    test.afterAll(async () => jira.stopServer(server));
+    test.beforeEach(() => jira.resetMockJira());
+
+    async function openReview(page: Page): Promise<void> {
+      await useMocksWithGeneral(page);
+      await page.addInitScript((host) => {
+        const key = 'jira-timesheets:credentials';
+        const credentials = JSON.parse(localStorage.getItem(key) ?? '{}');
+        localStorage.setItem(key, JSON.stringify({ ...credentials, host }));
+      }, `http://localhost:${port}`);
+      await openWizard(page, SEED_WEEK);
+      for (const name of ['Next: Meetings', 'Next: General work', 'Next: Ticket work']) {
+        await page.getByRole('button', { name }).click();
+      }
+      await page.getByRole('button', { name: 'Next: Review' }).click();
+      await expect(page.getByRole('heading', { name: 'Review and save' })).toBeVisible();
+    }
+
+    function worklogWrites() {
+      return jira.writes().filter((write) => write.path.endsWith('/worklog'));
+    }
+
+    test('saves only what is ticked, safely, and home shows it', async ({ page }) => {
+      await openReview(page);
+      await checkScreen(page);
+      expect(worklogWrites()).toHaveLength(0);
+
+      const save = page.getByRole('button', { name: /^Save \d+ changes?$/ });
+      await expect(save).toBeEnabled({ timeout: 30_000 });
+      const before = Number((await save.textContent())?.match(/\d+/)?.[0]);
+      expect(before).toBeGreaterThan(1);
+      await page.locator('.change-row input').first().uncheck();
+      const ticked = before - 1;
+      await expect(save).toContainText(`Save ${ticked} `);
+      expect(worklogWrites()).toHaveLength(0);
+
+      await save.click();
+      const dialog = page.getByRole('dialog', { name: 'Saving to Jira' });
+      await expect(dialog).toContainText(`All ${ticked} changes saved`, { timeout: 30_000 });
+      await expect(dialog.getByRole('progressbar')).toHaveAttribute(
+        'aria-valuenow',
+        String(ticked),
+      );
+      await checkScreen(page);
+
+      const writes = jira.writes().filter((write) => write.path.includes('/worklog'));
+      expect(worklogWrites()).toHaveLength(ticked);
+      for (const write of writes.filter((w) => !w.path.includes('/properties/'))) {
+        expect(write.query['adjustEstimate']).toBe('leave');
+        expect(write.query['notifyUsers']).toBe('false');
+        expect(write.query['overrideEditableFlag']).toBeUndefined();
+        expect(write.path).not.toContain('/issue//');
+      }
+
+      await dialog.getByRole('button', { name: 'Back to week' }).click();
+      await expect(page).toHaveURL(new RegExp(`week=${SEED_WEEK}`));
+      await expect(page.locator('[data-item-id]', { hasText: 'GWP-100' }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+    });
+
+    test('a locked issue is listed with Retry', async ({ page }) => {
+      await openReview(page);
+      jira.lockIssue('GWP-100');
+      const save = page.getByRole('button', { name: /^Save \d+ changes?$/ });
+      await expect(save).toBeEnabled({ timeout: 30_000 });
+      await save.click();
+      const dialog = page.getByRole('dialog', { name: 'Saving to Jira' });
+      await expect(dialog.getByText(/Not saved \(\d+\)/)).toBeVisible({ timeout: 30_000 });
+      await expect(dialog.getByRole('button', { name: 'Back to week' })).toBeEnabled({
+        timeout: 30_000,
+      });
+      await expect(dialog).toContainText('locked');
+      await expect(dialog.getByRole('button', { name: 'Retry' }).first()).toBeEnabled();
+      await checkScreen(page);
+    });
   });
 });

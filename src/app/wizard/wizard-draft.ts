@@ -42,6 +42,8 @@ export interface WizardDraft {
   overrides: Record<string, { start: string; end: string } | 'deleted'>; // leave/meeting/general item ids
   existingEdits: Record<string, { start: string; end: string } | 'deleted'>; // by worklog id
   unticked: string[]; // change ids unticked in step 5
+  /** Worklogs this draft has created, as `createPrint`s, so saving again can't repeat them. */
+  saved: string[];
 }
 
 const STORAGE_PREFIX = 'jira-timesheets:wizard:';
@@ -69,6 +71,7 @@ export function freshDraft(weekKey: string): WizardDraft {
     overrides: {},
     existingEdits: {},
     unticked: [],
+    saved: [],
   };
 }
 
@@ -90,7 +93,8 @@ function isDraft(value: unknown, weekKey: string): value is WizardDraft {
     [1, 2, 3, 4, 5].includes(value['step'] as number) &&
     LEAVE_COMMENTS.includes(value['leaveComment'] as LeaveComment) &&
     records.every((name) => isRecord(value[name])) &&
-    arrays.every((name) => Array.isArray(value[name]))
+    arrays.every((name) => Array.isArray(value[name])) &&
+    (value['saved'] === undefined || Array.isArray(value['saved']))
   );
 }
 
@@ -105,7 +109,8 @@ export function storedDraft(weekKey: string): WizardDraft | null {
     const raw = localStorage.getItem(draftStorageKey(weekKey));
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isDraft(parsed, weekKey) ? parsed : null;
+    // Drafts stored before anything recorded what was saved have no `saved` list.
+    return isDraft(parsed, weekKey) ? { ...parsed, saved: parsed.saved ?? [] } : null;
   } catch {
     return null;
   }

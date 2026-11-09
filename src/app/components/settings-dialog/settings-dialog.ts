@@ -357,6 +357,15 @@ const THEME_OPTIONS = [
                   </div>
                   <div class="ticket-field">
                     <app-ticket-input
+                      [value]="draft()!.settings.teamsIssueKey"
+                      label="Teams chats ticket"
+                      [error]="validationErrors()['teamsIssueKey'] ?? null"
+                      (valueChange)="onTeamsTicketChange($event)"
+                    />
+                    <span class="field-hint">Used for Teams chats you log in step 3.</span>
+                  </div>
+                  <div class="ticket-field">
+                    <app-ticket-input
                       [value]="draft()!.settings.generalIssueKey"
                       label="General work ticket"
                       [error]="validationErrors()['generalIssueKey'] ?? null"
@@ -750,6 +759,12 @@ export class SettingsDialog {
   protected onLeaveTicketChange(value: string): void {
     this.draft.update((d) =>
       d === null ? d : { ...d, settings: { ...d.settings, leaveIssueKey: value } },
+    );
+  }
+
+  protected onTeamsTicketChange(value: string): void {
+    this.draft.update((d) =>
+      d === null ? d : { ...d, settings: { ...d.settings, teamsIssueKey: value } },
     );
   }
 

@@ -9,6 +9,15 @@
       <p>Leave goes to the leave ticket in the free time of each day.</p>
     }
   </div>
+  @if (needsLeaveTicket()) {
+    <div class="banner banner-warning" role="status">
+      <app-icon name="alert" />
+      <div class="banner-text">
+        <strong>Set a leave ticket in settings to save leave</strong>
+      </div>
+      <button type="button" class="btn btn-sm" (click)="openSettings.emit()">Open settings</button>
+    </div>
+  }
   <div class="stack">
     @for (day of days(); track day.date) {
       <div class="row">

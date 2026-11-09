@@ -35,6 +35,9 @@ export function validateSettings(settings: UserSettings): Record<string, string>
   if (!isIssueKey(settings.leaveIssueKey)) {
     errors['leaveIssueKey'] = 'Leave blank or enter a key like ABC-123';
   }
+  if (!isIssueKey(settings.teamsIssueKey)) {
+    errors['teamsIssueKey'] = 'Leave blank or enter a key like ABC-123';
+  }
   if (!isIssueKey(settings.generalIssueKey)) {
     errors['generalIssueKey'] = 'Leave blank or enter a key like ABC-123';
   }

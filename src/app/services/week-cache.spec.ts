@@ -147,4 +147,20 @@ describe('WeekCache', () => {
     expect(cache.weekKey()).toBe('2026-09-21');
     expect(cache.worklogs()).toEqual(otherWorklogs);
   });
+
+  it('reads Jira again for a week it was told to forget', async () => {
+    const cache = new WeekCache();
+    const fresh = worklogsFor(3, 'B');
+    const fetch = vi
+      .spyOn(jira, 'fetchMyWorklogs')
+      .mockResolvedValueOnce(worklogsFor(1, 'A'))
+      .mockResolvedValueOnce(fresh);
+    await cache.loadWeek(WEEK, jira, null);
+
+    cache.forget(WEEK);
+    await cache.loadWeek(WEEK, jira, null);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(cache.worklogs()).toEqual(fresh);
+  });
 });
