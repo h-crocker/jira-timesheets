@@ -14,7 +14,7 @@ import {
 } from 'jira.js/cloud';
 import server from './mock-jira-server';
 
-const { startServer, stopServer, resetMockJira, writes, lockIssue, failNext } = server;
+const { startServer, stopServer, resetMockJira, writes, lockIssue, unlockIssue, failNext } = server;
 
 const baseUrl = (port: number) => `http://localhost:${port}`;
 const basic = (email: string) => `Basic ${Buffer.from(`${email}:any-token`).toString('base64')}`;
@@ -324,6 +324,17 @@ describe('mock Jira server', () => {
     expect(refused.status).toBe(400);
     expect(Object.keys((await refused.json()).errors)).toEqual(['adjustEstimate']);
     expect((await del('leave')).status).toBe(204);
+  });
+
+  it('accepts writes again once an issue is unlocked', async () => {
+    lockIssue('GWP-2070');
+    unlockIssue('GWP-2070');
+    const response = await fetch(`${base}/rest/api/3/issue/GWP-2070/worklog`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ started: '2026-09-30T09:00:00.000+0000', timeSpentSeconds: 900 }),
+    });
+    expect(response.status).toBe(201);
   });
 
   it('refuses writes to a locked issue with Jira-style errors', async () => {

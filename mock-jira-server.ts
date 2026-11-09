@@ -1387,6 +1387,11 @@ function lockIssue(issueKey: string): void {
   lockedIssues.add(issueKey);
 }
 
+/** Lets worklog writes to `issueKey` through again. */
+function unlockIssue(issueKey: string): void {
+  lockedIssues.delete(issueKey);
+}
+
 /** Makes the next `count` writes fail with `status`, sending `headers` (e.g. Retry-After). */
 function failNext(status: number, count = 1, headers: Record<string, string> = {}): void {
   plannedFailure = count > 0 ? { status, remaining: count, headers } : null;
@@ -1402,4 +1407,4 @@ if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.m
   });
 }
 
-export = { startServer, stopServer, resetMockJira, writes, lockIssue, failNext };
+export = { startServer, stopServer, resetMockJira, writes, lockIssue, unlockIssue, failNext };

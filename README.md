@@ -19,7 +19,7 @@ steps in any order.
 2. **Meetings**: your Outlook meetings. Accepted meetings and ones you organise are ticked; choose a
    ticket for each and tick **Remember** to fill it in next time.
 3. **General work**: bursts of Teams messages that don't name a ticket (unticked until you tick
-   them), plus training, support or anything else you add.
+   them, logged on your Teams chats ticket), plus training, support or anything else you add.
 4. **Ticket work**: an estimate of which tickets the rest of your working time went on, from your
    commits, pushes, pull requests, reviews, Jira comments and status changes, including tickets you
    test. Time no evidence reaches goes to your general work ticket.
@@ -69,9 +69,10 @@ Enter your site (for example `https://your-site.atlassian.net`), your Atlassian 
 `you@example.com`) and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens).
 
 In **Settings → Tickets**, set the **Leave ticket** (for example `LEAVE-1`) and the **General work
-ticket** (for example `GEN-1`), used for time with no evidence. **Tester field** is the name of the
-Jira user field that says who tests a ticket (`Tester` by default): tickets where it's you count as
-your work.
+ticket** (for example `GEN-1`), used for time with no evidence. The **Teams chats ticket** is used
+for the Teams bursts you tick in step 3; leave it empty to use the general work ticket. **Tester
+field** is the name of the Jira user field that says who tests a ticket (`Tester` by default):
+tickets where it's you count as your work.
 
 ### GitHub
 

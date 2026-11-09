@@ -138,7 +138,7 @@ Note: Wizard page, stepper, per-week draft, evidence loading with source statuse
 - [x] 14.3 The step
 - [x] 14.4 Preview
 
-Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket check and remembered tickets (D17); meetings editable in the preview; 625 tests green.
+Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket check and remembered tickets (D17); meetings editable in the preview.
 
 ## Phase 15: Step 3, General work · status: done
 
@@ -146,7 +146,7 @@ Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket ch
 - [x] 15.2 Other work
 - [x] 15.3 The step
 
-Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket check and remembered tickets (D17); meetings editable in the preview; 625 tests green.
+Note: Teams bursts (D19, no message text, D7) and other work by form or by drawing; general items editable in the preview.
 
 ## Phase 16: Step 4, Ticket work · status: done
 
@@ -155,7 +155,7 @@ Note: Meeting rows from Outlook with D16 defaults, rounding, trimming, ticket ch
 - [x] 16.3 The step
 - [x] 16.4 Editing in the preview
 
-Note: Teams bursts (D19, no message text, D7) and other work by form or by drawing; general items editable in the preview; 676 tests green.
+Note: Ticket cards, estimate in the preview, exclude/link/pin/clear; every free slot accounted for.
 
 ## Phase 17: Step 5, Review and save · status: done
 
@@ -164,7 +164,7 @@ Note: Teams bursts (D19, no message text, D7) and other work by form or by drawi
 - [x] 17.3 The step
 - [x] 17.4 Saving
 
-Note: Ticket cards, estimate in the preview, exclude/link/pin/clear; every free slot accounted for.
+Note: Changes list, week checks, save dialog with progress and retry; save blocked without a leave ticket (D20); nothing with an empty ticket is ever sent; a partial save can't write twice.
 
 ## Phase 18: Remove the old app and update the docs · status: done
 
@@ -176,11 +176,11 @@ Note: Ticket cards, estimate in the preview, exclude/link/pin/clear; every free 
 
 Note: Old planner and UI removed, old settings fields dropped (old saved settings still load), README rewritten; dumb-components spec kept as the v2 guard.
 
-## Phase 19: End-to-end flow and polish · status: todo
+## Phase 19: End-to-end flow and polish · status: done
 
-- [ ] 19.1 The full journey
-- [ ] 19.2 Robustness
-- [ ] 19.3 Every screen, every size
-- [ ] 19.4 Fix what fails
+- [x] 19.1 The full journey
+- [x] 19.2 Robustness
+- [x] 19.3 Every screen, every size
+- [x] 19.4 Fix what fails
 
-Note: Changes list, week checks, save dialog with progress and retry; save blocked without a leave ticket (D20); nothing with an empty ticket is ever sent.
+Note: Full journey, robustness and every-screen checks added; no app changes needed; 739 tests in three zones, 254 e2e passed.
