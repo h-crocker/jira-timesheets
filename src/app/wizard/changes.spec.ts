@@ -36,7 +36,6 @@ describe('buildChanges', () => {
     const cases = [
       item('leave:a:0', 'LEAVE-1', 'Annual leave', 'leave'),
       item('meeting:b:0', 'WEB-2', 'Design review', 'meeting'),
-      item('teams:c:0', 'GEN-1', 'Teams chats', 'general'),
       item('other:d', 'GEN-1', 'Admin: expenses', 'general'),
       item('est:WEB-3:e', 'WEB-3', 'Review: acme/web#1 Title', 'review'),
       item('est:GEN-1:f', 'GEN-1', 'General work', 'none'),

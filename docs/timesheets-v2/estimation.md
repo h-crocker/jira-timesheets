@@ -7,8 +7,8 @@ a constant or a worked example to make an implementation pass.
 ## What it does
 
 Given a week's free working time and the evidence of what you did (commits, pushes, pull requests,
-reviews, comments, status changes, Teams messages that name a ticket), it proposes which ticket
-each free 15-minute slot of the week belongs to. It never touches time that is already decided
+reviews, comments, status changes), it proposes which ticket each free 15-minute slot of the week
+belongs to. It never touches time that is already decided
 (existing worklogs, leave, meetings, general work, blocks you placed yourself). It fills every
 free slot: with a ticket when some evidence reaches it, otherwise with the general work ticket,
 marked "no evidence".
@@ -33,8 +33,7 @@ export type EvidenceKind =
   | 'review' // GitHub: you submitted a review (any state); see startedAt
   | 'pr-comment' // GitHub: a comment of yours that isn't part of a review you submitted
   | 'jira-comment' // Jira: a comment you wrote
-  | 'jira-transition' // Jira: a status change you made; see transition
-  | 'teams-message'; // Teams: a message you sent that names this ticket
+  | 'jira-transition'; // Jira: a status change you made; see transition
 
 export interface Evidence {
   id: string; // unique and stable, e.g. "gh:acme/web#212:commit:<sha>"
@@ -167,7 +166,7 @@ Ignore evidence whose `issueKey` is in `excludedIssueKeys`.
 | any other `jira-transition` (including every transition made as Tester)                       | anchor, class **finish**                   | back    |
 | `review`                                                                                      | review session (Step 2)                    | –       |
 | `jira-comment`, `pr-comment`                                                                  | touch: its slot **and the slot before it** | back    |
-| `push`, `pr-merged`, `teams-message`                                                          | touch: its slot                            | back    |
+| `push`, `pr-merged`                                                                           | touch: its slot                            | back    |
 
 ## Step 2: precise claims
 

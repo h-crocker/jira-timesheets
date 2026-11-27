@@ -1,6 +1,17 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  DestroyRef,
+  Injectable,
+  InjectionToken,
+  type Signal,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import type { CalendarItem } from '../components/week-calendar/calendar-types';
 import type { CalendarItemChange } from '../components/week-calendar/week-calendar';
+import type { CalendarEventInfo } from '../models/domain';
 import {
   EVIDENCE_SOURCES,
   EvidenceService,
@@ -8,15 +19,13 @@ import {
   type WeekEvidence,
 } from '../services/evidence.service';
 import { JiraIntegrationService } from '../services/jira-integration.service';
-import { rememberMapping } from '../services/meeting-mappings';
 import { weekKey } from '../services/schedule-time';
 import { SettingsService } from '../services/settings.service';
 import { estimateTicketTime } from '../estimation/estimate';
 import { buildChanges, itemPrint, printIssueKey, withSaved, worklogPrint } from './changes';
 import type { WorklogChange } from '../services/save-queue';
-import { buildBursts, burstBlocks, burstRows, burstStepRows } from './bursts';
 import { existingWorklogItems, takenTime } from './existing-worklogs';
-import { buildLeaveBlocks, outOfOfficeSuggestions } from './leave';
+import { buildLeaveBlocks } from './leave';
 import {
   type MeetingAnswer,
   type TicketState,
@@ -78,26 +87,17 @@ export const TICKET_CHECK_DELAY_MS = 400;
 const WORKLOG_ITEM = 'wl:';
 const LEAVE_ITEM = 'leave:';
 const MEETING_ITEM = 'meeting:';
-const TEAMS_ITEM = 'teams:';
 const OTHER_ITEM = 'other:';
 /** A saved item Jira's search hasn't returned yet: shown, but no longer the wizard's to change. */
 const SAVED_ITEM = 'saved:';
 
 /** From step 4 everything in the preview can be changed (D21 for existing worklogs). */
-const EVERY_ITEM = [
-  WORKLOG_ITEM,
-  LEAVE_ITEM,
-  MEETING_ITEM,
-  TEAMS_ITEM,
-  OTHER_ITEM,
-  PINNED_ITEM,
-  ESTIMATE_ITEM,
-];
+const EVERY_ITEM = [WORKLOG_ITEM, LEAVE_ITEM, MEETING_ITEM, OTHER_ITEM, PINNED_ITEM, ESTIMATE_ITEM];
 
 /** The preview items each step lets you drag, resize and delete, by id prefix. */
 const EDITABLE_ITEMS: Record<number, string[]> = {
   2: [MEETING_ITEM],
-  3: [TEAMS_ITEM, OTHER_ITEM],
+  3: [OTHER_ITEM],
   4: EVERY_ITEM,
   5: EVERY_ITEM,
 };
@@ -117,16 +117,17 @@ const NOTHING_LOADED: WeekEvidence = {
   githubEvidence: [],
   unlinkedPulls: [],
   pullTitles: new Map(),
-  events: [],
-  messages: [],
-  messageKeys: new Set(),
-  status: {
-    jira: { state: 'loading' },
-    github: { state: 'loading' },
-    outlook: { state: 'loading' },
-    teams: { state: 'loading' },
-  },
+  status: { jira: { state: 'loading' }, github: { state: 'loading' } },
 };
+
+/**
+ * Where step 2's meetings for a week come from. Nothing supplies them yet, so step 2 is empty:
+ * a schedule of your meetings will.
+ */
+export const MEETING_SOURCE = new InjectionToken<(weekStart: Date) => Signal<CalendarEventInfo[]>>(
+  'MEETING_SOURCE',
+  { providedIn: 'root', factory: () => () => computed(() => []) },
+);
 
 /**
  * The wizard's state for one week: the draft (saved as you go), what has been loaded, and the
@@ -137,17 +138,17 @@ export class WizardStore {
   private readonly evidenceService = inject(EvidenceService);
   private readonly settingsService = inject(SettingsService);
   private readonly jira = inject(JiraIntegrationService);
+  private readonly meetingSource = inject(MEETING_SOURCE);
 
   readonly settings = this.settingsService.settings;
 
   private readonly week = signal<Date | null>(null);
   private readonly evidenceSource = signal<(() => WeekEvidence) | null>(null);
+  private readonly meetingsOfWeek = signal<(() => CalendarEventInfo[]) | null>(null);
 
   readonly draft = signal<WizardDraft>(freshDraft(''));
   /** Whether the draft as it is now is in localStorage. */
   readonly saved = signal(false);
-  /** A new draft takes Outlook's out-of-office suggestions once they are known (D18). */
-  private readonly suggestionsPending = signal(false);
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** What Jira said about tickets typed for meetings: their summary, or null when unknown. */
@@ -167,10 +168,6 @@ export class WizardStore {
   readonly step = computed(() => this.draft().step);
   /** Steps you have been on, other than the current one. */
   readonly doneSteps = computed(() => this.draft().visited.filter((step) => step !== this.step()));
-
-  readonly outOfOffice = computed(() =>
-    outOfOfficeSuggestions(this.evidence().events, this.settings(), this.weekStart()),
-  );
 
   /** Fingerprints of the worklogs Jira returned that you haven't edited. */
   private readonly uneditedPrints = computed(() => {
@@ -275,18 +272,16 @@ export class WizardStore {
   /** Step 2's meetings, with your answers or their defaults. */
   readonly meetingRows = computed(() =>
     buildMeetingRows(
-      this.evidence().events,
+      this.meetingsOfWeek()?.() ?? [],
       this.draft().meetings,
-      this.settings().meetingMappings,
       this.settings(),
       this.weekStart(),
     ),
   );
 
-  private readonly allMeetingRows = computed(() => [
-    ...this.meetingRows().days.flatMap((day) => day.rows),
-    ...this.meetingRows().declined,
-  ]);
+  private readonly allMeetingRows = computed(() =>
+    this.meetingRows().days.flatMap((day) => day.rows),
+  );
 
   /** 3. Attended meetings, in the time existing worklogs and leave leave free. */
   readonly meetingBlocks = computed(() =>
@@ -310,61 +305,15 @@ export class WizardStore {
     return applyOverrides(items, this.draft().overrides);
   });
 
-  /**
-   * Step 3's Teams bursts (D19), in the time existing worklogs, leave, meetings and other work
-   * leave free. Other work comes straight from the draft, not `generalItems`, which depends on this.
-   */
-  readonly burstRows = computed(() => {
-    const evidence = this.evidence();
-    const draft = this.draft();
-    const settings = this.settings();
-    const otherWork = draft.otherWork.map((entry) => ({
-      start: new Date(entry.start),
-      end: new Date(entry.end),
-    }));
-    const taken = [
-      ...takenTime(this.layoutExisting()),
-      ...takenTime(this.leaveItems()),
-      ...takenTime(this.meetingItems()),
-    ];
-    const bursts = buildBursts(
-      evidence.messages,
-      (key) => evidence.messageKeys.has(key),
-      taken,
-      settings,
-      this.weekStart(),
-      (id) => draft.bursts[id]?.include === true,
-    );
-    return burstRows(bursts, draft.bursts, settings.teamsIssueKey || settings.generalIssueKey, {
-      overrides: draft.overrides,
-      taken,
-      otherWork,
-    });
-  });
-
-  /** Step 3's bursts as shown, with ticket errors. */
-  readonly burstStep = computed(() => burstStepRows(this.burstRows(), this.ticketStateOf()));
-
   /** Step 3's "Other work" list. */
   readonly otherWorkRows = computed(() => otherWorkRows(this.draft().otherWork));
 
   /** The days other work can be added on. */
   readonly workDays = computed(() => workDays(this.weekStart(), this.settings().workDays));
 
-  /** 4. General work: ticked bursts and other work you added. */
-  readonly generalItems = computed<CalendarItem[]>(() => {
-    const draft = this.draft();
-    const bursts = burstBlocks(this.burstRows()).map((block): CalendarItem => ({
-      id: block.id,
-      issueKey: block.issueKey,
-      title: block.comment,
-      start: block.start,
-      end: block.end,
-      kind: 'general',
-      state: 'new',
-      editable: true,
-    }));
-    const other = draft.otherWork.map((entry): CalendarItem => ({
+  /** 4. General work: other work you added. */
+  readonly generalItems = computed<CalendarItem[]>(() =>
+    this.draft().otherWork.map((entry): CalendarItem => ({
       id: `${OTHER_ITEM}${entry.id}`,
       issueKey: entry.issueKey,
       title: workComment(entry.kind, entry.description),
@@ -373,9 +322,8 @@ export class WizardStore {
       kind: 'general',
       state: 'new',
       editable: true,
-    }));
-    return [...bursts, ...other];
-  });
+    })),
+  );
 
   /** Time the layers before ticket work take: what the estimate goes around (D13). */
   private readonly earlierTaken = computed(() => [
@@ -416,8 +364,6 @@ export class WizardStore {
       githubEvidence: evidence.githubEvidence,
       unlinkedPulls: evidence.unlinkedPulls,
       prLinks: this.prLinks(),
-      messages: evidence.messages,
-      isValidKey: (key) => evidence.messageKeys.has(key),
       excludedIssueKeys: draft.excludedIssueKeys,
     });
   });
@@ -508,7 +454,6 @@ export class WizardStore {
   readonly meetingTicketOptions = computed(() => {
     const evidence = this.evidence();
     return meetingTicketOptions(
-      this.settings().meetingMappings,
       [...evidence.jiraEvidence, ...evidence.githubEvidence],
       (evidence.worklogs ?? []).map((worklog) => worklog.issueKey),
       this.knownTickets(),
@@ -524,7 +469,7 @@ export class WizardStore {
     return [{ key: general, summary: this.knownTickets().get(general) ?? '' }, ...others];
   });
 
-  /** Tickets of ticked meetings and bursts to ask Jira about. */
+  /** Tickets of ticked meetings to ask Jira about. */
   private readonly ticketsToCheck = computed(() => {
     if (!this.canCheckTickets()) return [];
     const known = this.knownTickets();
@@ -533,9 +478,6 @@ export class WizardStore {
       ...this.meetingRows()
         .days.flatMap((day) => day.rows)
         .filter((row) => row.attended && !logged.has(row.id))
-        .map((row) => row.issueKey),
-      ...this.burstRows()
-        .filter((row) => row.ticked)
         .map((row) => row.issueKey),
     ].filter((key) => looksLikeIssueKey(key) && !known.has(key));
     // Step 4 shows each ticket's summary, and checks the tickets you link pull requests to.
@@ -667,29 +609,6 @@ export class WizardStore {
       const keys = this.ticketsToCheck();
       untracked(() => this.scheduleTicketCheck(keys));
     });
-
-    // A new draft takes Outlook's suggestions once the week's events are in (D18), only on days
-    // you haven't answered yet. A draft read back from storage never does.
-    effect(() => {
-      if (!this.suggestionsPending()) return;
-      const outlook = this.status().outlook.state;
-      if (outlook === 'loading') return;
-      untracked(() => {
-        this.suggestionsPending.set(false);
-        if (outlook !== 'done') return;
-        const suggested = Object.entries(this.outOfOffice());
-        const answered = this.draft().timeOff;
-        const fresh = suggested.filter(([date]) => answered[date] === undefined);
-        if (fresh.length === 0) return;
-        this.change((draft) => ({
-          ...draft,
-          timeOff: {
-            ...draft.timeOff,
-            ...Object.fromEntries(fresh.map(([date, s]) => [date, s.choice])),
-          },
-        }));
-      });
-    });
   }
 
   /** Opens the week: its saved draft, or a fresh one, and starts loading its data. */
@@ -699,9 +618,9 @@ export class WizardStore {
     const stored = storedDraft(key);
     this.week.set(weekStart);
     this.evidenceSource.set(this.evidenceService.week(weekStart));
+    this.meetingsOfWeek.set(this.meetingSource(weekStart));
     this.draft.set(stored ?? freshDraft(key));
     this.saved.set(stored !== null);
-    this.suggestionsPending.set(stored === null);
   }
 
   /** Reads everything again (the header's refresh button). */
@@ -724,7 +643,6 @@ export class WizardStore {
 
   next(): void {
     const step = this.step();
-    if (step === 2) this.rememberMeetingTickets();
     if (step < 5) this.goTo((step + 1) as WizardStep);
   }
 
@@ -748,7 +666,6 @@ export class WizardStore {
     const answer: MeetingAnswer = {
       attended: row.attended,
       issueKey: row.issueKey,
-      remember: row.remember,
       ...change,
     };
     this.change((draft) => ({ ...draft, meetings: { ...draft.meetings, [eventId]: answer } }));
@@ -803,16 +720,12 @@ export class WizardStore {
     }
     this.change((draft) => ({
       ...draft,
-      overrides: {
-        ...draft.overrides,
-        ...this.burstPartTimes(change.id),
-        [change.id]: { start, end },
-      },
+      overrides: { ...draft.overrides, [change.id]: { start, end } },
     }));
   }
 
   /**
-   * A preview item deleted: a meeting is unticked, a Teams burst unticked, other work removed.
+   * A preview item deleted: a meeting is unticked, other work removed.
    * From step 4: an estimate or pinned block leaves its time empty (`cleared`), an existing
    * worklog is marked for deletion (D21) and leave is removed.
    */
@@ -820,7 +733,6 @@ export class WizardStore {
     if (!this.canEdit(id)) return;
     const owner = id.slice(id.indexOf(':') + 1, id.lastIndexOf(':'));
     if (id.startsWith(MEETING_ITEM)) this.setMeeting(owner, { attended: false });
-    else if (id.startsWith(TEAMS_ITEM)) this.setBurst(owner, { include: false });
     else if (id.startsWith(OTHER_ITEM)) this.removeOtherWork(id.slice(OTHER_ITEM.length));
     else if (id.startsWith(ESTIMATE_ITEM) || id.startsWith(PINNED_ITEM)) this.clearItem(id);
     else if (id.startsWith(WORKLOG_ITEM)) {
@@ -851,22 +763,6 @@ export class WizardStore {
         ],
       };
     });
-  }
-
-  /** The other parts of a burst piece cut in two stay where they are when one part is moved. */
-  private burstPartTimes(id: string): WizardDraft['overrides'] {
-    if (!id.startsWith(TEAMS_ITEM)) return {};
-    const root = id.split('~')[0];
-    const parts = this.generalItems().filter(
-      (item) => item.id === root || item.id.startsWith(`${root}~`),
-    );
-    if (parts.length <= 1) return {};
-    return Object.fromEntries(
-      parts.map((item) => [
-        item.id,
-        { start: item.start.toISOString(), end: item.end.toISOString() },
-      ]),
-    );
   }
 
   /** Ticks or unticks a ticket in step 4: an unticked one's evidence is ignored. */
@@ -929,18 +825,9 @@ export class WizardStore {
     return null;
   }
 
-  /** Your answer for one Teams burst; the rest of it stays as shown. */
-  setBurst(burstId: string, change: Partial<WizardDraft['bursts'][string]>): void {
-    const row = this.burstRows().find((r) => r.id === burstId);
-    if (row === undefined) return;
-    const answer = { include: row.ticked, issueKey: row.issueKey, ...change };
-    this.change((draft) => ({ ...draft, bursts: { ...draft.bursts, [burstId]: answer } }));
-  }
-
   /**
    * Adds other work, or saves the entry being edited. Returns why it wasn't, when it overlaps
-   * time already taken: existing worklogs, leave, meetings or other entries. Ticked bursts give
-   * way to it (D19).
+   * time already taken: existing worklogs, leave, meetings or other entries.
    */
   saveOtherWork(value: WorkFormValue): string | null {
     const ownId = value.id === null ? null : `${OTHER_ITEM}${value.id}`;
@@ -948,7 +835,7 @@ export class WizardStore {
       ...this.existingItems().filter((item) => item.state !== 'deleted'),
       ...this.leaveItems(),
       ...this.meetingItems(),
-      ...this.generalItems().filter((item) => item.id !== ownId && !item.id.startsWith(TEAMS_ITEM)),
+      ...this.generalItems().filter((item) => item.id !== ownId),
     ].map((item) => ({
       title:
         item.kind === 'logged'
@@ -1011,7 +898,6 @@ export class WizardStore {
     clearDraft(key);
     this.draft.set(freshDraft(key));
     this.saved.set(false);
-    this.suggestionsPending.set(true);
   }
 
   /** Whether a preview item can be changed on this step. */
@@ -1024,30 +910,6 @@ export class WizardStore {
     if (this.saveTimer === null) return;
     this.cancelSave();
     this.write();
-  }
-
-  /**
-   * Remembers the tickets of ticked meetings with Remember ticked (D17), unless it is already
-   * the remembered one.
-   */
-  private rememberMeetingTickets(): void {
-    const stateOf = this.ticketStateOf();
-    const rows = this.meetingStep()
-      .days.flatMap((day) => day.rows)
-      .filter((row) => row.ticked && row.remember && !row.remembered)
-      .filter((row) => stateOf(row.issueKey) === 'valid');
-    if (rows.length === 0) return;
-    const now = new Date().toISOString();
-    const mappings = rows.reduce(
-      (all, row) =>
-        rememberMapping(
-          all,
-          { seriesId: row.seriesId, subject: row.subject, issueKey: row.issueKey },
-          now,
-        ),
-      this.settings().meetingMappings,
-    );
-    this.settingsService.updateSettings({ meetingMappings: mappings });
   }
 
   /** Asks Jira about `keys` once nothing has changed for a moment. */

@@ -1,5 +1,7 @@
 # Phase 03: Settings model v2
 
+> **Superseded in part:** the Microsoft settings and meeting mappings are removed by phase 20 (D34); meetings are in phase 21.
+
 **Goal.** The settings the redesign needs, loaded safely from whatever is saved today.
 
 **Read first.** `src/app/models/domain.ts`, `src/app/services/settings.service.ts` (+ spec),

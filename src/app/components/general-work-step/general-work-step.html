@@ -1,50 +1,8 @@
 <div class="stack">
   <div class="wizard-panel-head">
     <h2>What else did you do?</h2>
-    <p>
-      Chats with no ticket mentioned, training, support, admin. Drag on the calendar to add a block.
-    </p>
+    <p>Training, support, admin or anything else. Drag on the calendar to add a block.</p>
   </div>
-
-  <div class="group-title">From your Teams messages</div>
-  @if (empty()) {
-    <p class="muted">No Teams messages without a ticket this week. Go on to the next step.</p>
-  }
-  @if (bursts().length > 0) {
-    <div class="stack">
-      @for (row of bursts(); track row.id) {
-        <div class="row" [class.is-off]="!row.ticked">
-          <div class="row-main">
-            <label class="check"
-              ><input
-                type="checkbox"
-                [checked]="row.ticked"
-                [disabled]="row.overlapsLogged"
-                [attr.aria-label]="'Log ' + row.label"
-                (change)="onInclude(row.id, $event)"
-            /></label>
-            <div class="row-text">
-              <span class="row-title">{{ row.title }}</span
-              ><span class="row-meta">{{ row.meta }}</span>
-            </div>
-          </div>
-          @if (row.ticked) {
-            <div class="row-controls">
-              <app-ticket-input
-                size="sm"
-                [value]="row.issueKey"
-                [label]="'Ticket for ' + row.label"
-                [labelHidden]="true"
-                [options]="options()"
-                [error]="row.error"
-                (valueChange)="ticketChange.emit({ id: row.id, issueKey: $event })"
-              /><span></span>
-            </div>
-          }
-        </div>
-      }
-    </div>
-  }
 
   <div class="group-title">
     Other work<button type="button" class="btn btn-sm" (click)="addWork.emit()">

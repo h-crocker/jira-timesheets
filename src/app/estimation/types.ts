@@ -6,8 +6,7 @@ export type EvidenceKind =
   | 'review' // GitHub: you submitted a review (any state); see startedAt
   | 'pr-comment' // GitHub: a comment of yours that isn't part of a review you submitted
   | 'jira-comment' // Jira: a comment you wrote
-  | 'jira-transition' // Jira: a status change you made; see transition
-  | 'teams-message'; // Teams: a message you sent that names this ticket
+  | 'jira-transition'; // Jira: a status change you made; see transition
 
 export interface Evidence {
   id: string; // unique and stable, e.g. "gh:acme/web#212:commit:<sha>"

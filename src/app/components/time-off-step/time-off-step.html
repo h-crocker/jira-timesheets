@@ -30,11 +30,6 @@
             (valueChange)="onChoice(day.date, $event)"
           />
         </div>
-        @if (day.outOfOffice; as badge) {
-          <div class="row-meta">
-            <span class="badge badge-accent"><app-icon name="calendar" />{{ badge }}</span>
-          </div>
-        }
       </div>
     }
   </div>

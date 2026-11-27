@@ -13,8 +13,6 @@ export interface TimeOffDay {
   /** "Monday", the segmented control's name. */
   name: string;
   choice: TimeOffChoice;
-  /** The out-of-office badge (D18), or null. */
-  outOfOffice: string | null;
 }
 
 export interface TimeOffChange {

@@ -1,10 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import type {
-  GithubCredentials,
-  JiraCredentials,
-  MeetingMapping,
-  UserSettings,
-} from '../models/domain';
+import type { GithubCredentials, JiraCredentials, UserSettings } from '../models/domain';
 
 const SETTINGS_KEY = 'jira-timesheets:settings';
 const CREDENTIALS_KEY = 'jira-timesheets:credentials';
@@ -18,17 +13,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   workDays: [1, 2, 3, 4, 5],
   leaveIssueKey: '',
   githubOrgs: [],
-  teamsIssueKey: '',
   generalIssueKey: '',
   testerFieldName: 'Tester',
-  meetingMappings: [],
-  microsoft: {
-    tenantId: '',
-    clientId: '',
-    graphUrl: 'https://graph.microsoft.com/v1.0',
-    accessToken: '',
-    tokenUrl: '',
-  },
   theme: 'system',
 };
 
@@ -36,34 +22,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** A saved meeting mapping, or null when it has no id, subject or key and so is dropped. */
-function parseMeetingMapping(raw: unknown): MeetingMapping | null {
-  if (!isRecord(raw)) {
-    return null;
-  }
-  const id = typeof raw['id'] === 'string' && raw['id'].trim() !== '' ? raw['id'] : null;
-  const subject =
-    typeof raw['subject'] === 'string' && raw['subject'].trim() !== '' ? raw['subject'] : null;
-  const issueKey =
-    typeof raw['issueKey'] === 'string' && raw['issueKey'].trim() !== '' ? raw['issueKey'] : null;
-  if (id === null || subject === null || issueKey === null) {
-    return null;
-  }
-  const seriesId =
-    typeof raw['seriesId'] === 'string' && raw['seriesId'].trim() !== ''
-      ? raw['seriesId']
-      : undefined;
-  const updatedAt = typeof raw['updatedAt'] === 'string' ? raw['updatedAt'] : '';
-  return { id, seriesId, subject, issueKey, updatedAt };
-}
-
 function defaultSettings(): UserSettings {
   return {
     ...DEFAULT_SETTINGS,
     workDays: [...DEFAULT_SETTINGS.workDays],
     githubOrgs: [],
-    meetingMappings: [],
-    microsoft: { ...DEFAULT_SETTINGS.microsoft },
   };
 }
 
@@ -133,9 +96,6 @@ export class SettingsService {
         (value): value is string => typeof value === 'string',
       );
     }
-    if (typeof raw['teamsIssueKey'] === 'string') {
-      settings.teamsIssueKey = raw['teamsIssueKey'];
-    }
     // The general ticket replaces the placeholder one; fall back to it when it was never saved.
     if (typeof raw['generalIssueKey'] === 'string') {
       settings.generalIssueKey = raw['generalIssueKey'];
@@ -144,25 +104,6 @@ export class SettingsService {
     }
     if (typeof raw['testerFieldName'] === 'string') {
       settings.testerFieldName = raw['testerFieldName'];
-    }
-    if (Array.isArray(raw['meetingMappings'])) {
-      settings.meetingMappings = raw['meetingMappings'].flatMap((entry) => {
-        const mapping = parseMeetingMapping(entry);
-        return mapping === null ? [] : [mapping];
-      });
-    }
-    if (isRecord(raw['microsoft'])) {
-      const microsoft = raw['microsoft'];
-      settings.microsoft = {
-        tenantId: typeof microsoft['tenantId'] === 'string' ? microsoft['tenantId'] : '',
-        clientId: typeof microsoft['clientId'] === 'string' ? microsoft['clientId'] : '',
-        graphUrl:
-          typeof microsoft['graphUrl'] === 'string'
-            ? microsoft['graphUrl']
-            : DEFAULT_SETTINGS.microsoft.graphUrl,
-        accessToken: typeof microsoft['accessToken'] === 'string' ? microsoft['accessToken'] : '',
-        tokenUrl: typeof microsoft['tokenUrl'] === 'string' ? microsoft['tokenUrl'] : '',
-      };
     }
     if (raw['theme'] === 'system' || raw['theme'] === 'light' || raw['theme'] === 'dark') {
       settings.theme = raw['theme'];

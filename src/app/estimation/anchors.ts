@@ -84,7 +84,6 @@ export function classifyEvidence(
         break;
       case 'push':
       case 'pr-merged':
-      case 'teams-message':
         result.touches.push({ evidence: item, slots: [back] });
         break;
     }

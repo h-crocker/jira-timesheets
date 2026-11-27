@@ -5,13 +5,13 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { By } from '@angular/platform-browser';
 import { SaveDialog } from '../../components/save-dialog/save-dialog';
 import { WeekCalendarComponent } from '../../components/week-calendar/week-calendar';
-import type { JiraWorklog } from '../../models/domain';
+import type { CalendarEventInfo, JiraWorklog } from '../../models/domain';
 import { EvidenceService, type WeekEvidence } from '../../services/evidence.service';
 import { JiraIntegrationService } from '../../services/jira-integration.service';
 import { JiraWriteError, type WorklogWriter } from '../../services/save-queue';
 import { SettingsService } from '../../services/settings.service';
 import { freshDraft, storedDraft } from '../../wizard/wizard-draft';
-import { SAVE_DELAY_MS } from '../../wizard/wizard-store';
+import { MEETING_SOURCE, SAVE_DELAY_MS } from '../../wizard/wizard-store';
 import { WizardPage } from './wizard-page';
 
 // jsdom has no <dialog> methods.
@@ -49,21 +49,14 @@ function evidence(overrides: Partial<WeekEvidence['status']> = {}): WeekEvidence
     githubEvidence: [],
     unlinkedPulls: [],
     pullTitles: new Map(),
-    events: [],
-    messages: [],
-    messageKeys: new Set(),
-    status: {
-      jira: { state: 'done' },
-      github: { state: 'done' },
-      outlook: { state: 'done' },
-      teams: { state: 'done' },
-      ...overrides,
-    },
+    status: { jira: { state: 'done' }, github: { state: 'done' }, ...overrides },
   };
 }
 
 describe('WizardPage', () => {
   let week: ReturnType<typeof signal<WeekEvidence>>;
+  /** Step 2's meetings, as a schedule would supply them. */
+  let meetings: ReturnType<typeof signal<CalendarEventInfo[]>>;
   let evidenceService: {
     week: () => unknown;
     reload: ReturnType<typeof vi.fn>;
@@ -74,6 +67,7 @@ describe('WizardPage', () => {
     harness = undefined;
     localStorage.clear();
     week = signal(evidence());
+    meetings = signal<CalendarEventInfo[]>([]);
     evidenceService = { week: () => week, reload: vi.fn(), retry: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -83,6 +77,7 @@ describe('WizardPage', () => {
           { path: '', component: Elsewhere },
         ]),
         { provide: EvidenceService, useValue: evidenceService },
+        { provide: MEETING_SOURCE, useValue: () => meetings },
       ],
     });
     TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: 'LEAVE-1' });
@@ -201,20 +196,15 @@ describe('WizardPage', () => {
 
   it('lists sources while they load, with Retry for one that failed', async () => {
     week.set(
-      evidence({ github: { state: 'loading' }, teams: { state: 'error', message: 'Timed out' } }),
+      evidence({ github: { state: 'loading' }, jira: { state: 'error', message: 'Timed out' } }),
     );
     const { el, click } = await open();
     const items = Array.from(el.querySelectorAll('.check-item')).map((i) =>
       i.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(items).toEqual([
-      'Jira · Done',
-      'GitHub · Reading…',
-      'Outlook · Done',
-      "Teams · Couldn't read: Timed out Retry",
-    ]);
+    expect(items).toEqual(["Jira · Couldn't read: Timed out Retry", 'GitHub · Reading…']);
     await click('.check-item .btn', 'Retry');
-    expect(evidenceService.retry).toHaveBeenCalledWith(new Date(2026, 10, 2), 'teams');
+    expect(evidenceService.retry).toHaveBeenCalledWith(new Date(2026, 10, 2), 'jira');
 
     await click('.icon-btn[aria-label="Reload data"]');
     expect(evidenceService.reload).toHaveBeenCalled();
@@ -230,38 +220,36 @@ describe('WizardPage', () => {
     TestBed.inject(SettingsService).settingsOpen.set(false);
   });
 
-  it("says a step's source isn't connected and lets you carry on", async () => {
-    week.set(evidence({ outlook: { state: 'not-connected' }, teams: { state: 'loading' } }));
+  it('shows step 2 empty with no meetings, waiting for nothing', async () => {
+    week.set(evidence({ github: { state: 'loading' } }));
     const { el, click } = await open();
     await click('.step[aria-label="Meetings"]');
-    expect(el.querySelector('.banner')?.textContent).toContain("Outlook isn't connected");
-    await click('.banner .btn', 'Open settings');
-    expect(TestBed.inject(SettingsService).settingsOpen()).toBe(true);
-    TestBed.inject(SettingsService).settingsOpen.set(false);
+    expect(el.querySelector('h2')?.textContent).toBe('Which meetings did you go to?');
+    expect(el.textContent).toContain('No meetings found this week.');
+    expect(el.querySelector('.wizard-panel .banner')).toBeNull();
+    expect(el.textContent).not.toContain('Waiting for');
+    expect(el.querySelectorAll('.cal-event.ev-meeting')).toHaveLength(0);
+    expect((el.querySelector('.wizard-nav .btn-primary') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
 
     await click('.wizard-nav .btn-primary');
     expect(current(el)).toBe('General work');
-    expect(el.textContent).toContain('Waiting for Teams…');
+    expect(el.textContent).not.toContain('Waiting for');
+    await click('.wizard-nav .btn-primary');
+    expect(current(el)).toBe('Ticket work');
+    expect(el.textContent).toContain('Waiting for GitHub…');
   });
 
-  it('needs a ticket for each ticked meeting before Next, and remembers it on Next', async () => {
-    week.set({
-      ...evidence(),
-      events: [
-        {
-          id: 'evt-standup',
-          subject: 'Daily stand-up',
-          start: new Date(2026, 10, 4, 9, 30),
-          end: new Date(2026, 10, 4, 9, 45),
-          isAllDay: false,
-          isCancelled: false,
-          showAs: 'busy',
-          response: 'accepted',
-          seriesId: 'series-standup',
-          organizerName: 'Sam Example',
-        },
-      ],
-    });
+  it('needs a ticket for each ticked meeting before Next', async () => {
+    meetings.set([
+      {
+        id: 'evt-standup',
+        subject: 'Daily stand-up',
+        start: new Date(2026, 10, 4, 9, 30),
+        end: new Date(2026, 10, 4, 9, 45),
+      },
+    ]);
     const { el, click, harness } = await open();
     await click('.step[aria-label="Meetings"]');
     const next = el.querySelector('.wizard-nav .btn-primary') as HTMLButtonElement;
@@ -281,9 +269,6 @@ describe('WizardPage', () => {
 
     await click('.wizard-nav .btn-primary');
     expect(current(el)).toBe('General work');
-    expect(TestBed.inject(SettingsService).settings().meetingMappings).toMatchObject([
-      { seriesId: 'series-standup', subject: 'Daily stand-up', issueKey: 'OPS-12' },
-    ]);
   });
 
   it('adds other work in step 3 with the form, or by drawing on the preview', async () => {

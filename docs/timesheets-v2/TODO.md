@@ -184,3 +184,26 @@ Note: Old planner and UI removed, old settings fields dropped (old saved setting
 - [x] 19.4 Fix what fails
 
 Note: Full journey, robustness and every-screen checks added; no app changes needed; 739 tests in three zones, 254 e2e passed.
+
+## Phase 20: Remove Microsoft 365 · status: done
+
+- [x] 20.1 Services, mock and dependency
+- [x] 20.2 Settings
+- [x] 20.3 Evidence and estimation
+- [x] 20.4 Wizard
+- [x] 20.5 Tests and docs
+- [x] 20.6 Budget
+
+Note: Graph, MSAL, the Graph mock, Teams bursts, out-of-office suggestions and meeting mappings removed; draft version 2; the last meeting-model clean-up of 20.4 is done in phase 21 with the schedule.
+
+## Phase 21: Scheduled meetings · status: todo
+
+- [ ] 21.1 Model and settings
+- [ ] 21.2 Pure helpers
+- [ ] 21.3 Draft
+- [ ] 21.4 Step 2
+- [ ] 21.5 The meeting form
+- [ ] 21.6 Schedule page
+- [ ] 21.7 End-to-end
+
+Note:

@@ -27,7 +27,7 @@ edit anything.
 
 1. `docs/timesheets-v2/rules.md` and the phase file you were given.
 2. The `decisions.md` entries the phase cites.
-3. UI phases (05, 06, 07, 13, 14, 15, 16, 17, 19): `docs/timesheets-v2/design.md` and the matching
+3. UI phases (05, 06, 07, 13, 14, 15, 16, 17, 19, 21): `docs/timesheets-v2/design.md` and the matching
    screen in `docs/timesheets-v2/mockup.html` (its CSS and markup).
 4. Estimation phases (09, 10, 12, 16): `docs/timesheets-v2/estimation.md`.
 5. The changes: `git diff --cached --stat`, then `git diff --cached` (file by file if it's long).

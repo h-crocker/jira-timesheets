@@ -79,7 +79,7 @@ Take the first phase in TODO.md whose status isn't `done`. Phases run strictly i
    answer it yourself. `STATUS: PARTIAL` because its context ran out → start a fresh implementer
    for the same phase (step 2, with the ticked tasks listed). That doesn't count as a fix round.
 4. **Gates.** Run these yourself:
-   - Phase 01: `npm test -- --watch=false`, `npm run build` and `npm run test:tz`. Phases 02–19: `npm run check` (phase 02 creates it).
+   - Phase 01: `npm test -- --watch=false`, `npm run build` and `npm run test:tz`. Phases 02–21: `npm run check` (phase 02 creates it).
    - `git add -A`, then each of these must print nothing:
 
      ```sh

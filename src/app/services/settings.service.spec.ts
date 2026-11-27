@@ -10,17 +10,8 @@ const DEFAULTS = {
   workDays: [1, 2, 3, 4, 5],
   leaveIssueKey: '',
   githubOrgs: [],
-  teamsIssueKey: '',
   generalIssueKey: '',
   testerFieldName: 'Tester',
-  meetingMappings: [],
-  microsoft: {
-    tenantId: '',
-    clientId: '',
-    graphUrl: 'https://graph.microsoft.com/v1.0',
-    accessToken: '',
-    tokenUrl: '',
-  },
   theme: 'system',
 };
 
@@ -164,18 +155,7 @@ describe('SettingsService', () => {
     const settings = new SettingsService().settings();
     expect(settings.generalIssueKey).toBe('GEN-1');
     expect(settings.testerFieldName).toBe('Tester');
-    expect(settings.meetingMappings).toEqual([]);
-    expect(settings.microsoft).toEqual(DEFAULTS.microsoft);
     expect(settings.theme).toBe('system');
-  });
-
-  it('loads saved settings with no Teams chats ticket, and keeps one that is saved', () => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ generalIssueKey: 'GEN-1' }));
-    expect(new SettingsService().settings().teamsIssueKey).toBe('');
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ teamsIssueKey: 'CHAT-1' }));
-    expect(new SettingsService().settings().teamsIssueKey).toBe('CHAT-1');
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ teamsIssueKey: 42 }));
-    expect(new SettingsService().settings().teamsIssueKey).toBe('');
   });
 
   it('prefers the general ticket over the placeholder when both are saved', () => {
@@ -186,23 +166,30 @@ describe('SettingsService', () => {
     expect(new SettingsService().settings().generalIssueKey).toBe('GEN-2');
   });
 
-  it('drops meeting mappings missing an id, subject or key, keeping the valid ones', () => {
+  it('loads settings saved with fields it no longer has, ignoring them', () => {
     localStorage.setItem(
       SETTINGS_KEY,
       JSON.stringify({
+        generalIssueKey: 'GEN-1',
+        teamsIssueKey: 'CHAT-1',
         meetingMappings: [
           { id: 'a', subject: 'Deploy', issueKey: 'API-87', updatedAt: '2026-11-05T09:00:00Z' },
-          { id: 'b', issueKey: 'API-87' },
-          { subject: 'Deploy', issueKey: 'API-87' },
-          { id: 'd', subject: 'Deploy' },
-          'junk',
-          42,
         ],
+        microsoft: {
+          tenantId: 't-1',
+          clientId: 'c-1',
+          graphUrl: 'https://graph.example.com/v1.0',
+          accessToken: 'test-token',
+          tokenUrl: 'http://localhost:4100/token',
+        },
       }),
     );
-    expect(new SettingsService().settings().meetingMappings).toEqual([
-      { id: 'a', subject: 'Deploy', issueKey: 'API-87', updatedAt: '2026-11-05T09:00:00Z' },
-    ]);
+    const service = new SettingsService();
+    expect(service.settings()).toEqual({ ...DEFAULTS, generalIssueKey: 'GEN-1' });
+
+    service.updateSettings({ startTime: '10:00' });
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '');
+    expect(Object.keys(stored).sort()).toEqual(Object.keys(DEFAULTS).sort());
   });
 
   it('loads the new fields when they are saved, keeping defaults for the rest', () => {
@@ -211,19 +198,11 @@ describe('SettingsService', () => {
       JSON.stringify({
         testerFieldName: 'QA',
         theme: 'dark',
-        microsoft: { tenantId: 't-1', clientId: 'c-1', graphUrl: 'https://graph.example.com/v1.0' },
       }),
     );
     const settings = new SettingsService().settings();
     expect(settings.testerFieldName).toBe('QA');
     expect(settings.theme).toBe('dark');
-    expect(settings.microsoft).toEqual({
-      tenantId: 't-1',
-      clientId: 'c-1',
-      graphUrl: 'https://graph.example.com/v1.0',
-      accessToken: '',
-      tokenUrl: '',
-    });
     expect(settings.generalIssueKey).toBe('');
   });
 
@@ -233,16 +212,12 @@ describe('SettingsService', () => {
       JSON.stringify({
         generalIssueKey: 42,
         testerFieldName: 7,
-        meetingMappings: { not: 'an array' },
-        microsoft: 'nope',
         theme: 'blue',
       }),
     );
     const settings = new SettingsService().settings();
     expect(settings.generalIssueKey).toBe('');
     expect(settings.testerFieldName).toBe('Tester');
-    expect(settings.meetingMappings).toEqual([]);
-    expect(settings.microsoft).toEqual(DEFAULTS.microsoft);
     expect(settings.theme).toBe('system');
   });
 

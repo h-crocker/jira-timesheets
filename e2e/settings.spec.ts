@@ -10,17 +10,12 @@ const FIELDS_IN_ORDER = [
   'input#gh-api',
   'input#gh-token',
   'input#gh-orgs',
-  'input#ms-tenant',
-  'input#ms-client',
-  'input#ms-graph',
   'input#w-start',
   'input#w-hours',
   'input#w-lunch',
   'input:Leave ticket',
   'input:General work ticket',
   'input#t-tester',
-  'button:Export',
-  'button:Import',
   'button:Cancel',
   'button:Save',
 ];
@@ -119,29 +114,6 @@ test.describe('Settings dialog', () => {
     await expect(dialog.locator('#jira-site')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('button', { name: 'Open settings' })).toBeFocused();
-  });
-
-  test('saving the mock Graph API URL signs in to Microsoft as Mock User', async ({ page }) => {
-    // No useMocks: the Graph API URL starts as Microsoft's own.
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Open settings' }).click();
-    const dialog = page.locator('app-settings-dialog dialog');
-    const microsoftBadge = dialog.locator('.connection-head .badge').nth(2);
-    await expect(dialog.getByLabel('Graph API URL')).toHaveValue(
-      'https://graph.microsoft.com/v1.0',
-    );
-    await expect(microsoftBadge).toHaveText('Not signed in');
-
-    await dialog.getByLabel('Graph API URL').fill('http://localhost:3002/v1.0');
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Open settings' }).click();
-    await expect(microsoftBadge).toHaveText('Signed in as Mock User');
-    await dialog.getByRole('button', { name: 'Sign out' }).click();
-    await expect(microsoftBadge).toHaveText('Not signed in');
-    await dialog.getByRole('button', { name: 'Sign in with Microsoft' }).click();
-    await expect(microsoftBadge).toHaveText('Signed in as Mock User');
   });
 
   // Playwright runs this once per project (desktop/laptop/phone × light/dark).

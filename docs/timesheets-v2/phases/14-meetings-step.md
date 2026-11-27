@@ -1,5 +1,7 @@
 # Phase 14: Step 2, Meetings
 
+> **Superseded in part:** step 2 is rebuilt on scheduled meetings by phase 21 (D28–D33).
+
 **Goal.** Confirm which Outlook meetings you attended and their tickets, with tickets remembered
 for next time.
 

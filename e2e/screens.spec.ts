@@ -1,13 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { checkScreen } from './support/checks';
-import {
-  connect,
-  fillMeetingTickets,
-  openSeedWizard,
-  pressSave,
-  SEED_WEEK,
-  useOwnMocks,
-} from './support/own-mocks';
+import { connect, openSeedWizard, pressSave, SEED_WEEK, useOwnMocks } from './support/own-mocks';
 
 test.describe('Every screen', () => {
   const mocks = useOwnMocks();
@@ -45,7 +38,6 @@ test.describe('Every screen', () => {
       page.getByRole('heading', { name: 'Which meetings did you go to?' }),
     ).toBeVisible();
     await checkScreen(page);
-    await fillMeetingTickets(page);
 
     await page.getByRole('button', { name: 'Next: General work' }).click();
     await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
@@ -82,27 +74,8 @@ test.describe('Every screen', () => {
       page.getByRole('heading', { name: 'Which meetings did you go to?' }),
     ).toBeVisible();
 
-    // Space ticks the tentative meeting; it then needs a ticket too.
-    const tentative = page.getByRole('checkbox', { name: 'Attended Lunch talk: accessible forms' });
-    await tentative.focus();
-    await page.keyboard.press('Space');
-    await expect(tentative).toBeChecked();
-
-    // Fill every meeting ticket with real key presses. Each pass re-queries for the first empty
-    // input and types into it: this stays keyboard-only, can't skip a row, and copes with the
-    // ticket input that only appears once the tentative meeting above is ticked.
-    const inputs = page.locator('app-meetings-step .row-controls input.input');
-    for (let pass = 0; pass < 20; pass++) {
-      const values = await inputs.evaluateAll((els) =>
-        els.map((el) => (el as HTMLInputElement).value),
-      );
-      const empty = values.indexOf('');
-      if (empty === -1) break;
-      await inputs.nth(empty).pressSequentially('GWP-100');
-      await page.keyboard.press('Escape');
-      await expect(inputs.nth(empty)).toHaveValue('GWP-100');
-    }
-    for (const input of await inputs.all()) await expect(input).toHaveValue('GWP-100');
+    // No meetings yet (nothing supplies them), so there is nothing to answer.
+    await expect(page.locator('app-meetings-step .row')).toHaveCount(0);
 
     const next = page.getByRole('button', { name: 'Next: General work' });
     await expect(next).toBeEnabled();

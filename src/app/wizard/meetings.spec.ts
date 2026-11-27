@@ -1,4 +1,4 @@
-import type { CalendarEventInfo, MeetingMapping, UserSettings } from '../models/domain';
+import type { CalendarEventInfo, UserSettings } from '../models/domain';
 import {
   type MeetingRow,
   buildMeetingBlocks,
@@ -29,22 +29,11 @@ function event(
   end: Date,
   extra: Partial<CalendarEventInfo> = {},
 ): CalendarEventInfo {
-  return {
-    id,
-    subject: `Meeting ${id}`,
-    start,
-    end,
-    isAllDay: false,
-    isCancelled: false,
-    showAs: 'busy',
-    response: 'accepted',
-    organizerName: 'Sam Example',
-    ...extra,
-  };
+  return { id, subject: `Meeting ${id}`, start, end, ...extra };
 }
 
-function rows(events: CalendarEventInfo[], draft = {}, mappings: MeetingMapping[] = []) {
-  return buildMeetingRows(events, draft, mappings, SETTINGS, WEEK);
+function rows(events: CalendarEventInfo[], draft = {}) {
+  return buildMeetingRows(events, draft, SETTINGS, WEEK);
 }
 
 function row(id: string, start: Date, end: Date, extra: Partial<MeetingRow> = {}): MeetingRow {
@@ -56,79 +45,30 @@ function row(id: string, start: Date, end: Date, extra: Partial<MeetingRow> = {}
     start,
     end,
     time: `${hhmm(start)}–${hhmm(end)}`,
-    recurring: false,
-    response: 'accepted',
-    cancelled: false,
-    status: 'Accepted',
     notes: [],
     attended: true,
     issueKey: 'OPS-12',
-    remembered: false,
-    remember: true,
     ...extra,
   };
 }
 
 describe('buildMeetingRows', () => {
-  it('leaves out events shown as out of office (D16)', () => {
-    const result = rows([
-      event('a', at(4, 9), at(4, 10)),
-      event('away', at(4, 13), at(4, 17), { showAs: 'oof', response: 'organizer' }),
-      event('gone', at(5, 13), at(5, 17), { showAs: 'oof', response: 'declined' }),
+  it('ticks every meeting with no ticket until you answer', () => {
+    const result = rows([event('a', at(4, 9), at(4, 10)), event('b', at(4, 10), at(4, 11))]);
+    expect(result.days[0].rows.map((r) => [r.id, r.attended, r.issueKey])).toEqual([
+      ['a', true, ''],
+      ['b', true, ''],
     ]);
-    expect(result.days.flatMap((day) => day.rows).map((row) => row.id)).toEqual(['a']);
-    expect(result.declined).toEqual([]);
-  });
-
-  it('ticks accepted meetings and ones you organise, not tentative or unanswered ones', () => {
-    const result = rows([
-      event('a', at(4, 9), at(4, 10), { response: 'accepted' }),
-      event('b', at(4, 10), at(4, 11), { response: 'organizer' }),
-      event('c', at(4, 11), at(4, 12), { response: 'tentativelyAccepted' }),
-      event('d', at(4, 14), at(4, 15), { response: 'notResponded' }),
-      event('e', at(4, 15), at(4, 16), { response: 'none' }),
-    ]);
-    const all = result.days.flatMap((day) => day.rows);
-    expect(all.map((r) => [r.id, r.attended, r.status])).toEqual([
-      ['a', true, 'Accepted'],
-      ['b', true, 'Organiser'],
-      ['c', false, 'Tentative'],
-      ['d', false, 'Unanswered'],
-      ['e', false, 'Unanswered'],
-    ]);
-    expect(all.every((r) => r.remember)).toBe(true);
   });
 
   it("takes the draft's answers once set", () => {
-    const result = rows(
-      [
-        event('a', at(4, 9), at(4, 10)),
-        event('c', at(4, 11), at(4, 12), { response: 'tentativelyAccepted' }),
-      ],
-      {
-        a: { attended: false, issueKey: 'WEB-142', remember: false },
-        c: { attended: true, issueKey: '', remember: true },
-      },
-    );
+    const result = rows([event('a', at(4, 9), at(4, 10)), event('c', at(4, 11), at(4, 12))], {
+      a: { attended: false, issueKey: 'WEB-142' },
+      c: { attended: true, issueKey: '' },
+    });
     const [a, c] = result.days[0].rows;
-    expect([a.attended, a.issueKey, a.remember]).toEqual([false, 'WEB-142', false]);
+    expect([a.attended, a.issueKey]).toEqual([false, 'WEB-142']);
     expect([c.attended, c.issueKey]).toEqual([true, '']);
-  });
-
-  it('leaves out all-day events and folds declined and cancelled ones away', () => {
-    const result = rows([
-      event('a', at(4, 9), at(4, 10)),
-      event('all-day', at(4, 0), at(5, 0), { isAllDay: true }),
-      event('declined', at(5, 15), at(5, 16), { response: 'declined' }),
-      event('cancelled', at(5, 11), at(5, 12), { isCancelled: true }),
-    ]);
-    expect(result.days.flatMap((day) => day.rows.map((r) => r.id))).toEqual(['a']);
-    expect(result.declined.map((r) => [r.id, r.status, r.day, r.time])).toEqual([
-      ['cancelled', 'Cancelled', 'Thu', '11:00–12:00'],
-      ['declined', 'Declined', 'Thu', '15:00–16:00'],
-    ]);
-    expect(result.declinedCount).toBe(1);
-    expect(result.cancelledCount).toBe(1);
   });
 
   it('leaves out events outside the week', () => {
@@ -147,41 +87,6 @@ describe('buildMeetingRows', () => {
       ['2026-11-05', 'Thursday 5', '2 meetings'],
     ]);
     expect(result.days[1].rows.map((r) => r.id)).toEqual(['early', 'late']);
-  });
-
-  it('fills the remembered ticket, by series first, then by title', () => {
-    const mappings: MeetingMapping[] = [
-      { id: 'subject:stand-up', subject: 'Stand-up', issueKey: 'GEN-1', updatedAt: '' },
-      { id: 'series:s1', seriesId: 's1', subject: 'Old name', issueKey: 'OPS-12', updatedAt: '' },
-    ];
-    const result = rows(
-      [
-        event('series', at(4, 9), at(4, 10), { subject: 'Stand-up', seriesId: 's1' }),
-        event('title', at(4, 10), at(4, 11), { subject: '  stand-UP ' }),
-        event('none', at(4, 11), at(4, 12), { subject: 'Something else' }),
-      ],
-      {},
-      mappings,
-    );
-    const [series, title, none] = result.days[0].rows;
-    expect([series.issueKey, series.remembered, series.recurring]).toEqual(['OPS-12', true, true]);
-    expect([title.issueKey, title.remembered, title.recurring]).toEqual(['GEN-1', true, false]);
-    expect([none.issueKey, none.remembered]).toEqual(['', false]);
-  });
-
-  it("prefers the draft's ticket to the remembered one, and then isn't Remembered", () => {
-    const mappings: MeetingMapping[] = [
-      { id: 'series:s1', seriesId: 's1', subject: 'Stand-up', issueKey: 'OPS-12', updatedAt: '' },
-    ];
-    const result = rows(
-      [event('a', at(4, 9), at(4, 10), { subject: 'Stand-up', seriesId: 's1' })],
-      { a: { attended: true, issueKey: 'WEB-142', remember: true } },
-      mappings,
-    );
-    expect([result.days[0].rows[0].issueKey, result.days[0].rows[0].remembered]).toEqual([
-      'WEB-142',
-      false,
-    ]);
   });
 
   it('rounds both ends to the nearest quarter hour, an exact half up', () => {
@@ -319,7 +224,7 @@ describe('meetingStep', () => {
       event('empty', at(4, 10), at(4, 11)),
       event('unknown', at(4, 11), at(4, 12)),
       event('checking', at(4, 14), at(4, 15)),
-      event('off', at(4, 15), at(4, 16), { response: 'tentativelyAccepted' }),
+      event('off', at(4, 15), at(4, 16)),
     ]);
     const draft = (id: string, issueKey: string) => ({
       ...result.days[0].rows.find((r) => r.id === id)!,
@@ -335,7 +240,7 @@ describe('meetingStep', () => {
             draft('empty', ''),
             draft('unknown', 'NOPE-1'),
             draft('checking', 'API-87'),
-            draft('off', ''),
+            { ...draft('off', ''), attended: false },
           ],
         },
       ],
@@ -349,7 +254,6 @@ describe('meetingStep', () => {
       ['off', false, null],
     ]);
     expect(step.missing).toBe(3);
-    expect(step.days[0].rows[4].meta).toBe('Tentative');
   });
 
   it('unticks and disables meetings already logged, and needs no ticket for them', () => {
@@ -358,7 +262,7 @@ describe('meetingStep', () => {
     expect(step.days[0].rows[0]).toMatchObject({
       ticked: false,
       alreadyLogged: true,
-      meta: 'Accepted · Already logged',
+      meta: 'Already logged',
       error: null,
     });
     expect(step.missing).toBe(0);
@@ -366,9 +270,8 @@ describe('meetingStep', () => {
 });
 
 describe('meetingTicketOptions', () => {
-  it('lists remembered tickets, then evidence this week, then existing worklogs, once each', () => {
+  it('lists tickets with evidence this week, then existing worklogs, once each', () => {
     const options = meetingTicketOptions(
-      [{ id: 'm', subject: 'Stand-up', issueKey: 'OPS-12', updatedAt: '' }],
       [
         { issueKey: 'WEB-151', at: at(3, 10) },
         { issueKey: 'OLD-1', at: at(1, 10) },
@@ -382,8 +285,8 @@ describe('meetingTicketOptions', () => {
       WEEK,
     );
     expect(options).toEqual([
-      { key: 'OPS-12', summary: 'Team ceremonies' },
       { key: 'WEB-151', summary: '' },
+      { key: 'OPS-12', summary: 'Team ceremonies' },
       { key: 'WEB-142', summary: 'Checkout' },
     ]);
   });

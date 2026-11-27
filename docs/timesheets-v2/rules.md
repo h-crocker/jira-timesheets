@@ -11,14 +11,14 @@ Read this before doing anything. The coordinator, implementers and reviewers all
 - `npm run check` (added in phase 02) runs everything: formatting, style lint, the token check
   (`npm run lint:tokens`: tokens match the mockup and meet contrast), tests in three zones, build,
   end-to-end.
-- Checks that must pass before a phase is finished: Phase 01: `npm test -- --watch=false`, `npm run build` and `npm run test:tz`. Phases 02–19: `npm run check` (phase 02 creates it).
+- Checks that must pass before a phase is finished: Phase 01: `npm test -- --watch=false`, `npm run build` and `npm run test:tz`. Phases 02–21: `npm run check` (phase 02 creates it).
 - Format the files you changed with `npx prettier --write <files>`.
 
 ## Never
 
-- **Never call a real Jira, GitHub or Microsoft service.** Tests and end-to-end runs use the mocks:
-  `mock-jira-server.ts`, `mock-github-server.ts` and (from phase 11) `mock-graph-server.ts`, started
-  by `npm run mock-server`. When you need an endpoint, add it to the mock with the real API's shape
+- **Never call a real Jira or GitHub service** (or any other outside service). Tests and end-to-end
+  runs use the mocks: `mock-jira-server.ts` and `mock-github-server.ts`, started by
+  `npm run mock-server`. When you need an endpoint, add it to the mock with the real API's shape
   and test it in the mock's spec.
 - **Never add personal data.** The repository is public. No tokens, real names, real email addresses
   (use `@example.com`), real ticket keys or real timesheet data in code, tests, fixtures, docs or
@@ -41,7 +41,7 @@ Read this before doing anything. The coordinator, implementers and reviewers all
 - `src/app/pages/*`: page components (routed). They may inject services and hold state.
 - `src/app/components/*`: display components. Inputs and outputs only: **no dependency injection**
   (except `ElementRef`/`viewChild` for DOM work). No service calls.
-- `src/app/services/*`: services that talk to Jira, GitHub, Microsoft or `localStorage`, and pure
+- `src/app/services/*`: services that talk to Jira, GitHub or `localStorage`, and pure
   helpers next to them.
 - `src/app/estimation/*`: pure functions only (no Angular imports). Evidence mapping and the
   estimate live here.

@@ -9,17 +9,8 @@ function settings(overrides: Partial<UserSettings> = {}): UserSettings {
     workDays: [1, 2, 3, 4, 5],
     leaveIssueKey: '',
     githubOrgs: [],
-    teamsIssueKey: '',
     generalIssueKey: '',
     testerFieldName: 'Tester',
-    meetingMappings: [],
-    microsoft: {
-      tenantId: '',
-      clientId: '',
-      graphUrl: 'https://graph.microsoft.com/v1.0',
-      accessToken: '',
-      tokenUrl: '',
-    },
     theme: 'system',
     ...overrides,
   };
@@ -100,9 +91,6 @@ describe('validateSettings', () => {
       expect(validateSettings(settings({ leaveIssueKey: 'nope' }))).toEqual({
         leaveIssueKey: 'Leave blank or enter a key like ABC-123',
       });
-      expect(validateSettings(settings({ teamsIssueKey: 'nope' }))).toEqual({
-        teamsIssueKey: 'Leave blank or enter a key like ABC-123',
-      });
       expect(validateSettings(settings({ generalIssueKey: 'ABC' }))).toEqual({
         generalIssueKey: 'Leave blank or enter a key like ABC-123',
       });
@@ -110,10 +98,6 @@ describe('validateSettings', () => {
         generalIssueKey: 'Leave blank or enter a key like ABC-123',
       });
     });
-  });
-
-  it('accepts a Teams chats ticket shaped like ABC-123', () => {
-    expect(validateSettings(settings({ teamsIssueKey: 'CHAT-1' }))).toEqual({});
   });
 
   describe('testerFieldName', () => {
@@ -127,79 +111,6 @@ describe('validateSettings', () => {
           testerFieldName: 'Enter a field name',
         });
       }
-    });
-  });
-
-  describe('microsoft', () => {
-    it('accepts blank ids, a GUID, and an http(s) graph URL', () => {
-      expect(
-        validateSettings(
-          settings({
-            microsoft: {
-              tenantId: '',
-              clientId: '123e4567-e89b-12d3-a456-426614174000',
-              graphUrl: 'http://graph.example.com/v1.0',
-              accessToken: '',
-              tokenUrl: '',
-            },
-          }),
-        ),
-      ).toEqual({});
-    });
-
-    it('rejects ids that are not blank and not GUIDs', () => {
-      expect(
-        validateSettings(
-          settings({
-            microsoft: {
-              tenantId: 'nope',
-              clientId: '',
-              graphUrl: 'https://graph.microsoft.com/v1.0',
-              accessToken: '',
-              tokenUrl: '',
-            },
-          }),
-        ),
-      ).toEqual({ 'microsoft.tenantId': 'Leave blank or enter a GUID' });
-      expect(
-        validateSettings(
-          settings({
-            microsoft: {
-              tenantId: '',
-              clientId: '123',
-              graphUrl: 'https://graph.microsoft.com/v1.0',
-              accessToken: '',
-              tokenUrl: '',
-            },
-          }),
-        ),
-      ).toEqual({ 'microsoft.clientId': 'Leave blank or enter a GUID' });
-    });
-
-    it('rejects a graph URL that is not http(s)', () => {
-      for (const graphUrl of ['ftp://example.com', 'not a url', '']) {
-        expect(
-          validateSettings(
-            settings({
-              microsoft: { tenantId: '', clientId: '', graphUrl, accessToken: '', tokenUrl: '' },
-            }),
-          ),
-        ).toEqual({ 'microsoft.graphUrl': 'Enter a http(s) URL' });
-      }
-    });
-
-    it('accepts a blank or http(s) token URL and rejects anything else', () => {
-      const base = { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' };
-      for (const tokenUrl of ['', 'http://localhost:4100/token', 'https://host/t']) {
-        const errors = validateSettings(
-          settings({ microsoft: { ...base, accessToken: '', tokenUrl } }),
-        );
-        expect(errors['microsoft.tokenUrl']).toBeUndefined();
-      }
-      const errors = validateSettings(
-        settings({ microsoft: { ...base, accessToken: '', tokenUrl: 'not a url' } }),
-      );
-      expect(errors['microsoft.tokenUrl']).toBe('Leave blank or enter a http(s) URL');
     });
   });
 });

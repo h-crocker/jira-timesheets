@@ -1,7 +1,7 @@
 <div class="stack">
   <div class="wizard-panel-head">
     <h2>Which meetings did you go to?</h2>
-    <p>From your Outlook calendar. Tickets you choose are remembered for next time.</p>
+    <p>From your schedule.</p>
   </div>
 
   @if (empty()) {
@@ -27,11 +27,8 @@
             <div class="row-text">
               <span class="row-title">{{ row.subject }}</span
               ><span class="row-meta"
-                ><span class="row-time">{{ row.time }}</span>
-                @if (row.recurring) {
-                  <app-icon name="repeat" /><span class="visually-hidden">Recurring,</span>
-                }
-                {{ row.meta }}</span
+                ><span class="row-time">{{ row.time }}</span
+                >{{ row.meta }}</span
               >
             </div>
           </div>
@@ -46,43 +43,10 @@
                 [error]="row.error"
                 (valueChange)="ticketChange.emit({ id: row.id, issueKey: $event })"
               />
-              @if (row.remembered) {
-                <span class="badge badge-success">Remembered</span>
-              } @else {
-                <label class="check remember"
-                  ><input
-                    type="checkbox"
-                    [checked]="row.remember"
-                    [attr.aria-label]="'Remember the ticket for ' + row.subject"
-                    (change)="onRemember(row.id, $event)"
-                  />Remember</label
-                >
-              }
             </div>
           }
         </div>
       }
     </div>
-  }
-
-  @if (view().declined.length > 0) {
-    <details class="collapsible">
-      <summary>
-        Declined ({{ view().declinedCount }}) and cancelled ({{ view().cancelledCount }})
-      </summary>
-      <div class="stack declined">
-        @for (row of view().declined; track row.id) {
-          <div class="row is-off">
-            <div class="row-text">
-              <span class="row-title">{{ row.subject }}</span
-              ><span class="row-meta"
-                ><span class="row-time">{{ row.day }} {{ row.time }}</span
-                >{{ row.status }}</span
-              >
-            </div>
-          </div>
-        }
-      </div>
-    </details>
   }
 </div>

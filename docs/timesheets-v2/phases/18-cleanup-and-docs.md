@@ -1,5 +1,7 @@
 # Phase 18: Remove the old app and update the docs
 
+> **Superseded in part:** the Microsoft 365 README section is removed by phase 20.
+
 **Goal.** No dead code from the old planner, and a README that explains the new app.
 
 **Read first.** `docs/timesheets-v2/decisions.md` (D27), `README.md`, `src/app/` (use

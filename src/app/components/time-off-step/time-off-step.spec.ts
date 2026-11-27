@@ -4,14 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { TimeOffStep, type TimeOffDay } from './time-off-step';
 
 const DAYS: TimeOffDay[] = [
-  { date: '2026-11-02', label: 'Mon 2', name: 'Monday', choice: 'working', outOfOffice: null },
-  {
-    date: '2026-11-06',
-    label: 'Fri 6',
-    name: 'Friday',
-    choice: 'afternoon',
-    outOfOffice: 'Out of office in Outlook from 13:00',
-  },
+  { date: '2026-11-02', label: 'Mon 2', name: 'Monday', choice: 'working' },
+  { date: '2026-11-06', label: 'Fri 6', name: 'Friday', choice: 'afternoon' },
 ];
 
 describe('TimeOffStep', () => {
@@ -24,7 +18,7 @@ describe('TimeOffStep', () => {
     return fixture;
   }
 
-  it('shows a row per day with the choice pressed and the out-of-office badge', () => {
+  it('shows a row per day with the choice pressed', () => {
     const el: HTMLElement = render().nativeElement;
     expect(el.querySelector('h2')?.textContent).toBe('Any time off this week?');
     expect(el.querySelector('.wizard-panel-head .key')?.textContent).toBe('LEAVE-1');
@@ -32,10 +26,7 @@ describe('TimeOffStep', () => {
     expect(friday.querySelector('[aria-pressed="true"]')?.textContent?.trim()).toBe(
       'Afternoon off',
     );
-    expect(el.querySelectorAll('.badge')).toHaveLength(1);
-    expect(el.querySelector('.badge')?.textContent).toContain(
-      'Out of office in Outlook from 13:00',
-    );
+    expect(el.querySelectorAll('.badge')).toHaveLength(0);
     expect((el.querySelector('#leave-kind') as HTMLSelectElement).value).toBe('Sick leave');
   });
 

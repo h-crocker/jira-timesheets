@@ -38,7 +38,7 @@ describe('wizard draft', () => {
   it('gives a fresh draft for another version', () => {
     localStorage.setItem(
       draftStorageKey(WEEK),
-      JSON.stringify({ ...freshDraft(WEEK), version: 2, step: 3 }),
+      JSON.stringify({ ...freshDraft(WEEK), version: 3, step: 3 }),
     );
     expect(loadDraft(WEEK)).toEqual(freshDraft(WEEK));
   });
@@ -54,11 +54,23 @@ describe('wizard draft', () => {
     expect(loadDraft(WEEK)).toEqual(freshDraft(WEEK));
   });
 
-  it('loads a version 1 draft from before saved existed, with nothing saved', () => {
-    const { saved: _saved, ...older } = freshDraft(WEEK);
-    localStorage.setItem(draftStorageKey(WEEK), JSON.stringify({ ...older, step: 4 }));
-    expect(loadDraft(WEEK).step).toBe(4);
-    expect(loadDraft(WEEK).saved).toEqual([]);
+  it('gives a fresh draft for a version 1 draft, with answers no longer asked for', () => {
+    localStorage.setItem(
+      draftStorageKey(WEEK),
+      JSON.stringify({
+        ...freshDraft(WEEK),
+        version: 1,
+        step: 4,
+        meetings: { 'event-1': { attended: true, issueKey: 'WEB-142', remember: true } },
+        bursts: {},
+      }),
+    );
+    expect(loadDraft(WEEK)).toEqual(freshDraft(WEEK));
+    expect(storedDraft(WEEK)).toBeNull();
+  });
+
+  it('is version 2', () => {
+    expect(freshDraft(WEEK).version).toBe(2);
   });
 
   it('gives a fresh draft when saved is not a list', () => {

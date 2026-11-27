@@ -21,8 +21,6 @@ export function cloneDraft(draft: SettingsDraft): SettingsDraft {
       ...draft.settings,
       workDays: [...draft.settings.workDays],
       githubOrgs: [...draft.settings.githubOrgs],
-      meetingMappings: draft.settings.meetingMappings.map((mapping) => ({ ...mapping })),
-      microsoft: { ...draft.settings.microsoft },
     },
     jira: { ...draft.jira },
     github: { ...draft.github },

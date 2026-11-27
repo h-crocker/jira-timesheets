@@ -54,23 +54,17 @@
             <app-meetings-step
               [view]="store.meetingStep()"
               [options]="store.meetingTicketOptions()"
-              [loaded]="outlookLoaded()"
               (attendedChange)="onAttended($event)"
               (ticketChange)="onMeetingTicket($event)"
-              (rememberChange)="onRemember($event)"
             />
           }
           @case (3) {
             <app-general-work-step
-              [bursts]="store.burstStep()"
               [entries]="store.otherWorkRows()"
               [options]="store.generalTicketOptions()"
-              [loaded]="teamsLoaded()"
               [days]="store.workDays()"
               [form]="workForm()"
               [formError]="workFormError()"
-              (includeChange)="onIncludeBurst($event)"
-              (ticketChange)="onBurstTicket($event)"
               (addWork)="addWork()"
               (editWork)="editWork($event)"
               (removeWork)="removeWork($event)"
@@ -102,15 +96,7 @@
           }
         }
 
-        @if (notConnected(); as message) {
-          <div class="banner">
-            <app-icon name="plug" />
-            <div class="banner-text">
-              <strong>{{ message }}</strong>
-            </div>
-            <button type="button" class="btn btn-sm" (click)="openSettings()">Open settings</button>
-          </div>
-        } @else if (waitingFor(); as message) {
+        @if (waitingFor(); as message) {
           <p class="muted">{{ message }}</p>
         }
       </div>

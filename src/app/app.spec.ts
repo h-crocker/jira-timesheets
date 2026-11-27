@@ -7,7 +7,6 @@ import { HomePage } from './pages/home/home-page';
 import { GithubIntegrationService } from './services/github-integration.service';
 import { JiraConnection } from './services/jira-connection';
 import { JiraIntegrationService } from './services/jira-integration.service';
-import { MSAL_LOADER, MicrosoftAuthService } from './services/microsoft-auth.service';
 import { SettingsService } from './services/settings.service';
 
 // jsdom has no <dialog> methods.
@@ -54,10 +53,6 @@ describe('App (shell)', () => {
         { provide: JiraConnection, useValue: jiraConnection },
         { provide: GithubIntegrationService, useValue: github },
         { provide: JiraIntegrationService, useValue: jira },
-        {
-          provide: MSAL_LOADER,
-          useValue: () => Promise.reject(new Error('MSAL must not load in these tests')),
-        },
       ],
     });
   });
@@ -206,75 +201,6 @@ describe('App (shell)', () => {
       app.onSave(draft(settings, { jira: { ...JIRA, apiToken: 'new-token' } }));
       await settle(fixture);
       expect(reads()).toBe(before + 1);
-    });
-  });
-
-  describe('Microsoft 365', () => {
-    const MOCK_GRAPH = {
-      tenantId: '',
-      clientId: '',
-      graphUrl: 'http://localhost:3002/v1.0',
-      accessToken: '',
-      tokenUrl: '',
-    };
-
-    it('signs in to the mock when its Graph API URL is saved, and shows it next time', async () => {
-      const { fixture, settings, app } = await create();
-      settings.settingsOpen.set(true);
-      await settle(fixture);
-      expect(app.microsoftStatus()).toEqual({ kind: 'not-connected' });
-
-      app.onSave(draft(settings, { settings: { ...settings.settings(), microsoft: MOCK_GRAPH } }));
-      await settle(fixture);
-      expect(TestBed.inject(MicrosoftAuthService).account()?.name).toBe('Mock User');
-      expect(app.microsoftStatus()).toEqual({ kind: 'connected', name: 'Mock User' });
-
-      settings.settingsOpen.set(true);
-      await settle(fixture);
-      const badges = root(fixture).querySelectorAll('.connection-head .badge');
-      expect(badges[2].textContent!.trim()).toBe('Signed in as Mock User');
-    });
-
-    it('signs out of the previous account when the Graph API URL changes', async () => {
-      const { fixture, settings, app } = await create((s) =>
-        s.updateSettings({ microsoft: MOCK_GRAPH }),
-      );
-      expect(TestBed.inject(MicrosoftAuthService).account()).not.toBeNull();
-      app.onSave(
-        draft(settings, {
-          settings: {
-            ...settings.settings(),
-            microsoft: {
-              ...MOCK_GRAPH,
-              graphUrl: 'https://graph.microsoft.com/v1.0',
-              accessToken: '',
-              tokenUrl: '',
-            },
-          },
-        }),
-      );
-      await settle(fixture);
-      expect(TestBed.inject(MicrosoftAuthService).account()).toBeNull();
-      expect(app.microsoftStatus()).toEqual({ kind: 'not-connected' });
-    });
-
-    it('signs in and out from the buttons, showing errors on the badge', async () => {
-      const { app } = await create();
-      await app.onSignInMicrosoft(MOCK_GRAPH);
-      expect(app.microsoftStatus()).toEqual({ kind: 'connected', name: 'Mock User' });
-      await app.onSignOutMicrosoft();
-      expect(app.microsoftStatus()).toEqual({ kind: 'not-connected' });
-
-      await app.onSignInMicrosoft({
-        ...MOCK_GRAPH,
-        graphUrl: 'https://graph.microsoft.com/v1.0',
-        accessToken: '',
-        tokenUrl: '',
-      });
-      expect(app.microsoftStatus()).toEqual({
-        kind: 'error',
-        message: 'Enter the tenant ID and application (client) ID to sign in',
-      });
     });
   });
 

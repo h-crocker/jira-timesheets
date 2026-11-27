@@ -13,7 +13,6 @@ import {
   pinFromEstimate,
   pinnedItems,
   pullNameOf,
-  teamsEvidence,
   testerKeys,
   ticketComment,
   ticketWorkSummary,
@@ -57,8 +56,6 @@ function sources(changes: Partial<TicketWorkSources> = {}): TicketWorkSources {
     githubEvidence: [],
     unlinkedPulls: [],
     prLinks: {},
-    messages: [],
-    isValidKey: (key) => key.startsWith('WEB-'),
     excludedIssueKeys: [],
     ...changes,
   };
@@ -93,27 +90,6 @@ describe('buildEstimateInput', () => {
     expect(input.weekStart).toBe(WEEK);
   });
 
-  it('adds Teams messages only for valid keys, on the first valid key', () => {
-    const input = buildEstimateInput(
-      sources({
-        messages: [
-          { id: 'm1', chatId: 'c', at: at(0, 10), issueKeys: ['NOPE-1', 'WEB-2', 'WEB-3'] },
-          { id: 'm2', chatId: 'c', at: at(0, 11), issueKeys: ['NOPE-1'] },
-          { id: 'm3', chatId: 'c', at: at(0, 12), issueKeys: [] },
-        ],
-      }),
-    );
-    expect(input.evidence).toEqual([
-      {
-        id: 'teams:m1',
-        issueKey: 'WEB-2',
-        at: at(0, 10),
-        kind: 'teams-message',
-        label: 'Teams message',
-      },
-    ]);
-  });
-
   it('fixes the earlier layers, pinned blocks and cleared time', () => {
     const input = buildEstimateInput(
       sources({
@@ -143,14 +119,6 @@ describe('buildEstimateInput', () => {
     const gh = evidence('gh:acme/web#1:commit:a', 'WEB-1', at(0, 11), 'commit');
     const input = buildEstimateInput(sources({ jiraEvidence: [jira], githubEvidence: [gh] }));
     expect(input.evidence).toEqual([jira, gh]);
-  });
-});
-
-describe('teamsEvidence', () => {
-  it('makes none for messages without a valid key', () => {
-    expect(
-      teamsEvidence([{ id: 'm', chatId: 'c', at: at(0, 9), issueKeys: ['X-1'] }], () => false),
-    ).toEqual([]);
   });
 });
 

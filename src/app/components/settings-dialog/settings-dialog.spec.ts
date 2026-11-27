@@ -1,12 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SettingsDialog } from './settings-dialog';
-import type {
-  UserSettings,
-  JiraCredentials,
-  GithubCredentials,
-  MicrosoftSettings,
-} from '../../models/domain';
+import type { UserSettings, JiraCredentials, GithubCredentials } from '../../models/domain';
 import type { ConnectionStatus, SettingsDraft } from './settings-draft';
 
 const SETTINGS: UserSettings = {
@@ -16,17 +11,8 @@ const SETTINGS: UserSettings = {
   workDays: [1, 2, 3, 4, 5],
   leaveIssueKey: 'LEAVE-1',
   githubOrgs: [],
-  teamsIssueKey: '',
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
-  meetingMappings: [],
-  microsoft: {
-    tenantId: '',
-    clientId: '',
-    graphUrl: 'https://graph.microsoft.com/v1.0',
-    accessToken: '',
-    tokenUrl: '',
-  },
   theme: 'system',
 };
 
@@ -69,13 +55,10 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
       [githubCredentials]="githubCredentials"
       [jiraStatus]="jiraStatus"
       [githubStatus]="githubStatus"
-      [microsoftStatus]="microsoftStatus"
       (save)="onSave($event)"
       (closed)="onClosed()"
       (testJira)="testedJira = $event"
       (testGithub)="testedGithub = $event"
-      (signInMicrosoft)="signInWith = $event"
-      (signOutMicrosoft)="signOuts = signOuts + 1"
     />
   `,
   imports: [SettingsDialog],
@@ -86,13 +69,10 @@ class Host {
   githubCredentials = GITHUB;
   jiraStatus: ConnectionStatus = NOT_CONNECTED;
   githubStatus: ConnectionStatus = NOT_CONNECTED;
-  microsoftStatus: ConnectionStatus = NOT_CONNECTED;
   saved: SettingsDraft | null = null;
   closedCount = 0;
   testedJira: JiraCredentials | null = null;
   testedGithub: GithubCredentials | null = null;
-  signInWith: MicrosoftSettings | null = null;
-  signOuts = 0;
 
   onSave(draft: SettingsDraft): void {
     this.saved = draft;
@@ -171,81 +151,25 @@ describe('SettingsDialog', () => {
     expect(saved!.github).toEqual(GITHUB);
   });
 
-  it('edits the Teams chats ticket, shown before the general work ticket', () => {
+  it('has only the Jira and GitHub connections, and the leave and general work tickets', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const fields = Array.from(root.querySelectorAll('#s-tickets .ticket-field'));
     expect(fields.map((field) => field.querySelector('label')?.textContent)).toEqual([
       'Leave ticket',
-      'Teams chats ticket',
       'General work ticket',
     ]);
-    expect(fields[1].querySelector('.field-hint')?.textContent).toBe(
-      'Used for Teams chats you log in step 3.',
-    );
-
-    const input = fields[1].querySelector('input') as HTMLInputElement;
-    input.value = 'CHAT-1';
-    input.dispatchEvent(new Event('input'));
-    input.dispatchEvent(new Event('blur'));
-    fixture.detectChanges();
-    (root.querySelector('button.btn-primary') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.saved!.settings.teamsIssueKey).toBe('CHAT-1');
-  });
-
-  it('Forget removes a mapping from the local copy', () => {
-    const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.settings = {
-      ...SETTINGS,
-      meetingMappings: [
-        {
-          id: 'm1',
-          subject: 'Standup',
-          issueKey: 'OPS-1',
-          updatedAt: '2026-11-01T09:00:00Z',
-        },
-      ],
-    };
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const forgetButton = root.querySelector('button.btn-danger') as HTMLButtonElement;
-    forgetButton.click();
-    fixture.detectChanges();
-
-    const rows = root.querySelectorAll('.mapping-row');
-    expect(rows).toHaveLength(0);
-  });
-
-  it('Save emits the edited copy after a forget', () => {
-    const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.settings = {
-      ...SETTINGS,
-      meetingMappings: [
-        {
-          id: 'm1',
-          subject: 'Standup',
-          issueKey: 'OPS-1',
-          updatedAt: '2026-11-01T09:00:00Z',
-        },
-      ],
-    };
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const forgetButton = root.querySelector('button.btn-danger') as HTMLButtonElement;
-    forgetButton.click();
-    fixture.detectChanges();
-
-    const saveButton = root.querySelector('button.btn-primary') as HTMLButtonElement;
-    saveButton.click();
-    fixture.detectChanges();
-
-    const saved = fixture.componentInstance.saved;
-    expect(saved).not.toBeNull();
-    expect(saved!.settings.meetingMappings).toHaveLength(0);
+    expect(
+      Array.from(root.querySelectorAll('.connection-head strong')).map((s) => s.textContent),
+    ).toEqual(['Jira', 'GitHub']);
+    expect(Array.from(root.querySelectorAll('.settings-nav a')).map((a) => a.textContent)).toEqual([
+      'Connections',
+      'Working week',
+      'Tickets',
+      'Appearance',
+    ]);
+    expect(root.querySelector('input[type="file"]')).toBeNull();
   });
 
   function render(configure?: (host: Host) => void) {
@@ -328,60 +252,6 @@ describe('SettingsDialog', () => {
     expect(badges[1].querySelector('use')).toBeNull();
   });
 
-  it('Sign in with Microsoft sends the values as typed; Sign out asks to sign out', () => {
-    const fixture = render();
-    const root = fixture.nativeElement as HTMLElement;
-    type(root, '#ms-graph', 'http://localhost:3002/v1.0');
-    fixture.detectChanges();
-    const microsoft = root.querySelectorAll('.connection')[2] as HTMLElement;
-    button(root, 'Sign in with Microsoft', microsoft).click();
-    expect(fixture.componentInstance.signInWith).toEqual({
-      tenantId: '',
-      clientId: '',
-      graphUrl: 'http://localhost:3002/v1.0',
-      accessToken: '',
-      tokenUrl: '',
-    });
-    button(root, 'Sign out', microsoft).click();
-    expect(fixture.componentInstance.signOuts).toBe(1);
-    expect(fixture.componentInstance.saved).toBeNull();
-  });
-
-  it('shows who you are signed in to Microsoft as, or why not', () => {
-    const badge = (status: ConnectionStatus) =>
-      (
-        render((host) => (host.microsoftStatus = status)).nativeElement as HTMLElement
-      ).querySelectorAll('.connection-head .badge')[2];
-    const signedIn = badge({ kind: 'connected', name: 'Mock User' });
-    expect(signedIn.textContent!.trim()).toBe('Signed in as Mock User');
-    expect(signedIn.classList).toContain('badge-success');
-
-    const failed = badge({ kind: 'error', message: 'user_cancelled' });
-    expect(failed.textContent!.trim()).toBe('user_cancelled');
-    expect(failed.classList).toContain('badge-danger');
-    expect(badge({ kind: 'not-connected' }).textContent!.trim()).toBe('Not signed in');
-  });
-
-  it('marks a series mapping with the repeat icon', () => {
-    const fixture = render((host) => {
-      host.settings = {
-        ...SETTINGS,
-        meetingMappings: [
-          {
-            id: 'm1',
-            subject: 'Daily stand-up',
-            seriesId: 'series-1',
-            issueKey: 'OPS-12',
-            updatedAt: '2026-11-01T09:00:00Z',
-          },
-        ],
-      };
-    });
-    const badge = (fixture.nativeElement as HTMLElement).querySelector('.mapping-row .badge')!;
-    expect(badge.textContent!.trim()).toBe('Series');
-    expect(badge.querySelector('use')!.getAttribute('href')).toBe('#i-repeat');
-  });
-
   it('scrolls to a section from the nav and marks it current', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
@@ -399,15 +269,6 @@ describe('SettingsDialog', () => {
     }
     expect(scrolled.map((element) => element.id)).toEqual(['s-tickets']);
     expect(root.querySelector('a[href="#s-tickets"]')!.getAttribute('aria-current')).toBe('true');
-  });
-
-  it('Import opens the file chooser', () => {
-    const fixture = render();
-    const root = fixture.nativeElement as HTMLElement;
-    const fileInput = root.querySelector('input[type="file"]') as HTMLInputElement;
-    const click = vi.spyOn(fileInput, 'click').mockImplementation(() => undefined);
-    button(root, 'Import').click();
-    expect(click).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the organisations as typed and saves them parsed', () => {

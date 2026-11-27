@@ -51,7 +51,7 @@ function stepFourItems(): CalendarItem[] {
     at(3, 16 * 60, 16 * 60 + 30, 'meeting', 'GEN-1', '1:1 with Sam', { state: 'new' }),
     at(4, 9 * 60 + 30, 9 * 60 + 45, 'meeting', 'OPS-12', 'Daily stand-up', { state: 'new' }),
     at(2, 15 * 60, 16 * 60, 'general', 'TRAIN-3', 'Security training', { state: 'new' }),
-    at(3, 14 * 60, 14 * 60 + 30, 'general', 'GEN-1', 'Teams chats', { state: 'new' }),
+    at(3, 14 * 60, 14 * 60 + 30, 'general', 'GEN-1', 'Support: release checks', { state: 'new' }),
     at(2, 13 * 60 + 45, 14 * 60, 'ticket', 'WEB-151', 'Saved cards list', {
       state: 'new',
       estimated: true,
@@ -98,17 +98,8 @@ const SETTINGS: UserSettings = {
   workDays: [1, 2, 3, 4, 5],
   leaveIssueKey: 'LEAVE-1',
   githubOrgs: [],
-  teamsIssueKey: '',
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
-  meetingMappings: [],
-  microsoft: {
-    tenantId: '',
-    clientId: '',
-    graphUrl: 'https://graph.microsoft.com/v1.0',
-    accessToken: '',
-    tokenUrl: '',
-  },
   theme: 'system',
 };
 

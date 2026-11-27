@@ -2,8 +2,6 @@ import type { UserSettings } from '../models/domain';
 
 /** A Jira issue key: one or more uppercase letters, a hyphen, one or more digits, e.g. WEB-142. */
 const ISSUE_KEY = /^[A-Z]+-\d+$/;
-/** A GUID, e.g. 123e4567-e89b-12d3-a456-426614174000. */
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Every problem with `settings`, keyed by the field that has it, with a short message for each.
@@ -35,26 +33,11 @@ export function validateSettings(settings: UserSettings): Record<string, string>
   if (!isIssueKey(settings.leaveIssueKey)) {
     errors['leaveIssueKey'] = 'Leave blank or enter a key like ABC-123';
   }
-  if (!isIssueKey(settings.teamsIssueKey)) {
-    errors['teamsIssueKey'] = 'Leave blank or enter a key like ABC-123';
-  }
   if (!isIssueKey(settings.generalIssueKey)) {
     errors['generalIssueKey'] = 'Leave blank or enter a key like ABC-123';
   }
   if (settings.testerFieldName.trim() === '') {
     errors['testerFieldName'] = 'Enter a field name';
-  }
-  if (!isGuidOrEmpty(settings.microsoft.tenantId)) {
-    errors['microsoft.tenantId'] = 'Leave blank or enter a GUID';
-  }
-  if (!isGuidOrEmpty(settings.microsoft.clientId)) {
-    errors['microsoft.clientId'] = 'Leave blank or enter a GUID';
-  }
-  if (!isHttpUrl(settings.microsoft.graphUrl)) {
-    errors['microsoft.graphUrl'] = 'Enter a http(s) URL';
-  }
-  if (settings.microsoft.tokenUrl.trim() !== '' && !isHttpUrl(settings.microsoft.tokenUrl)) {
-    errors['microsoft.tokenUrl'] = 'Leave blank or enter a http(s) URL';
   }
 
   return errors;
@@ -79,19 +62,4 @@ function isMultipleOf(value: number, step: number): boolean {
 function isIssueKey(value: string): boolean {
   const key = value.trim();
   return key === '' || ISSUE_KEY.test(key);
-}
-
-/** Empty counts as valid; otherwise it must be a GUID. */
-function isGuidOrEmpty(value: string): boolean {
-  const guid = value.trim();
-  return guid === '' || GUID.test(guid);
-}
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
 }

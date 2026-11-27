@@ -37,7 +37,7 @@ You implement one phase of timesheets v2, or fix what the coordinator says faile
    change anything else in that file.
 4. Stay inside the phase. Don't start later phases' work, refactor unrelated code or rename things
    the phase doesn't mention.
-5. Before reporting, run the checks: Phase 01: `npm test -- --watch=false`, `npm run build` and `npm run test:tz`. Phases 02–19: `npm run check` (phase 02 creates it). They must pass. Format the files you changed
+5. Before reporting, run the checks: Phase 01: `npm test -- --watch=false`, `npm run build` and `npm run test:tz`. Phases 02–21: `npm run check` (phase 02 creates it). They must pass. Format the files you changed
    with `npx prettier --write`.
 
 ## When something isn't specified
@@ -48,7 +48,7 @@ the look in `design.md` and `mockup.html`; if they don't answer it, it's a quest
 
 ## Never
 
-- Never commit, push or switch branches. Never call a real Jira, GitHub or Microsoft service.
+- Never commit, push or switch branches. Never call a real Jira or GitHub service.
 - Never add personal data: invented ticket keys, `@example.com` emails, no tokens.
 - Never weaken a test, an end-to-end check, a lint rule, a budget or a worked example to get green:
   no `.skip`, no `test.fail`, no loosened assertions, no new `ignoreFiles` entries, no changed

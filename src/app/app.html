@@ -9,13 +9,10 @@
       [githubCredentials]="settingsService.githubCredentials()"
       [jiraStatus]="jiraStatus()"
       [githubStatus]="githubStatus()"
-      [microsoftStatus]="microsoftStatus()"
       (save)="onSave($event)"
       (closed)="onSettingsClosed()"
       (testJira)="checkJira($event)"
       (testGithub)="checkGithub($event)"
-      (signInMicrosoft)="onSignInMicrosoft($event)"
-      (signOutMicrosoft)="onSignOutMicrosoft()"
     />
   }
 }

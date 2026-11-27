@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { CalendarEventInfo, MeetingMapping } from '../../models/domain';
+import type { CalendarEventInfo } from '../../models/domain';
 import { buildMeetingRows, meetingStep, ticketState } from '../../wizard/meetings';
 import { MeetingsStep } from './meetings-step';
 
@@ -12,45 +12,15 @@ const SETTINGS = {
 };
 const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m);
 
-function event(
-  id: string,
-  subject: string,
-  start: Date,
-  end: Date,
-  extra: Partial<CalendarEventInfo> = {},
-): CalendarEventInfo {
-  return {
-    id,
-    subject,
-    start,
-    end,
-    isAllDay: false,
-    isCancelled: false,
-    showAs: 'busy',
-    response: 'accepted',
-    organizerName: 'Sam Example',
-    ...extra,
-  };
+function event(id: string, subject: string, start: Date, end: Date): CalendarEventInfo {
+  return { id, subject, start, end };
 }
 
 const EVENTS = [
-  event('planning', 'Sprint planning', at(4, 14), at(4, 15), { seriesId: 's-planning' }),
-  event('lunch', 'Lunch and learn', at(4, 12, 45), at(4, 13, 45), {
-    response: 'tentativelyAccepted',
-  }),
-  event('review', 'Design review', at(5, 11), at(5, 11, 30), { response: 'organizer' }),
+  event('planning', 'Sprint planning', at(4, 14), at(4, 15)),
+  event('lunch', 'Lunch and learn', at(4, 12, 45), at(4, 13, 45)),
+  event('review', 'Design review', at(5, 11), at(5, 11, 30)),
   event('one', '1:1 with Sam', at(5, 16), at(5, 16, 30)),
-  event('town', 'Town hall', at(5, 15), at(5, 16), { response: 'declined' }),
-];
-
-const MAPPINGS: MeetingMapping[] = [
-  {
-    id: 'series:s-planning',
-    seriesId: 's-planning',
-    subject: 'Sprint planning',
-    issueKey: 'OPS-12',
-    updatedAt: '',
-  },
 ];
 
 function view(draft = {}, alreadyLogged = new Set<string>()) {
@@ -58,14 +28,13 @@ function view(draft = {}, alreadyLogged = new Set<string>()) {
     ['OPS-12', 'Team ceremonies'],
     ['WEB-151', 'Saved cards list'],
   ]);
-  const rows = buildMeetingRows(EVENTS, draft, MAPPINGS, SETTINGS, WEEK);
+  const rows = buildMeetingRows(EVENTS, draft, SETTINGS, WEEK);
   return meetingStep(rows, alreadyLogged, (key) => ticketState(key, known, true));
 }
 
-function render(v = view(), loaded = true) {
+function render(v = view()) {
   const fixture = TestBed.createComponent(MeetingsStep);
   fixture.componentRef.setInput('view', v);
-  fixture.componentRef.setInput('loaded', loaded);
   fixture.componentRef.setInput('options', [{ key: 'OPS-12', summary: 'Team ceremonies' }]);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
@@ -75,11 +44,16 @@ function render(v = view(), loaded = true) {
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
 
 describe('MeetingsStep', () => {
-  it('shows the meetings by day, as in the mockup', () => {
+  it('shows the meetings by day', () => {
     const { el } = render(
-      view({ review: { attended: true, issueKey: 'WEB-151', remember: true } }),
+      view({
+        lunch: { attended: false, issueKey: '' },
+        planning: { attended: true, issueKey: 'OPS-12' },
+        review: { attended: true, issueKey: 'WEB-151' },
+      }),
     );
     expect(text(el.querySelector('h2'))).toBe('Which meetings did you go to?');
+    expect(text(el.querySelector('.wizard-panel-head p'))).toBe('From your schedule.');
     const titles = Array.from(el.querySelectorAll('.group-title'));
     expect(
       titles.map((t) => [text(t.firstChild as Element), text(t.querySelector('span'))]),
@@ -98,36 +72,23 @@ describe('MeetingsStep', () => {
     const [lunch, planning, review, one] = rows;
 
     expect(lunch.classList).toContain('is-off');
-    expect(text(lunch.querySelector('.row-meta'))).toBe('12:45–13:45 Tentative · during lunch');
+    expect(text(lunch.querySelector('.row-meta'))).toBe('12:45–13:45during lunch');
     expect(lunch.querySelector('.row-controls')).toBeNull();
 
     const box = planning.querySelector('input[type=checkbox]') as HTMLInputElement;
     expect(box.getAttribute('aria-label')).toBe('Attended Sprint planning');
     expect(box.checked).toBe(true);
-    expect(planning.querySelector('.row-meta .icon')).not.toBeNull();
     expect(text(planning.querySelector('.row-time'))).toBe('14:00–15:00');
-    expect(text(planning.querySelector('.badge-success'))).toBe('Remembered');
     expect((planning.querySelector('.row-controls input') as HTMLInputElement).value).toBe(
       'OPS-12',
     );
 
-    expect(text(review.querySelector('.row-meta'))).toBe('11:00–11:30 Organiser');
+    expect(text(review.querySelector('.row-meta'))).toBe('11:00–11:30');
     expect(review.querySelector('.badge')).toBeNull();
-    const remember = review.querySelector('label.check.remember input') as HTMLInputElement;
-    expect(remember.checked).toBe(true);
     expect(review.querySelector('.field-error')).toBeNull();
 
     expect(text(one.querySelector('.field-error'))).toBe('Choose a ticket, or untick the meeting.');
     expect(one.querySelector('.input')?.classList).toContain('is-invalid');
-  });
-
-  it('folds declined and cancelled meetings away', () => {
-    const { el } = render();
-    const details = el.querySelector('details.collapsible') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(text(details.querySelector('summary'))).toBe('Declined (1) and cancelled (0)');
-    expect(text(details.querySelector('.row-title'))).toBe('Town hall');
-    expect(text(details.querySelector('.row-meta'))).toBe('Thu 15:00–16:00Declined');
   });
 
   it('unticks and disables a meeting already logged', () => {
@@ -143,13 +104,11 @@ describe('MeetingsStep', () => {
   });
 
   it('emits your answers', () => {
-    const { fixture, el } = render();
+    const { fixture, el } = render(view({ lunch: { attended: false, issueKey: '' } }));
     const attended: unknown[] = [];
     const tickets: unknown[] = [];
-    const remembers: unknown[] = [];
     fixture.componentInstance.attendedChange.subscribe((c) => attended.push(c));
     fixture.componentInstance.ticketChange.subscribe((c) => tickets.push(c));
-    fixture.componentInstance.rememberChange.subscribe((c) => remembers.push(c));
 
     const lunch = el.querySelector(
       'input[aria-label="Attended Lunch and learn"]',
@@ -162,17 +121,12 @@ describe('MeetingsStep', () => {
     ticket.value = 'web-151 ';
     ticket.dispatchEvent(new Event('input'));
     expect(tickets).toEqual([{ id: 'one', issueKey: 'WEB-151' }]);
-
-    const remember = el.querySelector(
-      'input[aria-label="Remember the ticket for Design review"]',
-    ) as HTMLInputElement;
-    remember.click();
-    expect(remembers).toEqual([{ id: 'review', remember: false }]);
   });
 
-  it('says when there are no meetings, once Outlook has been read', () => {
-    const empty = { days: [], declined: [], declinedCount: 0, cancelledCount: 0, missing: 0 };
-    expect(render(empty, false).el.textContent).not.toContain('No meetings found this week.');
-    expect(render(empty, true).el.textContent).toContain('No meetings found this week.');
+  it('says when there are no meetings', () => {
+    const { el } = render({ days: [], missing: 0 });
+    expect(el.textContent).toContain('No meetings found this week.');
+    expect(el.querySelector('.row')).toBeNull();
+    expect(render().el.textContent).not.toContain('No meetings found this week.');
   });
 });

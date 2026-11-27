@@ -93,8 +93,8 @@ describe('classifyEvidence', () => {
     }
   });
 
-  it('makes pushes, merges and Teams messages touch their slot', () => {
-    for (const kind of ['push', 'pr-merged', 'teams-message'] as const) {
+  it('makes pushes and merges touch their slot', () => {
+    for (const kind of ['push', 'pr-merged'] as const) {
       const touch = item(kind, at(13));
       expect(classifyEvidence(timeline, [touch], []).touches).toEqual([
         { evidence: touch, slots: [MONDAY + 14] },

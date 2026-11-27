@@ -14,7 +14,7 @@ The most important rules, in short:
 
 - The repository is public: no tokens, real names, real email addresses, real ticket keys or real
   timesheet data anywhere. `/corrections/` and `/.timesheets/` never go into git.
-- Never call a real Jira, GitHub or Microsoft service; use the mock servers (`npm run mock-server`).
+- Never call a real Jira or GitHub service; use the mock servers (`npm run mock-server`).
 - Only the `timesheets-coordinator` agent commits, on branch `timesheet-improvements`. Nobody
   pushes or merges.
 - Never weaken a test, a check, a lint rule, a budget or a worked example to make something pass.

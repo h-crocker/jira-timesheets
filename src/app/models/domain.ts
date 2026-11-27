@@ -1,15 +1,3 @@
-/** A ticket remembered for a meeting, so the next one is pre-filled. */
-export interface MeetingMapping {
-  id: string;
-  /** Outlook seriesMasterId for recurring meetings; absent for one-offs. */
-  seriesId?: string;
-  /** The meeting's title as shown; matched case-insensitively and trimmed when seriesId is absent. */
-  subject: string;
-  issueKey: string;
-  /** ISO date-time of the last time this mapping was saved. */
-  updatedAt: string;
-}
-
 export interface UserSettings {
   startTime: string;
   /** Working hours per day, not counting lunch. */
@@ -21,24 +9,10 @@ export interface UserSettings {
   leaveIssueKey: string;
   /** Only look at pull requests in these GitHub organisations; empty means all. */
   githubOrgs: string[];
-  /** Ticket for Teams chats logged in step 3; '' falls back to the general work ticket (D19). */
-  teamsIssueKey: string;
   /** General work ticket, for time with no evidence. Replaces the old placeholder ticket. */
   generalIssueKey: string;
   /** Name of the Jira user field that says who tests a ticket. */
   testerFieldName: string;
-  /** Tickets remembered for meetings. */
-  meetingMappings: MeetingMapping[];
-  /** Microsoft 365 connection details, for meetings from Outlook and chats from Teams. */
-  microsoft: {
-    tenantId: string;
-    clientId: string;
-    graphUrl: string;
-    /** A Graph access token used instead of signing in, when your tenant blocks app registration. */
-    accessToken: string;
-    /** A URL a local helper keeps a fresh Graph token at; read in preference to `accessToken`. */
-    tokenUrl: string;
-  };
   /** The app's appearance; 'system' follows the operating system. */
   theme: 'system' | 'light' | 'dark';
 }
@@ -148,33 +122,12 @@ export interface EngineInput {
   leaveDays?: number[];
 }
 
-/** The Microsoft 365 connection details in settings. */
-export type MicrosoftSettings = UserSettings['microsoft'];
-
-/** How you answered a meeting; 'organizer' when it's yours. */
-export type MeetingResponse =
-  'organizer' | 'accepted' | 'tentativelyAccepted' | 'declined' | 'notResponded' | 'none';
-
-/** An Outlook calendar event in the week, from Microsoft Graph. */
+/**
+ * A meeting in the week, for step 2. Nothing supplies these yet: a schedule of your meetings will.
+ */
 export interface CalendarEventInfo {
   id: string;
   subject: string;
   start: Date;
   end: Date;
-  isAllDay: boolean;
-  isCancelled: boolean;
-  /** Graph's free/busy status: 'free', 'tentative', 'busy', 'oof', 'workingElsewhere', 'unknown'. */
-  showAs: string;
-  response: MeetingResponse;
-  /** The series a recurring meeting's occurrence belongs to. */
-  seriesId?: string;
-  organizerName: string;
-}
-
-/** A Teams chat message you sent: only when, where and the ticket keys it named (D7). */
-export interface SentMessage {
-  id: string;
-  chatId: string;
-  at: Date;
-  issueKeys: string[];
 }

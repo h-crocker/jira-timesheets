@@ -1,5 +1,7 @@
 # Phase 07: Settings dialog
 
+> **Superseded in part:** the Microsoft 365 connection and Meeting tickets are removed by phase 20 (D34).
+
 **Goal.** All settings in one modal `<dialog>`, opened from the gear.
 
 **Read first.** `docs/timesheets-v2/mockup.html` ("Settings dialog" screen),

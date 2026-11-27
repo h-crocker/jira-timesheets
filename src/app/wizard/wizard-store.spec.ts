@@ -6,7 +6,7 @@ import { EvidenceService, type WeekEvidence } from '../services/evidence.service
 import { JiraIntegrationService } from '../services/jira-integration.service';
 import { SettingsService } from '../services/settings.service';
 import { draftStorageKey, freshDraft, saveDraft, storedDraft } from './wizard-draft';
-import { SAVE_DELAY_MS, TICKET_CHECK_DELAY_MS, WizardStore } from './wizard-store';
+import { MEETING_SOURCE, SAVE_DELAY_MS, TICKET_CHECK_DELAY_MS, WizardStore } from './wizard-store';
 
 const WEEK = new Date(2026, 10, 2);
 const KEY = '2026-11-02';
@@ -19,19 +19,7 @@ const worklog: JiraWorklog = {
   generated: false,
 };
 
-const friday: CalendarEventInfo = {
-  id: 'evt-oof',
-  subject: 'Out of office',
-  start: new Date(2026, 10, 6, 13),
-  end: new Date(2026, 10, 6, 17, 30),
-  isAllDay: false,
-  isCancelled: false,
-  showAs: 'oof',
-  response: 'organizer',
-  organizerName: 'Sam Example',
-};
-
-function evidence(outlook: 'loading' | 'done'): WeekEvidence {
+function evidence(): WeekEvidence {
   return {
     worklogs: [worklog],
     summaries: new Map([['WEB-142', 'Checkout address validation']]),
@@ -40,27 +28,26 @@ function evidence(outlook: 'loading' | 'done'): WeekEvidence {
     githubEvidence: [],
     unlinkedPulls: [],
     pullTitles: new Map(),
-    events: outlook === 'done' ? [friday] : [],
-    messages: [],
-    messageKeys: new Set(),
-    status: {
-      jira: { state: 'done' },
-      github: { state: 'not-connected' },
-      outlook: { state: outlook },
-      teams: { state: 'not-connected' },
-    },
+    status: { jira: { state: 'done' }, github: { state: 'not-connected' } },
   };
 }
 
-function setup(outlook: 'loading' | 'done' = 'done') {
-  const week = signal(evidence(outlook));
+/** Step 2's meetings, as a schedule would supply them, and the provider that does. */
+function meetingSource(events: CalendarEventInfo[] = []) {
+  const meetings = signal(events);
+  return { meetings, provider: { provide: MEETING_SOURCE, useValue: () => meetings } };
+}
+
+function setup() {
+  const week = signal(evidence());
   const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
+  const { meetings, provider } = meetingSource();
   TestBed.configureTestingModule({
-    providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }],
+    providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }, provider],
   });
   TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: 'LEAVE-1' });
   const store = TestBed.inject(WizardStore);
-  return { store, week, evidenceService };
+  return { store, week, evidenceService, meetings };
 }
 
 describe('WizardStore', () => {
@@ -71,7 +58,7 @@ describe('WizardStore', () => {
   afterEach(() => vi.useRealTimers());
 
   it('opens a fresh draft on step 1 and saves changes after 300 ms', () => {
-    const { store } = setup('loading');
+    const { store } = setup();
     store.open(WEEK);
     expect(store.step()).toBe(1);
     expect(store.saved()).toBe(false);
@@ -108,27 +95,8 @@ describe('WizardStore', () => {
     expect(store.saved()).toBe(true);
   });
 
-  it('takes the out-of-office suggestion for a new draft once Outlook is read', () => {
-    const { store, week } = setup('loading');
-    store.open(WEEK);
-    TestBed.tick();
-    expect(store.draft().timeOff).toEqual({});
-
-    week.set(evidence('done'));
-    TestBed.tick();
-    expect(store.draft().timeOff).toEqual({ '2026-11-06': 'afternoon' });
-  });
-
-  it('never applies suggestions to a draft read back from storage', () => {
-    saveDraft(freshDraft(KEY));
-    const { store } = setup('done');
-    store.open(WEEK);
-    TestBed.tick();
-    expect(store.draft().timeOff).toEqual({});
-  });
-
   it('shows existing worklogs and leave around them in the preview', () => {
-    const { store } = setup('loading');
+    const { store } = setup();
     store.open(WEEK);
     store.setTimeOff('2026-11-03', 'day');
     store.setLeaveComment('Other leave');
@@ -147,7 +115,7 @@ describe('WizardStore', () => {
   });
 
   it('discards the draft and starts a fresh one', () => {
-    const { store } = setup('loading');
+    const { store } = setup();
     store.open(WEEK);
     store.setTimeOff('2026-11-02', 'day');
     store.next();
@@ -161,8 +129,22 @@ describe('WizardStore', () => {
     expect(store.saved()).toBe(false);
   });
 
+  it('has no meetings in step 2 while nothing supplies them', () => {
+    const week = signal(evidence());
+    const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }],
+    });
+    const store = TestBed.inject(WizardStore);
+    store.open(WEEK);
+    store.goTo(2);
+    expect(store.meetingStep()).toEqual({ days: [], missing: 0 });
+    expect(store.meetingItems()).toEqual([]);
+    expect(store.previewItems().map((item) => item.id)).toEqual(['wl:10001']);
+  });
+
   it('writes a pending change straight away when flushed', () => {
-    const { store } = setup('loading');
+    const { store } = setup();
     store.open(WEEK);
     store.setLeaveComment('Sick leave');
     store.flush();
@@ -176,36 +158,23 @@ describe('WizardStore meetings', () => {
     start: Date,
     end: Date,
     extra: Partial<CalendarEventInfo> = {},
-  ): CalendarEventInfo => ({
-    id,
-    subject: `Meeting ${id}`,
-    start,
-    end,
-    isAllDay: false,
-    isCancelled: false,
-    showAs: 'busy',
-    response: 'accepted',
-    organizerName: 'Sam Example',
-    ...extra,
-  });
+  ): CalendarEventInfo => ({ id, subject: `Meeting ${id}`, start, end, ...extra });
 
   // Tuesday: the worklog is 10:00–11:30.
   const events = [
     meeting('standup', new Date(2026, 10, 3, 9, 30), new Date(2026, 10, 3, 9, 45), {
       subject: 'Daily stand-up',
-      seriesId: 'series-standup',
     }),
     meeting('review', new Date(2026, 10, 3, 11), new Date(2026, 10, 3, 12), {
       subject: 'Design review',
     }),
-    meeting('maybe', new Date(2026, 10, 4, 14), new Date(2026, 10, 4, 15), {
-      response: 'tentativelyAccepted',
-    }),
+    meeting('maybe', new Date(2026, 10, 4, 14), new Date(2026, 10, 4, 15)),
   ];
 
   function setupMeetings(known: Record<string, string> = { 'OPS-12': 'Team ceremonies' }) {
-    const week = signal<WeekEvidence>({ ...evidence('done'), events });
+    const week = signal<WeekEvidence>(evidence());
     const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
+    const { provider } = meetingSource(events);
     const jira = {
       fetchIssueSummaries: vi.fn(async (keys: string[]) => {
         return new Map(keys.filter((k) => k in known).map((k) => [k, known[k]] as const));
@@ -216,6 +185,7 @@ describe('WizardStore meetings', () => {
         WizardStore,
         { provide: EvidenceService, useValue: evidenceService },
         { provide: JiraIntegrationService, useValue: jira },
+        provider,
       ],
     });
     const settings = TestBed.inject(SettingsService);
@@ -223,6 +193,8 @@ describe('WizardStore meetings', () => {
     settings.setCredentials({ email: 'me@example.com', apiToken: 'x', host: 'example.test' });
     const store = TestBed.inject(WizardStore);
     store.open(WEEK);
+    // Every meeting starts ticked; you didn't go to this one.
+    store.setMeeting('maybe', { attended: false });
     return { store, jira, settings, week };
   }
 
@@ -261,8 +233,8 @@ describe('WizardStore meetings', () => {
     store.setMeeting('maybe', { attended: true });
     store.setMeeting('review', { attended: false });
     expect(store.draft().meetings).toEqual({
-      maybe: { attended: true, issueKey: '', remember: true },
-      review: { attended: false, issueKey: '', remember: true },
+      maybe: { attended: true, issueKey: '' },
+      review: { attended: false, issueKey: '' },
     });
     expect(
       store
@@ -323,87 +295,25 @@ describe('WizardStore meetings', () => {
       summary: 'Checkout address validation',
     });
   });
-
-  it('remembers tickets on Next, and fills them the next week', async () => {
-    const { store, settings, week } = setupMeetings({
-      'OPS-12': 'Team ceremonies',
-      'WEB-151': 'Saved cards list',
-    });
-    store.goTo(2);
-    store.setMeeting('standup', { issueKey: 'OPS-12' });
-    store.setMeeting('review', { issueKey: 'WEB-151', remember: false });
-    TestBed.tick();
-    vi.advanceTimersByTime(TICKET_CHECK_DELAY_MS);
-    await vi.waitFor(() => expect(store.meetingStep().missing).toBe(0));
-
-    store.next();
-    expect(store.step()).toBe(3);
-    expect(settings.settings().meetingMappings).toEqual([
-      {
-        id: 'series:series-standup',
-        seriesId: 'series-standup',
-        subject: 'Daily stand-up',
-        issueKey: 'OPS-12',
-        updatedAt: expect.any(String),
-      },
-    ]);
-    expect(all(store)[0]).toMatchObject({ issueKey: 'OPS-12', remembered: true });
-
-    // The next week: another stand-up in the series gets the remembered ticket.
-    const nextWeek = new Date(2026, 10, 9);
-    week.set({
-      ...evidence('done'),
-      events: [
-        meeting('standup-2', new Date(2026, 10, 10, 9, 30), new Date(2026, 10, 10, 9, 45), {
-          subject: 'Daily stand-up',
-          seriesId: 'series-standup',
-        }),
-      ],
-    });
-    store.open(nextWeek);
-    expect(all(store).map((row) => [row.id, row.issueKey, row.remembered])).toEqual([
-      ['standup-2', 'OPS-12', true],
-    ]);
-  });
 });
 
 describe('WizardStore general work', () => {
   const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m);
-  const msg = (id: string, time: Date, chatId = 'c1', issueKeys: string[] = []) => ({
-    id,
-    chatId,
-    at: time,
-    issueKeys,
-  });
 
   // Tuesday: the worklog is 10:00–11:30 and stand-up 09:30–09:45.
   const standup: CalendarEventInfo = {
-    ...friday,
     id: 'standup',
     subject: 'Daily stand-up',
     start: at(3, 9, 30),
     end: at(3, 9, 45),
-    showAs: 'busy',
-    response: 'accepted',
   };
-  const messages = [
-    msg('m1', at(4, 14, 2), 'c1'),
-    msg('m2', at(4, 14, 11), 'c2'),
-    msg('m3', at(3, 10, 5), 'c1', ['WEB-142']),
-    msg('m4', at(3, 10, 10), 'c1'),
-  ];
 
   function setupGeneral() {
-    const week = signal<WeekEvidence>({
-      ...evidence('done'),
-      events: [standup],
-      messages,
-      messageKeys: new Set(['WEB-142']),
-      status: { ...evidence('done').status, teams: { state: 'done' } },
-    });
+    const week = signal<WeekEvidence>(evidence());
     const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
+    const { provider } = meetingSource([standup]);
     TestBed.configureTestingModule({
-      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }],
+      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }, provider],
     });
     TestBed.inject(SettingsService).updateSettings({ generalIssueKey: 'GEN-1' });
     const store = TestBed.inject(WizardStore);
@@ -431,35 +341,6 @@ describe('WizardStore general work', () => {
     vi.useFakeTimers();
   });
   afterEach(() => vi.useRealTimers());
-
-  it('lists Teams bursts unticked, leaving out messages naming a ticket', () => {
-    const { store } = setupGeneral();
-    expect(
-      store.burstStep().map((row) => [row.id, row.title, row.meta, row.ticked, row.issueKey]),
-    ).toEqual([
-      ['b-m4', 'Tue 10:00–10:15', '1 message in 1 chat · overlaps logged work', false, 'GEN-1'],
-      ['b-m1', 'Wed 13:45–14:30', '2 messages in 2 chats, no ticket mentioned', false, 'GEN-1'],
-    ]);
-  });
-
-  it('logs a ticked burst as general work from step 3, and keeps only the answer', () => {
-    const { store } = setupGeneral();
-    store.goTo(3);
-    expect(general(store)).toEqual([]);
-    store.setBurst('b-m1', { include: true });
-    expect(general(store).map((item) => [item.id, item.issueKey, item.title])).toEqual([
-      ['teams:b-m1:0', 'GEN-1', 'Teams chats'],
-    ]);
-    store.setBurst('b-m4', { include: true });
-    expect(general(store)).toHaveLength(1);
-
-    vi.advanceTimersByTime(SAVE_DELAY_MS);
-    const saved = localStorage.getItem(draftStorageKey(KEY)) ?? '';
-    expect(JSON.parse(saved).bursts['b-m1']).toEqual({ include: true, issueKey: 'GEN-1' });
-    // Only times and counts: nothing about the messages is stored.
-    expect(saved).not.toContain('m2');
-    expect(saved).not.toContain('c2');
-  });
 
   it('adds, edits and removes other work, refusing overlaps', () => {
     const { store } = setupGeneral();
@@ -491,49 +372,8 @@ describe('WizardStore general work', () => {
     expect(store.draft().otherWork).toEqual([]);
   });
 
-  it('trims a ticked burst around other work added over it (D19)', () => {
-    const { store } = setupGeneral();
-    store.goTo(3);
-    store.setBurst('b-m1', { include: true });
-    expect(
-      store.saveOtherWork(form({ date: '2026-11-04', from: '14:00', to: '15:00' })),
-    ).toBeNull();
-    expect(general(store).map((item) => [item.id, hhmm(item.start), hhmm(item.end)])).toEqual([
-      ['teams:b-m1:0', '13:45', '14:00'],
-      ['other:w1', '14:00', '15:00'],
-    ]);
-
-    store.removeOtherWork('w1');
-    expect(general(store).map((item) => [hhmm(item.start), hhmm(item.end)])).toEqual([
-      ['13:45', '14:30'],
-    ]);
-  });
-
-  it('disables a burst when other work leaves it under 15 minutes (D19)', () => {
-    const { store } = setupGeneral();
-    store.goTo(3);
-    store.setBurst('b-m1', { include: true });
-    expect(
-      store.saveOtherWork(form({ date: '2026-11-04', from: '13:30', to: '14:30' })),
-    ).toBeNull();
-    const row = store.burstStep().find((r) => r.id === 'b-m1')!;
-    expect(row.overlapsLogged).toBe(true);
-    expect(row.ticked).toBe(false);
-  });
-
-  it('puts bursts on the Teams chats ticket, else the general work ticket (D19)', () => {
-    const { store } = setupGeneral();
-    const ticket = () => store.burstRows().find((row) => row.id === 'b-m1')?.issueKey;
-    expect(ticket()).toBe('GEN-1');
-    TestBed.inject(SettingsService).updateSettings({ teamsIssueKey: 'CHAT-1' });
-    expect(ticket()).toBe('CHAT-1');
-    store.setBurst('b-m1', { issueKey: 'OPS-12' });
-    expect(ticket()).toBe('OPS-12');
-  });
-
   it('lets you draw, drag and delete general work in step 3 only', () => {
     const { store } = setupGeneral();
-    store.setBurst('b-m1', { include: true });
     store.saveOtherWork(form());
     store.goTo(2);
     expect(store.previewCreatable()).toBe(false);
@@ -547,72 +387,18 @@ describe('WizardStore general work', () => {
         .previewItems()
         .filter((item) => item.editable)
         .map((item) => item.id),
-    ).toEqual(['teams:b-m1:0', 'other:w1']);
+    ).toEqual(['other:w1']);
 
-    store.moveItem({ id: 'teams:b-m1:0', start: at(4, 15), end: at(4, 15, 30) });
     store.moveItem({ id: 'other:w1', start: at(3, 16), end: at(3, 17) });
     store.moveItem({ id: 'meeting:standup:0', start: at(3, 8), end: at(3, 9) });
-    expect(Object.keys(store.draft().overrides)).toEqual(['teams:b-m1:0']);
+    expect(store.draft().overrides).toEqual({});
     expect(store.otherWorkRows()[0].time).toBe('Tue 16:00–17:00');
-    expect(general(store).find((item) => item.id === 'teams:b-m1:0')?.start).toEqual(at(4, 15));
 
-    store.deleteItem('teams:b-m1:0');
-    expect(store.draft().bursts['b-m1'].include).toBe(false);
+    store.deleteItem('meeting:standup:0');
+    expect(store.draft().meetings).toEqual({});
     store.deleteItem('other:w1');
     expect(store.draft().otherWork).toEqual([]);
     expect(general(store)).toEqual([]);
-  });
-
-  it('keeps a moved burst when other work fills the slot it left', () => {
-    const { store } = setupGeneral();
-    store.setBurst('b-m1', { include: true });
-    store.goTo(3);
-    store.moveItem({ id: 'teams:b-m1:0', start: at(4, 15), end: at(4, 15, 45) });
-    const filled = form({ date: '2026-11-04', from: '13:45', to: '14:30' });
-    expect(store.saveOtherWork(filled)).toBeNull();
-    expect(store.burstRows().find((row) => row.id === 'b-m1')?.ticked).toBe(true);
-    expect(general(store).map((item) => [item.id, hhmm(item.start), hhmm(item.end)])).toEqual([
-      ['teams:b-m1:0', '15:00', '15:45'],
-      ['other:w1', '13:45', '14:30'],
-    ]);
-    store.flush(); // Nothing pending to reach the next test's storage.
-  });
-
-  it('trims a moved burst when other work is drawn over it', () => {
-    const { store } = setupGeneral();
-    store.setBurst('b-m1', { include: true });
-    store.goTo(3);
-    store.moveItem({ id: 'teams:b-m1:0', start: at(4, 15), end: at(4, 16) });
-    const over = form({ date: '2026-11-04', from: '15:15', to: '15:30' });
-    expect(store.saveOtherWork(over)).toBeNull();
-    expect(
-      general(store)
-        .filter((item) => item.id.startsWith('teams:'))
-        .map((item) => [item.id, hhmm(item.start), hhmm(item.end)]),
-    ).toEqual([
-      ['teams:b-m1:0', '15:00', '15:15'],
-      ['teams:b-m1:0~30', '15:30', '16:00'],
-    ]);
-    store.flush(); // Nothing pending to reach the next test's storage.
-  });
-
-  it('moving one part of a split burst keeps the other part where it is', () => {
-    const { store } = setupGeneral();
-    store.setBurst('b-m1', { include: true });
-    store.goTo(3);
-    expect(
-      store.saveOtherWork(form({ date: '2026-11-04', from: '14:00', to: '14:15' })),
-    ).toBeNull();
-    store.moveItem({ id: 'teams:b-m1:0~30', start: at(4, 16), end: at(4, 16, 15) });
-    expect(
-      general(store)
-        .filter((item) => item.id.startsWith('teams:'))
-        .map((item) => [hhmm(item.start), hhmm(item.end)]),
-    ).toEqual([
-      ['13:45', '14:00'],
-      ['16:00', '16:15'],
-    ]);
-    store.flush(); // Nothing pending to reach the next test's storage.
   });
 });
 
@@ -640,8 +426,7 @@ describe('WizardStore ticket work (step 4)', () => {
 
   function setupTickets() {
     const week = signal<WeekEvidence>({
-      ...evidence('done'),
-      events: [],
+      ...evidence(),
       githubEvidence: [commit],
       unlinkedPulls: [infra],
       pullTitles: new Map([
@@ -651,8 +436,9 @@ describe('WizardStore ticket work (step 4)', () => {
       inProgress: [{ key: 'WEB-160', summary: 'Address autocomplete' }],
     });
     const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
+    const { meetings, provider } = meetingSource();
     TestBed.configureTestingModule({
-      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }],
+      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }, provider],
     });
     TestBed.inject(SettingsService).updateSettings({
       generalIssueKey: 'GEN-1',
@@ -664,7 +450,7 @@ describe('WizardStore ticket work (step 4)', () => {
     const store = TestBed.inject(WizardStore);
     store.open(WEEK);
     store.goTo(4);
-    return { store, week };
+    return { store, week, meetings };
   }
 
   const ofKey = (store: WizardStore, key: string) =>
@@ -770,24 +556,11 @@ describe('WizardStore ticket work (step 4)', () => {
   });
 
   it('overrides leave, meetings and general work as in the earlier steps', () => {
-    const { store, week } = setupTickets();
+    const { store, meetings } = setupTickets();
     TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: 'LEAVE-1' });
-    week.update((loaded) => ({
-      ...loaded,
-      events: [
-        {
-          id: 'standup',
-          subject: 'Daily stand-up',
-          start: at(2, 9, 30),
-          end: at(2, 9, 45),
-          isAllDay: false,
-          isCancelled: false,
-          showAs: 'busy',
-          response: 'accepted',
-          organizerName: 'Sam Example',
-        },
-      ],
-    }));
+    meetings.set([
+      { id: 'standup', subject: 'Daily stand-up', start: at(2, 9, 30), end: at(2, 9, 45) },
+    ]);
     store.setMeeting('standup', { issueKey: 'OPS-12' });
     store.setTimeOff('2026-11-06', 'day');
     store.saveOtherWork({
@@ -1016,7 +789,7 @@ describe('WizardStore step 5', () => {
         .filter((item) => item.start.getTime() === (change as Create).started.getTime());
 
     function evidenceWith(extra: JiraWorklog[]): WeekEvidence {
-      return { ...evidence('done'), worklogs: [worklog, ...extra] };
+      return { ...evidence(), worklogs: [worklog, ...extra] };
     }
 
     it('keeps a saved change out of the list, the counts and unticked, and it can not be ticked', () => {
@@ -1057,15 +830,12 @@ describe('WizardStore step 5', () => {
 
     it('writes only the unsaved meeting after a moved one saved', () => {
       const event = (id: string, hour: number): CalendarEventInfo => ({
-        ...friday,
         id,
         subject: id,
-        showAs: 'busy',
-        response: 'accepted',
         start: new Date(2026, 10, 4, hour),
         end: new Date(2026, 10, 4, hour + 1),
       });
-      const answer = { attended: true, issueKey: 'OPS-12', remember: false };
+      const answer = { attended: true, issueKey: 'OPS-12' };
       saveDraft({
         ...freshDraft(KEY),
         step: 5,
@@ -1077,18 +847,15 @@ describe('WizardStore step 5', () => {
           },
         },
       });
-      const { store, week } = setup();
-      week.set({ ...evidence('done'), events: [event('one', 9), event('two', 11)] });
+      const { store, week, meetings } = setup();
+      meetings.set([event('one', 9), event('two', 11)]);
       store.open(WEEK);
       const moved = store.changes().find((change) => change.id === 'meeting:one:0') as Create;
       const other = store.changes().find((change) => change.id !== moved.id) as Create;
       expect(moved.started).toEqual(new Date(2026, 10, 4, 15));
       store.markSaved([moved]);
 
-      week.set({
-        ...evidenceWith([written(moved, '20002')]),
-        events: [event('one', 9), event('two', 11)],
-      });
+      week.set(evidenceWith([written(moved, '20002')]));
       store.open(WEEK);
 
       expect(ids(store, 'meeting:')).toEqual([other.id]);
@@ -1216,11 +983,8 @@ describe('WizardStore step 5', () => {
 
       it('keeps a move on its own meeting piece once an earlier piece is in evidence', () => {
         const event: CalendarEventInfo = {
-          ...friday,
           id: 'long',
           subject: 'Workshop',
-          showAs: 'busy',
-          response: 'accepted',
           start: new Date(2026, 10, 3, 9),
           end: new Date(2026, 10, 3, 15),
         };
@@ -1230,7 +994,7 @@ describe('WizardStore step 5', () => {
           started: new Date(2026, 10, 3, 13),
           timeSpentSeconds: 1800,
         };
-        const answer = { attended: true, issueKey: 'OPS-12', remember: false };
+        const answer = { attended: true, issueKey: 'OPS-12' };
         const moved = {
           start: new Date(2026, 10, 5, 14).toISOString(),
           end: new Date(2026, 10, 5, 15).toISOString(),
@@ -1241,9 +1005,9 @@ describe('WizardStore step 5', () => {
           meetings: { long: answer },
           overrides: { 'meeting:long:1': moved },
         });
-        const { store, week } = setup();
-        const events = [event];
-        week.set({ ...evidenceWith([extra]), events });
+        const { store, week, meetings: source } = setup();
+        source.set([event]);
+        week.set(evidenceWith([extra]));
         store.open(WEEK);
         const meetings = () =>
           (store.changes() as Create[]).filter((c) => c.id.startsWith('meeting:'));
@@ -1252,7 +1016,7 @@ describe('WizardStore step 5', () => {
         expect(second.started).toEqual(new Date(moved.start));
         store.markSaved([first]);
 
-        week.set({ ...evidenceWith([extra, written(first, '20012')]), events });
+        week.set(evidenceWith([extra, written(first, '20012')]));
         store.open(WEEK);
 
         expect(meetings().map((c) => [c.id, c.started, c.timeSpentSeconds])).toEqual([

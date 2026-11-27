@@ -1,5 +1,5 @@
-import type { CalendarEventInfo, UserSettings } from '../models/domain';
-import { buildLeaveBlocks, middaySplit, outOfOfficeSuggestions } from './leave';
+import type { UserSettings } from '../models/domain';
+import { buildLeaveBlocks, middaySplit } from './leave';
 
 const WEEK = new Date(2026, 10, 2); // Monday 2 Nov 2026
 const SETTINGS: Pick<
@@ -18,20 +18,6 @@ const times = (blocks: { start: Date; end: Date }[]) =>
   blocks.map((b) => `${hhmm(b.start)}–${hhmm(b.end)}`);
 const hhmm = (d: Date) =>
   `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-
-function oof(day: number, from: [number, number], to: [number, number]): CalendarEventInfo {
-  return {
-    id: `oof-${day}-${from.join('')}`,
-    subject: 'Out of office',
-    start: at(day, ...from),
-    end: at(day, ...to),
-    isAllDay: false,
-    isCancelled: false,
-    showAs: 'oof',
-    response: 'organizer',
-    organizerName: 'Sam Example',
-  };
-}
 
 describe('buildLeaveBlocks', () => {
   it('splits the day where lunch starts', () => {
@@ -83,33 +69,5 @@ describe('buildLeaveBlocks', () => {
     expect(buildLeaveBlocks({ '2026-11-02': 'working' }, [], SETTINGS, WEEK)).toEqual([]);
     expect(buildLeaveBlocks({ '2026-11-07': 'day' }, [], SETTINGS, WEEK)).toEqual([]);
     expect(buildLeaveBlocks({}, [], SETTINGS, WEEK)).toEqual([]);
-  });
-});
-
-describe('outOfOfficeSuggestions', () => {
-  it('preselects Friday afternoon for an event 13:00–17:30 on Friday', () => {
-    const suggestions = outOfOfficeSuggestions([oof(6, [13, 0], [17, 30])], SETTINGS, WEEK);
-    expect(suggestions).toEqual({ '2026-11-06': { choice: 'afternoon', start: at(6, 13) } });
-  });
-
-  it("doesn't preselect anything for one covering an hour", () => {
-    expect(outOfOfficeSuggestions([oof(6, [14, 0], [15, 0])], SETTINGS, WEEK)).toEqual({});
-  });
-
-  it('preselects the whole day when both halves are mostly covered', () => {
-    const suggestions = outOfOfficeSuggestions([oof(4, [8, 0], [18, 0])], SETTINGS, WEEK);
-    expect(suggestions['2026-11-04'].choice).toBe('day');
-  });
-
-  it('preselects the morning when half of it is covered', () => {
-    // 09:00–12:45 is 3h 45m; 1h 52.5m is half of it.
-    const suggestions = outOfOfficeSuggestions([oof(2, [10, 45], [12, 45])], SETTINGS, WEEK);
-    expect(suggestions['2026-11-02'].choice).toBe('morning');
-  });
-
-  it('ignores events that are not out of office, and cancelled ones', () => {
-    const busy = { ...oof(6, [9, 0], [17, 30]), showAs: 'busy' };
-    const cancelled = { ...oof(5, [9, 0], [17, 30]), isCancelled: true };
-    expect(outOfOfficeSuggestions([busy, cancelled], SETTINGS, WEEK)).toEqual({});
   });
 });

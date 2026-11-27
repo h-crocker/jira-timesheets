@@ -1,5 +1,7 @@
 # Phase 15: Step 3, General work
 
+> **Superseded in part:** Teams bursts are removed by phase 20 (D19); step 3 is other work only.
+
 **Goal.** Turn Teams activity into optional general-work blocks, and add other work (training,
 support, admin) with a form or by drawing on the calendar.
 

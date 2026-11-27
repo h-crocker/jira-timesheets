@@ -1,5 +1,7 @@
 # Phase 11: Microsoft 365 (Outlook and Teams)
 
+> **Superseded in part:** everything in this phase is removed by phase 20 (D6, D34).
+
 **Goal.** Sign in with Microsoft in the browser and read the week's calendar events and the times
 of Teams chat messages you sent, through Microsoft Graph, with a mock for tests.
 

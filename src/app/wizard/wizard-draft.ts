@@ -12,14 +12,13 @@ export const LEAVE_COMMENTS: readonly LeaveComment[] = [
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
 
 export interface WizardDraft {
-  version: 1;
+  version: 2;
   weekKey: string; // Monday, yyyy-mm-dd
   step: WizardStep;
   visited: number[];
   timeOff: Record<string, TimeOffChoice>; // by yyyy-mm-dd
   leaveComment: LeaveComment;
-  meetings: Record<string, { attended: boolean; issueKey: string; remember: boolean }>; // by event id
-  bursts: Record<string, { include: boolean; issueKey: string }>; // by burst id
+  meetings: Record<string, { attended: boolean; issueKey: string }>; // by meeting id
   otherWork: {
     id: string;
     kind: 'Training' | 'Support' | 'Admin' | 'Other';
@@ -55,14 +54,13 @@ export function draftStorageKey(weekKey: string): string {
 /** A draft with nothing answered yet, on step 1. */
 export function freshDraft(weekKey: string): WizardDraft {
   return {
-    version: 1,
+    version: 2,
     weekKey,
     step: 1,
     visited: [1],
     timeOff: {},
     leaveComment: 'Annual leave',
     meetings: {},
-    bursts: {},
     otherWork: [],
     excludedIssueKeys: [],
     prLinks: {},
@@ -85,20 +83,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 function isDraft(value: unknown, weekKey: string): value is WizardDraft {
   if (!isRecord(value)) return false;
-  const records = ['timeOff', 'meetings', 'bursts', 'prLinks', 'overrides', 'existingEdits'];
-  const arrays = ['visited', 'otherWork', 'excludedIssueKeys', 'pinned', 'cleared', 'unticked'];
+  const records = ['timeOff', 'meetings', 'prLinks', 'overrides', 'existingEdits'];
+  const arrays = [
+    'visited',
+    'otherWork',
+    'excludedIssueKeys',
+    'pinned',
+    'cleared',
+    'unticked',
+    'saved',
+  ];
   return (
-    value['version'] === 1 &&
+    value['version'] === 2 &&
     value['weekKey'] === weekKey &&
     [1, 2, 3, 4, 5].includes(value['step'] as number) &&
     LEAVE_COMMENTS.includes(value['leaveComment'] as LeaveComment) &&
     records.every((name) => isRecord(value[name])) &&
-    arrays.every((name) => Array.isArray(value[name])) &&
-    (value['saved'] === undefined || Array.isArray(value['saved']))
+    arrays.every((name) => Array.isArray(value[name]))
   );
 }
 
-/** The saved draft for the week; a fresh one when it is missing, corrupt or another version. */
+/**
+ * The saved draft for the week; a fresh one when it is missing, corrupt or another version.
+ * Version 1 drafts held answers to questions the wizard no longer asks, so they start again.
+ */
 export function loadDraft(weekKey: string): WizardDraft {
   return storedDraft(weekKey) ?? freshDraft(weekKey);
 }
@@ -109,8 +117,7 @@ export function storedDraft(weekKey: string): WizardDraft | null {
     const raw = localStorage.getItem(draftStorageKey(weekKey));
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
-    // Drafts stored before anything recorded what was saved have no `saved` list.
-    return isDraft(parsed, weekKey) ? { ...parsed, saved: parsed.saved ?? [] } : null;
+    return isDraft(parsed, weekKey) ? parsed : null;
   } catch {
     return null;
   }

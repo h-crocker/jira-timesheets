@@ -7,10 +7,15 @@ import {
 } from '../components/week-calendar/calendar-geometry';
 import { evidenceForPull } from '../estimation/evidence-from-github';
 import type { EstimateInput, EstimatedBlock, Evidence, EvidenceKind } from '../estimation/types';
-import type { InProgressIssue, JiraWorklog, SentMessage } from '../models/domain';
+import type { InProgressIssue, JiraWorklog } from '../models/domain';
 import type { PullRequestActivity } from '../services/github-integration.service';
-import { type Interval, addDays, overlaps } from '../services/schedule-time';
-import { leftOver } from './bursts';
+import {
+  BLOCK_SECONDS,
+  type Interval,
+  addDays,
+  freeGaps,
+  overlaps,
+} from '../services/schedule-time';
 import type { WizardDraft } from './wizard-draft';
 
 export type Pinned = WizardDraft['pinned'][number];
@@ -28,9 +33,6 @@ export interface TicketWorkSources {
   unlinkedPulls: PullRequestActivity[];
   /** "owner/repo#123" → the ticket you linked it to. */
   prLinks: Record<string, string>;
-  messages: SentMessage[];
-  /** Whether Jira knows the key (Teams messages are only evidence for keys it knows). */
-  isValidKey: (key: string) => boolean;
   excludedIssueKeys: string[];
 }
 
@@ -46,26 +48,6 @@ export function pullNameOf(evidenceId: string): string | null {
   return end === -1 ? null : evidenceId.slice(3, end);
 }
 
-/** One `teams-message` evidence per message that names a valid key, on its first valid key. */
-export function teamsEvidence(
-  messages: SentMessage[],
-  isValidKey: (key: string) => boolean,
-): Evidence[] {
-  return messages.flatMap((message): Evidence[] => {
-    const issueKey = message.issueKeys.find(isValidKey);
-    if (issueKey === undefined) return [];
-    return [
-      {
-        id: `teams:${message.id}`,
-        issueKey,
-        at: message.at,
-        kind: 'teams-message',
-        label: 'Teams message',
-      },
-    ];
-  });
-}
-
 /** The estimate's input: what is already decided, and the evidence of what you did (16.1). */
 export function buildEstimateInput(sources: TicketWorkSources): EstimateInput {
   const pulls = sources.unlinkedPulls.flatMap((pull) => {
@@ -75,12 +57,7 @@ export function buildEstimateInput(sources: TicketWorkSources): EstimateInput {
   return {
     weekStart: sources.weekStart,
     settings: sources.settings,
-    evidence: [
-      ...sources.jiraEvidence,
-      ...sources.githubEvidence,
-      ...pulls,
-      ...teamsEvidence(sources.messages, sources.isValidKey),
-    ],
+    evidence: [...sources.jiraEvidence, ...sources.githubEvidence, ...pulls],
     fixed: [
       ...sources.taken,
       ...[...sources.pinned, ...sources.cleared].map((block) => ({
@@ -172,6 +149,19 @@ export function estimateItems(blocks: EstimatedBlock[], context: CommentContext)
       editable: true,
     };
   });
+}
+
+const QUARTER_MS = BLOCK_SECONDS * 1000;
+
+/** The parts of `span` that none of `taken` covers, on the grid, of 15 minutes or more. */
+function leftOver(span: Interval[], taken: Interval[]): Interval[] {
+  return span
+    .flatMap((interval) => freeGaps(interval, taken))
+    .map((gap) => ({
+      start: new Date(Math.ceil(gap.start.getTime() / QUARTER_MS) * QUARTER_MS),
+      end: new Date(Math.floor(gap.end.getTime() / QUARTER_MS) * QUARTER_MS),
+    }))
+    .filter((piece) => piece.end.getTime() - piece.start.getTime() >= QUARTER_MS);
 }
 
 /**
@@ -304,7 +294,6 @@ const ICONS: Record<EvidenceKind, EvidenceIcon> = {
   'pr-comment': 'comment',
   'jira-comment': 'comment',
   'jira-transition': 'move',
-  'teams-message': 'comment',
 };
 
 const ANCHOR_KINDS: EvidenceKind[] = ['commit', 'pr-opened', 'jira-transition'];

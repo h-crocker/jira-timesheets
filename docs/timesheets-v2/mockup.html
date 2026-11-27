@@ -268,6 +268,13 @@
         stroke-linecap: round;
         stroke-linejoin: round;
       }
+      .icon-sm {
+        width: 12px;
+        height: 12px;
+      }
+      a {
+        color: var(--accent);
+      }
 
       /* ---------- Primitives (src/styles/_components.scss) ---------- */
       .btn {
@@ -433,6 +440,9 @@
         box-shadow: var(--shadow-sm);
         font-weight: 500;
       }
+      .segmented-compact button {
+        padding: 0 var(--space-2);
+      }
 
       .badge {
         display: inline-flex;
@@ -559,6 +569,9 @@
         border-top: 1px solid var(--border);
         background: var(--surface-2);
         border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+      }
+      .dialog-footer-start {
+        margin-right: auto;
       }
 
       /* ---------- App shell (app.scss) ---------- */
@@ -1037,13 +1050,106 @@
       .connection-head strong {
         font-weight: 600;
       }
-      .mapping-row {
+
+      /* ---------- Schedule page (pages/schedule) ---------- */
+      .page-title {
+        font-size: var(--text-lg);
+        font-weight: 600;
+      }
+      .schedule-page {
+        width: 100%;
+        max-width: 880px;
+      }
+      .schedule-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--space-4);
+        flex-wrap: wrap;
+      }
+      .schedule-head h2 {
+        font-size: var(--text-xl);
+        font-weight: 600;
+      }
+      .schedule-head p {
+        margin-top: var(--space-1);
+      }
+      .schedule-list {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 120px auto;
-        gap: var(--space-3);
+        overflow: hidden;
+      }
+      .schedule-row {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 1fr) auto auto;
+        grid-template-areas: 'time main next actions';
+        gap: var(--space-2) var(--space-4);
         align-items: center;
-        padding: var(--space-2) 0;
-        border-bottom: 1px solid var(--border);
+        padding: var(--space-3) var(--space-4);
+      }
+      .schedule-row + .schedule-row {
+        border-top: 1px solid var(--border);
+      }
+      .schedule-time {
+        grid-area: time;
+        font-variant-numeric: tabular-nums;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .schedule-main {
+        grid-area: main;
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+      }
+      .schedule-next {
+        grid-area: next;
+        font-size: var(--text-sm);
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .schedule-actions {
+        grid-area: actions;
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+      .schedule-row.is-ended .schedule-time,
+      .schedule-row.is-ended .row-title {
+        color: var(--text-muted);
+      }
+
+      /* ---------- Meeting form (components/meeting-form) ---------- */
+      .meeting-form {
+        display: grid;
+        gap: var(--space-4);
+      }
+      .meeting-form .field-grid {
+        align-items: start;
+      }
+      .monthly-choice {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .monthly-choice legend {
+        padding: 0;
+        margin-bottom: var(--space-1);
+      }
+      .monthly-choice .check {
+        flex-wrap: wrap;
+      }
+      .monthly-choice .select {
+        width: auto;
+      }
+      .form-summary {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-2) var(--space-3);
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+        color: var(--text-muted);
+        font-size: var(--text-sm);
       }
 
       /* ---------- Wizard ---------- */
@@ -1268,6 +1374,41 @@
       .row-controls > .badge {
         justify-self: start;
       }
+      .meeting-list {
+        display: grid;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .meeting-item {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: var(--space-3);
+        align-items: center;
+        min-height: 52px;
+        padding: var(--space-2) var(--space-3);
+      }
+      .meeting-item + .meeting-item {
+        border-top: 1px solid var(--border);
+      }
+      .meeting-item.is-off {
+        background: var(--surface-2);
+      }
+      .meeting-item.is-off .row-title {
+        color: var(--text-muted);
+      }
+      .meeting-actions {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .meeting-foot {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        flex-wrap: wrap;
+      }
       .day-row {
         display: flex;
         align-items: center;
@@ -1461,8 +1602,17 @@
         .settings-nav {
           display: none;
         }
-        .copy-label {
+        .copy-label,
+        .header-label {
           display: none;
+        }
+        .schedule-row {
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas:
+            'time actions'
+            'main main'
+            'next next';
+          padding-inline: var(--space-3);
         }
         .row-controls {
           grid-template-columns: minmax(0, 1fr);
@@ -1580,6 +1730,9 @@
         <circle cx="12" cy="12" r="9" />
         <path d="M12 16v-4M12 8h.01" />
       </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+      </symbol>
     </svg>
 
     <div class="mock-bar" role="toolbar" aria-label="Mockup screens">
@@ -1587,8 +1740,11 @@
       <button data-show="home" aria-pressed="true">Home</button>
       <button data-show="home-empty">Home (not set up)</button>
       <button data-show="settings">Settings dialog</button>
+      <button data-show="schedule">Schedule</button>
+      <button data-show="schedule-empty">Schedule (empty)</button>
       <button data-show="w1">1 Time off</button>
       <button data-show="w2">2 Meetings</button>
+      <button data-show="meeting-form">Meeting form</button>
       <button data-show="w3">3 General work</button>
       <button data-show="w4">4 Ticket work</button>
       <button data-show="w5">5 Review &amp; save</button>
@@ -1623,6 +1779,10 @@
           <button class="btn btn-ghost btn-sm">This week</button>
         </nav>
         <div class="header-actions">
+          <button class="btn btn-ghost" aria-label="Schedule" data-go="schedule">
+            <svg class="icon"><use href="#i-repeat" /></svg
+            ><span class="header-label">Schedule</span>
+          </button>
           <button class="btn btn-ghost" title="Copy this week as a table">
             <svg class="icon"><use href="#i-copy" /></svg><span class="copy-label">Copy</span>
           </button>
@@ -1682,6 +1842,274 @@
       </main>
     </div>
 
+    <!-- ============================== SCHEDULE ============================== -->
+    <div class="screen" data-screen="schedule schedule-empty" hidden>
+      <header class="app-header">
+        <button class="btn btn-ghost" data-go="home">
+          <svg class="icon"><use href="#i-left" /></svg>Week
+        </button>
+        <h1 class="page-title">Schedule</h1>
+      </header>
+
+      <main class="page schedule-page" data-part="schedule-ready">
+        <div class="schedule-head">
+          <div>
+            <h2>Recurring meetings</h2>
+            <p class="muted">
+              Ticked for you in step 2 of <strong>Do my timesheet</strong> in every week they
+              happen.
+            </p>
+          </div>
+          <button class="btn btn-primary" data-add-meeting>
+            <svg class="icon"><use href="#i-plus" /></svg>Add meeting
+          </button>
+        </div>
+        <section class="card schedule-list" aria-label="Recurring meetings">
+          <div class="schedule-row">
+            <span class="schedule-time">09:30–09:45</span>
+            <div class="schedule-main">
+              <span class="row-title">Daily stand-up</span
+              ><span class="row-meta"
+                ><span class="key">OPS-12</span
+                ><span
+                  ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Every working day</span
+                ></span
+              >
+            </div>
+            <span class="schedule-next">Next: Today</span>
+            <div class="schedule-actions">
+              <button
+                class="btn btn-ghost btn-sm"
+                data-edit-meeting
+                aria-label="Edit Daily stand-up"
+              >
+                Edit
+              </button>
+              <button
+                class="icon-btn"
+                data-delete-meeting="Daily stand-up"
+                aria-label="Delete Daily stand-up"
+              >
+                <svg class="icon"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="schedule-row">
+            <span class="schedule-time">10:00–11:00</span>
+            <div class="schedule-main">
+              <span class="row-title">Architecture forum</span
+              ><span class="row-meta"
+                ><span class="key">OPS-20</span
+                ><span
+                  ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> 2nd Tuesday
+                  monthly</span
+                ></span
+              >
+            </div>
+            <span class="schedule-next">Next: Tue 10 Nov</span>
+            <div class="schedule-actions">
+              <button
+                class="btn btn-ghost btn-sm"
+                data-edit-meeting
+                aria-label="Edit Architecture forum"
+              >
+                Edit
+              </button>
+              <button
+                class="icon-btn"
+                data-delete-meeting="Architecture forum"
+                aria-label="Delete Architecture forum"
+              >
+                <svg class="icon"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="schedule-row is-ended">
+            <span class="schedule-time">10:00–10:30</span>
+            <div class="schedule-main">
+              <span class="row-title">Onboarding check-in</span
+              ><span class="row-meta"
+                ><span class="key">OPS-12</span
+                ><span
+                  ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Weekly on Monday until
+                  26 Oct 2026</span
+                ></span
+              >
+            </div>
+            <span class="schedule-next"><span class="badge">Ended 26 Oct</span></span>
+            <div class="schedule-actions">
+              <button
+                class="btn btn-ghost btn-sm"
+                data-edit-meeting
+                aria-label="Edit Onboarding check-in"
+              >
+                Edit
+              </button>
+              <button
+                class="icon-btn"
+                data-delete-meeting="Onboarding check-in"
+                aria-label="Delete Onboarding check-in"
+              >
+                <svg class="icon"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="schedule-row">
+            <span class="schedule-time">12:45–13:45</span>
+            <div class="schedule-main">
+              <span class="row-title">Lunch &amp; learn</span
+              ><span class="row-meta"
+                ><span class="key">TRAIN-3</span
+                ><span
+                  ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> 1st Wednesday
+                  monthly</span
+                ></span
+              >
+            </div>
+            <span class="schedule-next">Next: Wed 2 Dec</span>
+            <div class="schedule-actions">
+              <button
+                class="btn btn-ghost btn-sm"
+                data-edit-meeting
+                aria-label="Edit Lunch &amp; learn"
+              >
+                Edit
+              </button>
+              <button
+                class="icon-btn"
+                data-delete-meeting="Lunch &amp; learn"
+                aria-label="Delete Lunch &amp; learn"
+              >
+                <svg class="icon"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="schedule-row">
+            <span class="schedule-time">14:00–15:00</span>
+            <div class="schedule-main">
+              <span class="row-title">Sprint planning</span
+              ><span class="row-meta"
+                ><span class="key">OPS-12</span
+                ><span
+                  ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Every 2 weeks on
+                  Wednesday</span
+                ></span
+              >
+            </div>
+            <span class="schedule-next">Next: Wed 18 Nov</span>
+            <div class="schedule-actions">
+              <button
+                class="btn btn-ghost btn-sm"
+                data-edit-meeting
+                aria-label="Edit Sprint planning"
+              >
+                Edit
+              </button>
+              <button
+                class="icon-btn"
+                data-delete-meeting="Sprint planning"
+                aria-label="Delete Sprint planning"
+              >
+                <svg class="icon"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="schedule-row">
+            <span class="schedule-time">15:00–16:00</span>
+            <div class="schedule-main">
+              <span class="row-title">Team retro</span
+              ><span class="row-meta"
+                ><span class="key">OPS-12</span
+                ><span
+                  ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Last Friday
+                  monthly</span
+                ></span
+              >
+            </div>
+            <span class="schedule-next">Next: Fri 27 Nov</span>
+            <div class="schedule-actions">
+              <button class="btn btn-ghost btn-sm" data-edit-meeting aria-label="Edit Team retro">
+                Edit
+              </button>
+              <button
+                class="icon-btn"
+                data-delete-meeting="Team retro"
+                aria-label="Delete Team retro"
+              >
+                <svg class="icon"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="schedule-row">
+            <span class="schedule-time">16:00–16:30</span>
+            <div class="schedule-main">
+              <span class="row-title">1:1 with Sam</span
+              ><span class="row-meta"
+                ><span class="key">GEN-1</span
+                ><span
+                  ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Weekly on Thursday</span
+                ></span
+              >
+            </div>
+            <span class="schedule-next">Next: Today</span>
+            <div class="schedule-actions">
+              <button class="btn btn-ghost btn-sm" data-edit-meeting aria-label="Edit 1:1 with Sam">
+                Edit
+              </button>
+              <button
+                class="icon-btn"
+                data-delete-meeting="1:1 with Sam"
+                aria-label="Delete 1:1 with Sam"
+              >
+                <svg class="icon"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="schedule-row">
+            <span class="schedule-time">16:30–17:00</span>
+            <div class="schedule-main">
+              <span class="row-title">Expenses and admin</span
+              ><span class="row-meta"
+                ><span class="key">GEN-1</span
+                ><span
+                  ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> 15th monthly</span
+                ></span
+              >
+            </div>
+            <span class="schedule-next">Next: Mon 16 Nov</span>
+            <div class="schedule-actions">
+              <button
+                class="btn btn-ghost btn-sm"
+                data-edit-meeting
+                aria-label="Edit Expenses and admin"
+              >
+                Edit
+              </button>
+              <button
+                class="icon-btn"
+                data-delete-meeting="Expenses and admin"
+                aria-label="Delete Expenses and admin"
+              >
+                <svg class="icon"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+        <p class="field-hint">One-off meetings are added in step 2, for that week only.</p>
+      </main>
+
+      <main class="page schedule-page" data-part="schedule-empty" hidden>
+        <section class="card empty-state">
+          <svg class="icon"><use href="#i-repeat" /></svg>
+          <h2>No recurring meetings yet</h2>
+          <p class="muted">
+            Add your stand-ups, planning and 1:1s once, and they’re ready in every timesheet.
+          </p>
+          <button class="btn btn-primary btn-lg" data-add-meeting>Add meeting</button>
+        </section>
+      </main>
+    </div>
+
     <!-- ============================== SETTINGS DIALOG ============================== -->
     <dialog class="dialog" id="settings-dialog" aria-labelledby="settings-title">
       <div class="dialog-header">
@@ -1696,7 +2124,6 @@
             <a href="#s-connections" aria-current="true">Connections</a>
             <a href="#s-week">Working week</a>
             <a href="#s-tickets">Tickets</a>
-            <a href="#s-meetings">Meeting tickets</a>
             <a href="#s-appearance">Appearance</a>
           </nav>
           <div>
@@ -1757,43 +2184,6 @@
                   >
                 </div>
               </div>
-              <div class="connection">
-                <div class="connection-head">
-                  <strong>Microsoft 365 (Outlook and Teams)</strong
-                  ><span class="badge">Not signed in</span>
-                </div>
-                <div class="field-grid">
-                  <div class="field">
-                    <label for="ms-tenant">Tenant ID</label
-                    ><input
-                      class="input"
-                      id="ms-tenant"
-                      placeholder="00000000-0000-0000-0000-000000000000"
-                    />
-                  </div>
-                  <div class="field">
-                    <label for="ms-client">Application (client) ID</label
-                    ><input
-                      class="input"
-                      id="ms-client"
-                      placeholder="00000000-0000-0000-0000-000000000000"
-                    />
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="ms-graph">Graph API URL</label
-                  ><input class="input" id="ms-graph" value="https://graph.microsoft.com/v1.0" />
-                  <span class="field-hint"
-                    >Leave as it is. To try the app with the mock Outlook and Teams, use
-                    http://localhost:3002/v1.0.</span
-                  >
-                </div>
-                <div><button class="btn">Sign in with Microsoft</button></div>
-                <span class="field-hint"
-                  >Reads your calendar and the times of Teams chat messages you sent. Message text
-                  is only scanned for ticket keys and never stored.</span
-                >
-              </div>
             </section>
             <section class="settings-section" id="s-week">
               <h3>Working week</h3>
@@ -1813,7 +2203,7 @@
               </div>
               <div class="field">
                 <span class="field-label">Working days</span>
-                <div class="segmented" role="group" aria-label="Working days">
+                <div class="segmented" role="group" aria-label="Working days" data-multiple>
                   <button aria-pressed="true">Mon</button><button aria-pressed="true">Tue</button
                   ><button aria-pressed="true">Wed</button><button aria-pressed="true">Thu</button
                   ><button aria-pressed="true">Fri</button><button aria-pressed="false">Sat</button
@@ -1831,12 +2221,6 @@
                   >
                 </div>
                 <div class="field">
-                  <label for="t-teams">Teams chats ticket</label
-                  ><input class="input" id="t-teams" value="CHAT-1" /><span class="field-hint"
-                    >Used for Teams chats you log in step 3.</span
-                  >
-                </div>
-                <div class="field">
                   <label for="t-general">General work ticket</label
                   ><input class="input" id="t-general" value="GEN-1" /><span class="field-hint"
                     >Used when there’s no evidence.</span
@@ -1848,41 +2232,6 @@
                     >Name of the Jira field that says who tests a ticket.</span
                   >
                 </div>
-              </div>
-            </section>
-            <section class="settings-section" id="s-meetings">
-              <h3>Meeting tickets</h3>
-              <p class="muted">
-                Remembered when you choose a ticket for a meeting. Recurring meetings are matched by
-                series, others by title.
-              </p>
-              <div>
-                <div class="mapping-row">
-                  <span
-                    >Daily stand-up
-                    <span class="badge"
-                      ><svg class="icon"><use href="#i-repeat" /></svg>Series</span
-                    ></span
-                  ><span class="key">OPS-12</span
-                  ><button class="btn btn-ghost btn-sm btn-danger">Forget</button>
-                </div>
-                <div class="mapping-row">
-                  <span
-                    >Sprint planning
-                    <span class="badge"
-                      ><svg class="icon"><use href="#i-repeat" /></svg>Series</span
-                    ></span
-                  ><span class="key">OPS-12</span
-                  ><button class="btn btn-ghost btn-sm btn-danger">Forget</button>
-                </div>
-                <div class="mapping-row">
-                  <span>1:1 with Sam</span><span class="key">GEN-1</span
-                  ><button class="btn btn-ghost btn-sm btn-danger">Forget</button>
-                </div>
-              </div>
-              <div>
-                <button class="btn btn-sm">Export</button>
-                <button class="btn btn-sm">Import</button>
               </div>
             </section>
             <section class="settings-section" id="s-appearance">
@@ -1903,7 +2252,7 @@
     </dialog>
 
     <!-- ============================== WIZARD ============================== -->
-    <div class="screen wizard" data-screen="w1 w2 w3 w4 w5" hidden>
+    <div class="screen wizard" data-screen="w1 w2 w3 w4 w5 meeting-form" hidden>
       <header class="wizard-header">
         <button class="btn btn-ghost">
           <svg class="icon"><use href="#i-left" /></svg>Week
@@ -2009,12 +2358,6 @@
                       ><button aria-pressed="false">Day off</button>
                     </div>
                   </div>
-                  <div class="row-meta">
-                    <span class="badge badge-accent"
-                      ><svg class="icon"><use href="#i-calendar" /></svg>Out of office in Outlook
-                      from 13:00</span
-                    >
-                  </div>
                 </div>
               </div>
               <div class="field">
@@ -2031,135 +2374,278 @@
             <div class="stack" data-step-panel="2" hidden>
               <div class="wizard-panel-head">
                 <h2>Which meetings did you go to?</h2>
-                <p>From your Outlook calendar. Tickets you choose are remembered for next time.</p>
+                <p>From your schedule. Untick any you missed; that changes this week only.</p>
               </div>
-              <div class="group-title">Wednesday 4<span>2 meetings</span></div>
-              <div class="stack">
-                <div class="row">
-                  <div class="row-main">
-                    <label class="check"
-                      ><input type="checkbox" checked aria-label="Attended Sprint planning"
-                    /></label>
-                    <div class="row-text">
-                      <span class="row-title">Sprint planning</span
-                      ><span class="row-meta"
-                        ><span class="row-time">14:00–15:00</span
-                        ><svg class="icon"><use href="#i-repeat" /></svg>Accepted</span
-                      >
-                    </div>
+              <div class="group-title">Monday 2<span>1 meeting</span></div>
+              <div class="meeting-list">
+                <div class="meeting-item is-off">
+                  <label class="check"
+                    ><input
+                      type="checkbox"
+                      disabled
+                      aria-label="Went to Daily stand-up, Mon 09:30–09:45"
+                  /></label>
+                  <div class="row-text">
+                    <span class="row-title"
+                      >Daily stand-up <span class="badge">Already logged</span></span
+                    ><span class="row-meta"
+                      ><span class="row-time">09:30–09:45</span><span class="key">OPS-12</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Every working
+                        day</span
+                      ></span
+                    >
                   </div>
-                  <div class="row-controls">
-                    <input
-                      class="input input-sm"
-                      list="tickets"
-                      value="OPS-12"
-                      aria-label="Ticket for Sprint planning"
-                    /><span class="badge badge-success">Remembered</span>
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit Daily stand-up"
+                    >
+                      Edit
+                    </button>
                   </div>
                 </div>
-                <div class="row is-off">
-                  <div class="row-main">
-                    <label class="check"
-                      ><input type="checkbox" aria-label="Attended Lunch and learn"
-                    /></label>
-                    <div class="row-text">
-                      <span class="row-title">Lunch &amp; learn: accessibility</span
-                      ><span class="row-meta"
-                        ><span class="row-time">12:45–13:45</span>Tentative · during lunch</span
-                      >
-                    </div>
+              </div>
+              <div class="group-title">Tuesday 3<span>1 meeting</span></div>
+              <div class="meeting-list">
+                <div class="meeting-item is-off">
+                  <label class="check"
+                    ><input
+                      type="checkbox"
+                      disabled
+                      aria-label="Went to Daily stand-up, Tue 09:30–09:45"
+                  /></label>
+                  <div class="row-text">
+                    <span class="row-title"
+                      >Daily stand-up <span class="badge">Already logged</span></span
+                    ><span class="row-meta"
+                      ><span class="row-time">09:30–09:45</span><span class="key">OPS-12</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Every working
+                        day</span
+                      ></span
+                    >
+                  </div>
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit Daily stand-up"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="group-title">Wednesday 4<span>3 meetings</span></div>
+              <div class="meeting-list">
+                <div class="meeting-item is-off">
+                  <label class="check"
+                    ><input
+                      type="checkbox"
+                      disabled
+                      aria-label="Went to Daily stand-up, Wed 09:30–09:45"
+                  /></label>
+                  <div class="row-text">
+                    <span class="row-title"
+                      >Daily stand-up <span class="badge">Already logged</span></span
+                    ><span class="row-meta"
+                      ><span class="row-time">09:30–09:45</span><span class="key">OPS-12</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Every working
+                        day</span
+                      ></span
+                    >
+                  </div>
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit Daily stand-up"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+                <div class="meeting-item is-off">
+                  <label class="check"
+                    ><input type="checkbox" aria-label="Went to Lunch &amp; learn, Wed 12:45–13:45"
+                  /></label>
+                  <div class="row-text">
+                    <span class="row-title">Lunch &amp; learn</span
+                    ><span class="row-meta"
+                      ><span class="row-time">12:45–13:45</span><span class="key">TRAIN-3</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> 1st Wednesday
+                        monthly</span
+                      ><span>during lunch</span></span
+                    >
+                  </div>
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit Lunch &amp; learn"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+                <div class="meeting-item">
+                  <label class="check"
+                    ><input
+                      type="checkbox"
+                      checked
+                      aria-label="Went to Sprint planning, Wed 14:00–15:00"
+                  /></label>
+                  <div class="row-text">
+                    <span class="row-title">Sprint planning</span
+                    ><span class="row-meta"
+                      ><span class="row-time">14:00–15:00</span><span class="key">OPS-12</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Every 2
+                        weeks</span
+                      ></span
+                    >
+                  </div>
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit Sprint planning"
+                    >
+                      Edit
+                    </button>
                   </div>
                 </div>
               </div>
               <div class="group-title">Thursday 5<span>3 meetings</span></div>
-              <div class="stack">
-                <div class="row">
-                  <div class="row-main">
-                    <label class="check"
-                      ><input type="checkbox" checked aria-label="Attended Daily stand-up"
-                    /></label>
-                    <div class="row-text">
-                      <span class="row-title">Daily stand-up</span
-                      ><span class="row-meta"
-                        ><span class="row-time">09:30–09:45</span
-                        ><svg class="icon"><use href="#i-repeat" /></svg>Accepted</span
-                      >
-                    </div>
-                  </div>
-                  <div class="row-controls">
-                    <input
-                      class="input input-sm"
-                      list="tickets"
-                      value="OPS-12"
-                      aria-label="Ticket for Daily stand-up"
-                    /><span class="badge badge-success">Remembered</span>
-                  </div>
-                </div>
-                <div class="row">
-                  <div class="row-main">
-                    <label class="check"
-                      ><input type="checkbox" checked aria-label="Attended Design review"
-                    /></label>
-                    <div class="row-text">
-                      <span class="row-title">Design review: checkout</span
-                      ><span class="row-meta"
-                        ><span class="row-time">11:00–11:30</span>Organiser</span
-                      >
-                    </div>
-                  </div>
-                  <div class="row-controls">
-                    <input
-                      class="input input-sm"
-                      list="tickets"
-                      value="WEB-151"
-                      aria-label="Ticket for Design review"
-                    /><label class="check" style="font-size: var(--text-xs)"
-                      ><input type="checkbox" checked />Remember</label
+              <div class="meeting-list">
+                <div class="meeting-item">
+                  <label class="check"
+                    ><input
+                      type="checkbox"
+                      checked
+                      aria-label="Went to Daily stand-up, Thu 09:30–09:45"
+                  /></label>
+                  <div class="row-text">
+                    <span class="row-title">Daily stand-up</span
+                    ><span class="row-meta"
+                      ><span class="row-time">09:30–09:45</span><span class="key">OPS-12</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Every working
+                        day</span
+                      ></span
                     >
                   </div>
-                </div>
-                <div class="row">
-                  <div class="row-main">
-                    <label class="check"
-                      ><input type="checkbox" checked aria-label="Attended 1:1 with Sam"
-                    /></label>
-                    <div class="row-text">
-                      <span class="row-title">1:1 with Sam</span
-                      ><span class="row-meta"
-                        ><span class="row-time">16:00–16:30</span
-                        ><svg class="icon"><use href="#i-repeat" /></svg>Accepted</span
-                      >
-                    </div>
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit Daily stand-up"
+                    >
+                      Edit
+                    </button>
                   </div>
-                  <div class="row-controls">
-                    <input
-                      class="input input-sm is-invalid"
-                      list="tickets"
-                      placeholder="Choose a ticket"
-                      aria-label="Ticket for 1:1 with Sam"
-                    /><label class="check" style="font-size: var(--text-xs)"
-                      ><input type="checkbox" checked />Remember</label
+                </div>
+                <div class="meeting-item">
+                  <label class="check"
+                    ><input
+                      type="checkbox"
+                      checked
+                      aria-label="Went to Design review: checkout, Thu 11:00–11:30"
+                  /></label>
+                  <div class="row-text">
+                    <span class="row-title">Design review: checkout</span
+                    ><span class="row-meta"
+                      ><span class="row-time">11:00–11:30</span><span class="key">WEB-151</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> This week
+                        only</span
+                      ></span
                     >
                   </div>
-                  <span class="field-error" style="padding-left: 28px"
-                    >Choose a ticket, or untick the meeting.</span
-                  >
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit Design review: checkout"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+                <div class="meeting-item">
+                  <label class="check"
+                    ><input
+                      type="checkbox"
+                      checked
+                      aria-label="Went to 1:1 with Sam, Thu 16:00–16:30"
+                  /></label>
+                  <div class="row-text">
+                    <span class="row-title">1:1 with Sam</span
+                    ><span class="row-meta"
+                      ><span class="row-time">16:00–16:30</span><span class="key">GEN-1</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Weekly</span
+                      ></span
+                    >
+                  </div>
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit 1:1 with Sam"
+                    >
+                      Edit
+                    </button>
+                  </div>
                 </div>
               </div>
-              <details class="collapsible">
-                <summary>Declined (1) and cancelled (0)</summary>
-                <div class="row is-off" style="margin-top: 8px">
+              <div class="group-title">Friday 6<span>1 meeting</span></div>
+              <div class="meeting-list">
+                <div class="meeting-item">
+                  <label class="check"
+                    ><input
+                      type="checkbox"
+                      checked
+                      aria-label="Went to Daily stand-up, Fri 09:30–09:45"
+                  /></label>
                   <div class="row-text">
-                    <span class="row-title">Town hall</span
+                    <span class="row-title">Daily stand-up</span
                     ><span class="row-meta"
-                      ><span class="row-time">Thu 15:00–16:00</span>Declined</span
+                      ><span class="row-time">09:30–09:45</span><span class="key">OPS-12</span
+                      ><span
+                        ><svg class="icon icon-sm"><use href="#i-repeat" /></svg> Every working
+                        day</span
+                      ></span
                     >
                   </div>
+                  <div class="meeting-actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      data-edit-meeting
+                      aria-label="Edit Daily stand-up"
+                    >
+                      Edit
+                    </button>
+                  </div>
                 </div>
-              </details>
+              </div>
+              <div class="meeting-foot">
+                <button class="btn btn-sm" data-add-meeting>
+                  <svg class="icon"><use href="#i-plus" /></svg>Add meeting
+                </button>
+                <span class="field-hint"
+                  >Recurring meetings are kept in your
+                  <a href="#schedule" data-go="schedule">Schedule</a>.</span
+                >
+              </div>
               <datalist id="tickets">
                 <option value="OPS-12">Team ceremonies</option>
                 <option value="GEN-1">General project work</option>
+                <option value="TRAIN-3">Training</option>
                 <option value="WEB-151">Saved cards list</option>
               </datalist>
             </div>
@@ -2169,42 +2655,8 @@
               <div class="wizard-panel-head">
                 <h2>What else did you do?</h2>
                 <p>
-                  Chats with no ticket mentioned, training, support, admin. Drag on the calendar to
-                  add a block.
+                  Training, support, admin or anything else. Drag on the calendar to add a block.
                 </p>
-              </div>
-              <div class="group-title">From your Teams messages</div>
-              <div class="stack">
-                <div class="row">
-                  <div class="row-main">
-                    <label class="check"
-                      ><input type="checkbox" checked aria-label="Log Thursday chat"
-                    /></label>
-                    <div class="row-text">
-                      <span class="row-title">Thu 14:00–14:30</span
-                      ><span class="row-meta">12 messages in 3 chats, no ticket mentioned</span>
-                    </div>
-                  </div>
-                  <div class="row-controls">
-                    <input
-                      class="input input-sm"
-                      list="tickets"
-                      value="GEN-1"
-                      aria-label="Ticket for Thursday chat"
-                    /><span></span>
-                  </div>
-                </div>
-                <div class="row is-off">
-                  <div class="row-main">
-                    <label class="check"
-                      ><input type="checkbox" aria-label="Log Tuesday chat"
-                    /></label>
-                    <div class="row-text">
-                      <span class="row-title">Tue 10:05–10:20</span
-                      ><span class="row-meta">3 messages in 1 chat · overlaps logged work</span>
-                    </div>
-                  </div>
-                </div>
               </div>
               <div class="group-title">
                 Other work<button class="btn btn-sm">
@@ -2352,7 +2804,7 @@
                     <span><span class="key">APP-33</span> <span class="badge">Tester</span></span
                     ><span class="row-title">Login lockout after five attempts</span>
                   </div>
-                  <span class="ticket-hours">15m</span>
+                  <span class="ticket-hours">45m</span>
                 </div>
                 <ul class="evidence">
                   <li>
@@ -2536,6 +2988,173 @@
       </div>
     </dialog>
 
+    <!-- ============================== MEETING FORM DIALOG ============================== -->
+    <dialog class="dialog dialog-sm" id="meeting-dialog" aria-labelledby="meeting-title">
+      <div class="dialog-header">
+        <h2 id="meeting-title">Edit meeting</h2>
+        <button class="icon-btn" aria-label="Close" data-close>
+          <svg class="icon"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <form class="meeting-form" id="meeting-form">
+          <p class="field-hint" data-part="series-note">
+            Changes apply to every week. To skip it this week, untick it instead.
+          </p>
+          <div class="field">
+            <label for="m-title">Title</label
+            ><input class="input" id="m-title" value="Sprint planning" />
+          </div>
+          <div class="field">
+            <label for="m-ticket">Ticket</label
+            ><input class="input" id="m-ticket" list="tickets" value="OPS-12" /><span
+              class="field-hint"
+              >Team ceremonies</span
+            >
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="m-from">From</label
+              ><input class="input" id="m-from" type="time" step="900" value="14:00" />
+            </div>
+            <div class="field">
+              <label for="m-to">To</label
+              ><input class="input" id="m-to" type="time" step="900" value="15:00" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="m-repeat">Repeats</label>
+            <select class="select" id="m-repeat">
+              <option value="none">Doesn’t repeat</option>
+              <option value="daily">Every working day</option>
+              <option value="weekly">Weekly</option>
+              <option value="every2" selected>Every 2 weeks</option>
+              <option value="every4">Every 4 weeks</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          <div class="field" data-repeat="weekly every2 every4">
+            <span class="field-label" id="m-days-label">On</span>
+            <div
+              class="segmented segmented-compact"
+              role="group"
+              aria-labelledby="m-days-label"
+              data-multiple
+            >
+              <button type="button" aria-pressed="false">Mon</button
+              ><button type="button" aria-pressed="false">Tue</button
+              ><button type="button" aria-pressed="true">Wed</button
+              ><button type="button" aria-pressed="false">Thu</button
+              ><button type="button" aria-pressed="false">Fri</button
+              ><button type="button" aria-pressed="false">Sat</button
+              ><button type="button" aria-pressed="false">Sun</button>
+            </div>
+          </div>
+          <fieldset class="field monthly-choice" data-repeat="monthly" hidden>
+            <legend class="field-label">On</legend>
+            <label class="check"
+              ><input type="radio" name="m-monthly" value="nth" checked />On the
+              <select class="select input-sm" aria-label="Which one in the month">
+                <option>1st</option>
+                <option>2nd</option>
+                <option selected>3rd</option>
+                <option>4th</option>
+                <option>last</option>
+              </select>
+              <select class="select input-sm" aria-label="Weekday">
+                <option>Monday</option>
+                <option>Tuesday</option>
+                <option selected>Wednesday</option>
+                <option>Thursday</option>
+                <option>Friday</option>
+                <option>Saturday</option>
+                <option>Sunday</option>
+              </select></label
+            >
+            <label class="check"
+              ><input type="radio" name="m-monthly" value="date" />On day
+              <select class="select input-sm" aria-label="Day of the month">
+                <option>1</option>
+                <option>2</option>
+                <option>3</option>
+                <option>4</option>
+                <option>5</option>
+                <option>6</option>
+                <option>7</option>
+                <option>8</option>
+                <option>9</option>
+                <option>10</option>
+                <option>11</option>
+                <option>12</option>
+                <option>13</option>
+                <option>14</option>
+                <option>15</option>
+                <option>16</option>
+                <option>17</option>
+                <option>18</option>
+                <option>19</option>
+                <option>20</option>
+                <option selected>21</option>
+                <option>22</option>
+                <option>23</option>
+                <option>24</option>
+                <option>25</option>
+                <option>26</option>
+                <option>27</option>
+                <option>28</option>
+                <option>29</option>
+                <option>30</option>
+                <option>31</option>
+              </select></label
+            >
+            <span class="field-hint"
+              >In shorter months it’s on the last day. On a day you don’t work, it moves to your
+              next working day.</span
+            >
+          </fieldset>
+          <div class="field-grid">
+            <div class="field">
+              <label for="m-starts" id="m-starts-label">Starts on</label
+              ><input class="input" id="m-starts" type="date" value="2026-10-21" />
+            </div>
+            <div class="field" data-repeat="daily weekly every2 every4 monthly">
+              <label for="m-ends">Ends on</label
+              ><input class="input" id="m-ends" type="date" /><span class="field-hint"
+                >Leave empty to keep it going.</span
+              >
+            </div>
+          </div>
+          <div class="form-summary" aria-live="polite">
+            <svg class="icon"><use href="#i-repeat" /></svg
+            ><span id="m-summary">Every 2 weeks on Wednesday · next on Wed 18 Nov</span>
+          </div>
+        </form>
+      </div>
+      <div class="dialog-footer">
+        <button class="btn btn-ghost btn-danger dialog-footer-start" id="m-delete">Delete</button>
+        <button class="btn" data-close>Cancel</button>
+        <button class="btn btn-primary" id="m-save" data-close>Save</button>
+      </div>
+    </dialog>
+
+    <!-- ============================== DELETE MEETING DIALOG ============================== -->
+    <dialog class="dialog dialog-sm" id="delete-meeting-dialog" aria-labelledby="delete-title">
+      <div class="dialog-header"><h2 id="delete-title">Delete Sprint planning?</h2></div>
+      <div class="dialog-body">
+        <div class="stack">
+          <p>
+            It won’t be added to any week again, including weeks you haven’t saved. Worklogs already
+            in Jira don’t change.
+          </p>
+          <p class="muted">To stop it from a date instead, set Ends on.</p>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button class="btn" data-close>Cancel</button
+        ><button class="btn btn-danger" data-close>Delete</button>
+      </div>
+    </dialog>
+
     <script>
       // ---- Mockup data (invented) ----
       const DAYS = [
@@ -2579,7 +3198,6 @@
       ];
       const general = [
         ev(2, '15:00', '16:00', 'general', 'TRAIN-3', 'Security training', { isNew: true }),
-        ev(3, '14:00', '14:30', 'general', 'GEN-1', 'Teams chats', { isNew: true }),
       ];
       const tickets = [
         ev(2, '13:45', '14:00', 'ticket', 'WEB-151', 'Saved cards list', {
@@ -2596,7 +3214,7 @@
         }),
         ev(3, '09:45', '11:00', 'ticket', 'WEB-151', 'Saved cards list', { isNew: true }),
         ev(3, '11:30', '12:45', 'ticket', 'WEB-151', 'Saved cards list', { isNew: true }),
-        ev(3, '13:45', '14:00', 'ticket', 'APP-33', 'Testing: login lockout', { isNew: true }),
+        ev(3, '13:45', '14:30', 'ticket', 'APP-33', 'Testing: login lockout', { isNew: true }),
         ev(3, '14:30', '15:00', 'review', 'API-90', 'Review: acme/api#88', { isNew: true }),
         ev(3, '15:00', '16:00', 'ticket', 'WEB-151', 'Saved cards list', {
           isNew: true,
@@ -2810,6 +3428,8 @@
         }
       }
 
+      let current = 1;
+
       function show(name) {
         document
           .querySelectorAll('.mock-bar [data-show]')
@@ -2819,14 +3439,99 @@
           .forEach((s) => (s.hidden = !s.dataset.screen.split(' ').includes(name)));
         document.querySelector('[data-part="home-ready"]').hidden = name === 'home-empty';
         document.querySelector('[data-part="home-empty"]').hidden = name !== 'home-empty';
-        for (const id of ['settings-dialog', 'saving-dialog']) {
+        document.querySelector('[data-part="schedule-ready"]').hidden = name === 'schedule-empty';
+        document.querySelector('[data-part="schedule-empty"]').hidden = name !== 'schedule-empty';
+        for (const id of [
+          'settings-dialog',
+          'saving-dialog',
+          'meeting-dialog',
+          'delete-meeting-dialog',
+        ]) {
           const d = document.getElementById(id);
           if (d.open) d.close();
         }
         if (name === 'settings') document.getElementById('settings-dialog').showModal();
         if (name === 'saving') document.getElementById('saving-dialog').showModal();
         if (name.startsWith('w')) showStep(Number(name.slice(1)));
+        if (name === 'meeting-form') {
+          current = 2;
+          showStep(2);
+          openMeetingForm({ inStep: true, isNew: false });
+        }
       }
+
+      // ---- Meeting form ----
+      // The summary line for each Repeats choice, as the form would work it out (today is Thu 5 Nov).
+      const SUMMARY = {
+        none: 'This week only · Wed 4 Nov',
+        daily: 'Every working day · next today',
+        weekly: 'Weekly on Wednesday · next on Wed 11 Nov',
+        every2: 'Every 2 weeks on Wednesday · next on Wed 18 Nov',
+        every4: 'Every 4 weeks on Wednesday · next on Wed 18 Nov',
+        nth: '3rd Wednesday monthly · next on Wed 18 Nov',
+        date: '21st monthly · next on Mon 23 Nov',
+      };
+      const repeatSelect = document.getElementById('m-repeat');
+      function updateMeetingForm() {
+        const repeat = repeatSelect.value;
+        document
+          .querySelectorAll('#meeting-form [data-repeat]')
+          .forEach((f) => (f.hidden = !f.dataset.repeat.split(' ').includes(repeat)));
+        document.getElementById('m-starts-label').textContent =
+          repeat === 'none' ? 'Date' : 'Starts on';
+        const monthly = document.querySelector('input[name="m-monthly"]:checked').value;
+        document.getElementById('m-summary').textContent =
+          SUMMARY[repeat === 'monthly' ? monthly : repeat];
+      }
+      function openMeetingForm({ inStep, isNew }) {
+        const dialog = document.getElementById('meeting-dialog');
+        document.getElementById('meeting-title').textContent = isNew
+          ? 'Add meeting'
+          : 'Edit meeting';
+        document.getElementById('m-save').textContent = isNew ? 'Add meeting' : 'Save';
+        document.getElementById('m-delete').hidden = isNew;
+        document.querySelector('[data-part="series-note"]').hidden = !inStep || isNew;
+        // "Doesn't repeat" is only offered in step 2.
+        repeatSelect.querySelector('option[value="none"]').hidden = !inStep;
+        document.getElementById('m-title').value = isNew ? '' : 'Sprint planning';
+        document.getElementById('m-ticket').value = isNew ? '' : 'OPS-12';
+        document.getElementById('m-from').value = isNew ? '09:00' : '14:00';
+        document.getElementById('m-to').value = isNew ? '09:30' : '15:00';
+        document.getElementById('m-starts').value = isNew ? '2026-11-05' : '2026-10-21';
+        repeatSelect.value = isNew ? (inStep ? 'none' : 'weekly') : 'every2';
+        updateMeetingForm();
+        if (!dialog.open) dialog.showModal();
+      }
+      function confirmDelete(title) {
+        document.getElementById('meeting-dialog').close();
+        document.getElementById('delete-title').textContent = `Delete ${title}?`;
+        document.getElementById('delete-meeting-dialog').showModal();
+      }
+      repeatSelect.addEventListener('change', updateMeetingForm);
+      document
+        .querySelectorAll('input[name="m-monthly"]')
+        .forEach((r) => r.addEventListener('change', updateMeetingForm));
+      document.getElementById('meeting-form').addEventListener('submit', (e) => e.preventDefault());
+      document.querySelectorAll('[data-edit-meeting], [data-add-meeting]').forEach((b) =>
+        b.addEventListener('click', () =>
+          openMeetingForm({
+            inStep: Boolean(b.closest('.wizard')),
+            isNew: b.hasAttribute('data-add-meeting'),
+          }),
+        ),
+      );
+      document
+        .querySelectorAll('[data-delete-meeting]')
+        .forEach((b) => b.addEventListener('click', () => confirmDelete(b.dataset.deleteMeeting)));
+      document
+        .getElementById('m-delete')
+        .addEventListener('click', () => confirmDelete(document.getElementById('m-title').value));
+      document.querySelectorAll('[data-go]').forEach((b) =>
+        b.addEventListener('click', (e) => {
+          e.preventDefault();
+          show(b.dataset.go);
+        }),
+      );
 
       document
         .querySelectorAll('.mock-bar [data-show]')
@@ -2845,7 +3550,7 @@
       document.querySelectorAll('.segmented').forEach((group) =>
         group.addEventListener('click', (e) => {
           const button = e.target.closest('button');
-          if (!button || group.getAttribute('aria-label') === 'Working days') {
+          if (!button || group.hasAttribute('data-multiple')) {
             if (button)
               button.setAttribute(
                 'aria-pressed',
@@ -2858,7 +3563,6 @@
             .forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
         }),
       );
-      let current = 1;
       document.getElementById('wizard-next').addEventListener('click', () => {
         if (current < 5) show(`w${++current}`);
         else show('saving');

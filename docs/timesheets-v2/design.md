@@ -13,9 +13,9 @@ behaviour.
    and `:root[data-theme='dark']`). Don't add, rename or retune tokens.
 2. **Base and primitives.** Copy the "Base" section into `src/styles/_base.scss` and the
    "Primitives" section (`.btn`, `.icon-btn`, `.card`, `.field`, `.input`, `.select`, `.check`,
-   `.segmented`, `.badge`, `.key`, `.banner`, `.progress`, `.dialog`) into
-   `src/styles/_components.scss`. Import all three from `src/styles.scss`. Components use these
-   classes; they don't restyle them.
+   `.segmented` with `.segmented-compact`, `.badge`, `.key`, `.banner`, `.progress`, `.dialog` with
+   `.dialog-footer-start`) into `src/styles/_components.scss`. Import all three from
+   `src/styles.scss`. Components use these classes; they don't restyle them.
 3. **Icons.** Copy the `<svg>` sprite (the `<symbol>` list at the top of `<body>`) into
    `src/index.html`. `app-icon` renders `<svg class="icon" aria-hidden="true"><use [attr.href]="'#i-' + name()" /></svg>`.
    Add new icons only as new symbols in the same style (24×24, stroked, no fill).
@@ -38,13 +38,14 @@ Anything the mockup shows only as static data (counts, names, times) comes from 
 
 ## Layout
 
-| Area       | Rule                                                                                                                                                                                                                                                                                                     |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App header | Sticky, `min-height: var(--header-height)`. Brand left, week navigation centred, Copy and Settings right. Wraps below 720px: week navigation moves to its own full-width row.                                                                                                                            |
-| Home page  | `.page`: max width 1400px, centred, gaps of `--space-4`. Banner (if any), week summary card, calendar card, legend.                                                                                                                                                                                      |
-| Wizard     | Full page at `/week/:weekKey/timesheet` with its own sticky header (back to week, title and week, stepper, draft status). Body is two columns, panel (`--wizard-panel`, min 340px) and preview, from 1100px; one column below, panel first. The panel's Back/Next bar sticks to the bottom of the panel. |
-| Dialogs    | `<dialog class="dialog">` with header, scrolling body, footer. Max `min(880px, 100vw − 32px)` wide (`dialog-sm`: 460px) and `min(760px, 100dvh − 32px)` tall.                                                                                                                                            |
-| Calendar   | Inside a `.cal-scroll` that scrolls sideways when columns would be narrower than `--cal-min-day`. The page itself never scrolls sideways.                                                                                                                                                                |
+| Area          | Rule                                                                                                                                                                                                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App header    | Sticky, `min-height: var(--header-height)`. Brand left, week navigation centred, Schedule, Copy and Settings right. Wraps below 720px: week navigation moves to its own full-width row and the Schedule and Copy labels hide (the buttons keep their names).                                                                                      |
+| Home page     | `.page`: max width 1400px, centred, gaps of `--space-4`. Banner (if any), week summary card, calendar card, legend.                                                                                                                                                                                                                               |
+| Schedule page | Full page at `/schedule`. The app header holds only **Week** (back to home on the week you came from) and the title "Schedule". `.page.schedule-page`: max width 880px. Head (heading, one line of help, **Add meeting**), then the list card, then a hint. Below 720px the head stacks and each row puts its time and actions on the first line. |
+| Wizard        | Full page at `/week/:weekKey/timesheet` with its own sticky header (back to week, title and week, stepper, draft status). Body is two columns, panel (`--wizard-panel`, min 340px) and preview, from 1100px; one column below, panel first. The panel's Back/Next bar sticks to the bottom of the panel.                                          |
+| Dialogs       | `<dialog class="dialog">` with header, scrolling body, footer. Max `min(880px, 100vw − 32px)` wide (`dialog-sm`: 460px) and `min(760px, 100dvh − 32px)` tall.                                                                                                                                                                                     |
+| Calendar      | Inside a `.cal-scroll` that scrolls sideways when columns would be narrower than `--cal-min-day`. The page itself never scrolls sideways.                                                                                                                                                                                                         |
 
 Breakpoints: 1100px (wizard columns) and 720px (compact header, stacked settings, step labels
 hidden except the current one).
@@ -53,20 +54,23 @@ hidden except the current one).
 
 Display components take inputs and emit outputs only (see `rules.md`).
 
-| Component       | Selector                                                                                                     | Inputs → outputs                                                                                                                                                                                                                                       | Mockup                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| Icon            | `app-icon`                                                                                                   | `name`                                                                                                                                                                                                                                                 | sprite                                        |
-| Dialog          | `app-dialog`                                                                                                 | `open`, `heading`, `size: 'md' \| 'sm'`, `dismissable` (default true) → `closed`. Projects `[dialog-body]` and `[dialog-footer]`. Calls `showModal()`/`close()`; Escape and the × close it when dismissable; otherwise nothing but the page closes it. | Settings, Saving                              |
-| Week navigation | `app-week-nav`                                                                                               | `weekStart`, `workDays` → `weekChange(Date)`                                                                                                                                                                                                           | header                                        |
-| Week summary    | `app-week-summary`                                                                                           | `days: DayTotal[]`, `targetMinutes` (week), `dayTargetMinutes` → `start()`                                                                                                                                                                             | home                                          |
-| Week calendar   | `app-week-calendar`                                                                                          | see below                                                                                                                                                                                                                                              | home, wizard preview                          |
-| Ticket input    | `app-ticket-input`                                                                                           | `value`, `label`, `options: {key, summary}[]`, `error: string \| null`, `size: 'md' \| 'sm'` → `valueChange` (see phase 07)                                                                                                                            | settings, meetings, general work, ticket work |
-| Segmented       | `app-segmented`                                                                                              | `options: {value, label}[]`, `value: string \| string[]`, `multiple`, `label` → `valueChange` (see phase 07)                                                                                                                                           | time off, settings                            |
-| Settings dialog | `app-settings-dialog`                                                                                        | `open`, `settings`, `credentials`, connection statuses → `save`, `closed`, `testJira`, `testGithub`, `signInMicrosoft`, `signOutMicrosoft`. Meeting-ticket forget/import/export act on the dialog's local copy (phase 07).                             | Settings                                      |
-| Wizard stepper  | `app-wizard-stepper`                                                                                         | `current`, `done: number[]` → `go(step)`                                                                                                                                                                                                               | wizard header                                 |
-| Step 1–5        | `app-time-off-step`, `app-meetings-step`, `app-general-work-step`, `app-ticket-work-step`, `app-review-step` | state slices from the store → user intents                                                                                                                                                                                                             | panels                                        |
-| Work form       | `app-work-form`                                                                                              | `days`, `initial`, `tickets` → `submitted`, `cancelled`                                                                                                                                                                                                | step 3 "Add work"                             |
-| Save dialog     | `app-save-dialog`                                                                                            | `open`, `progress`, `failures`, `finished` → `retry(id)`, `cancelRemaining`, `done`                                                                                                                                                                    | Saving                                        |
+| Component       | Selector                                                                                                     | Inputs → outputs                                                                                                                                                                                                                                                                                              | Mockup                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Icon            | `app-icon`                                                                                                   | `name`                                                                                                                                                                                                                                                                                                        | sprite                                            |
+| Dialog          | `app-dialog`                                                                                                 | `open`, `heading`, `size: 'md' \| 'sm'`, `dismissable` (default true) → `closed`. Projects `[dialog-body]` and `[dialog-footer]`. Calls `showModal()`/`close()`; Escape and the × close it when dismissable; otherwise nothing but the page closes it.                                                        | Settings, Saving                                  |
+| Week navigation | `app-week-nav`                                                                                               | `weekStart`, `workDays` → `weekChange(Date)`                                                                                                                                                                                                                                                                  | header                                            |
+| Week summary    | `app-week-summary`                                                                                           | `days: DayTotal[]`, `targetMinutes` (week), `dayTargetMinutes` → `start()`                                                                                                                                                                                                                                    | home                                              |
+| Week calendar   | `app-week-calendar`                                                                                          | see below                                                                                                                                                                                                                                                                                                     | home, wizard preview                              |
+| Ticket input    | `app-ticket-input`                                                                                           | `value`, `label`, `options: {key, summary}[]`, `error: string \| null`, `size: 'md' \| 'sm'` → `valueChange` (see phase 07)                                                                                                                                                                                   | settings, meeting form, general work, ticket work |
+| Segmented       | `app-segmented`                                                                                              | `options: {value, label}[]`, `value: string \| string[]`, `multiple`, `compact`, `label` → `valueChange` (see phase 07)                                                                                                                                                                                       | time off, settings, meeting form                  |
+| Settings dialog | `app-settings-dialog`                                                                                        | `open`, `settings`, `credentials`, connection statuses → `save`, `closed`, `testJira`, `testGithub`. It edits a local copy and never touches `settings.meetings`.                                                                                                                                             | Settings                                          |
+| Wizard stepper  | `app-wizard-stepper`                                                                                         | `current`, `done: number[]` → `go(step)`                                                                                                                                                                                                                                                                      | wizard header                                     |
+| Step 1–5        | `app-time-off-step`, `app-meetings-step`, `app-general-work-step`, `app-ticket-work-step`, `app-review-step` | state slices from the store → user intents                                                                                                                                                                                                                                                                    | panels                                            |
+| Work form       | `app-work-form`                                                                                              | `days`, `initial`, `tickets` → `submitted`, `cancelled`                                                                                                                                                                                                                                                       | step 3 "Add work"                                 |
+| Meeting form    | `app-meeting-form`                                                                                           | `meeting: ScheduledMeeting \| null` (null: new), `place: 'step' \| 'schedule'`, `weekStart` (step only), `today`, `workDays`, `tickets: {key, summary}[]` → `saved(ScheduledMeeting)`, `deleteRequested(id)`, `cancelled`. Projected into an `app-dialog` (`size="sm"`) by its page; see "Scheduled meetings" | Meeting form                                      |
+| Meetings step   | `app-meetings-step`                                                                                          | `days: MeetingDay[]` (date, rows), `ticketErrors`, `loading` → `attendedChange({occurrenceId, attended})`, `edit(meetingId)`, `add()`, `openSchedule()`                                                                                                                                                       | 2 Meetings                                        |
+| Schedule page   | `app-schedule-page` (routed page, `src/app/pages/schedule/`)                                                 | reads and writes `settings.meetings` through `SettingsService`; hosts `app-meeting-form` and the delete confirmation in `app-dialog`s                                                                                                                                                                         | Schedule, Schedule (empty)                        |
+| Save dialog     | `app-save-dialog`                                                                                            | `open`, `progress`, `failures`, `finished` → `retry(id)`, `cancelRemaining`, `done`                                                                                                                                                                                                                           | Saving                                            |
 
 ## Week calendar
 
@@ -140,14 +144,52 @@ time, comment, "Open in Jira" link).
 - **Errors:** a `.banner-error` above the calendar with what failed and a **Retry** button.
 - **Not set up:** the empty state from the mockup ("Connect to Jira to see your week", **Open
   settings**).
-- **Wizard loading evidence:** the panel shows a checklist (Jira, GitHub, Outlook, Teams), each
+- **Wizard loading evidence:** the panel shows a checklist (Jira, GitHub), each
   "Reading…", "Done" or "Couldn't read: <reason>" with Retry. Sources that aren't configured say
   "Not connected" and the wizard carries on without them. The preview shows existing worklogs
   meanwhile.
-- **Empty steps:** "No meetings found this week.", "No Teams messages without a ticket this week.",
-  "No ticket activity found this week." with what to do next.
+- **Empty steps:** "No meetings in your schedule this week." (with **Add meeting** and a link to the
+  Schedule page), "Nothing added yet. Add training, support or admin with **Add work**, or drag on
+  the calendar." (step 3's Other work list), "No ticket activity found this week." with what to do
+  next.
 - **Disabled buttons** say why in a `title` and, for the primary button, in text next to it
-  ("Choose a ticket for 1 meeting").
+  ("Fix the ticket for 1 meeting").
+
+## Scheduled meetings
+
+Behaviour is in decisions D28–D33; this is how it looks and works on screen.
+
+**Meeting form** (`app-meeting-form`, mockup "Meeting form"). A single column of `.field`s in a
+`dialog-sm`: Title; Ticket (`app-ticket-input`); From and To side by side in a `.field-grid`;
+Repeats (`.select`); then only the fields the choice needs: **On** (`app-segmented`, `multiple`, `compact`,
+Mon–Sun) for weekly kinds, the two monthly choices (radio `.check`s, each with its inline
+`select input-sm`s, `.monthly-choice`) for Monthly; Starts on (or Date) and Ends on side by side; and the
+summary line (`.form-summary`: `repeat` icon and text, `--text-muted` on `--surface-2`). Hidden
+fields keep their values while the dialog is open, so switching Repeats back and forth loses
+nothing. The first field takes focus on open; Enter in a text field submits; errors appear under
+their field (`.field-error`, `aria-describedby`) after the field is touched or Save is pressed. In
+step 2, when editing a recurring meeting, a `.field-hint` above the fields says "Changes apply to
+every week. To skip it this week, untick it instead." The footer is `.dialog-footer` with
+**Delete** pushed to the left (`.dialog-footer-start`) when editing.
+
+**Step 2 rows** (`.meeting-list` of `.meeting-item`s, one list per day under a `.group-title`
+with the day and count). A row is one line on wide panels: checkbox, then title over a meta line
+(time, ticket key, `repeat` icon and the short summary, and notes such as "during lunch" or "moved
+this week"), then **Edit** (`btn btn-ghost btn-sm`, `aria-label="Edit <title>"`). Rows are
+separated by a border, not boxed one by one. The meta line's `repeat` icon is `.icon-sm`. An
+unticked row is `is-off` (muted title on `--surface-2`); an "Already logged" row is `is-off` with its
+checkbox disabled and a `.badge` "Already logged" after the title. A ticked row whose ticket Jira
+doesn't know adds a `.field-error` "No such ticket in Jira" under its meta line. Under the lists,
+`.meeting-foot`: **Add meeting** (`btn btn-sm`, `plus` icon) and the hint "Recurring meetings are
+kept in your Schedule." where "Schedule" links to the page.
+
+**Schedule page rows** (`.schedule-list` card of `.schedule-row`s): the time in tabular figures,
+then title over a meta line (ticket key, `repeat` icon and the full summary), then the next
+occurrence (`.schedule-next`), then **Edit** (`btn btn-ghost btn-sm`) and **Delete**
+(`icon-btn`, `trash` icon, `aria-label="Delete <title>"`). An ended meeting is `is-ended`: muted
+title and a plain `.badge` "Ended 26 Oct" in place of the next occurrence. The delete confirmation
+is an `app-dialog` `size="sm"` like **Discard draft**'s. The empty state is the home empty-state
+card with the `repeat` icon.
 
 ## Colour and contrast
 

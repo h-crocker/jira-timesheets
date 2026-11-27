@@ -1,5 +1,7 @@
 # Phase 19: End-to-end flow and polish
 
+> **Superseded in part:** the Microsoft and Teams steps of the journey change in phases 20 and 21.
+
 **Goal.** Prove the whole journey works with the mocks, on every screen size and theme, and fix
 what that turns up.
 

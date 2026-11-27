@@ -2,24 +2,17 @@ import { Injectable, type Signal, type WritableSignal, inject, signal } from '@a
 import { CONTEXT_DAYS } from '../estimation/constants';
 import { evidenceFromGithub } from '../estimation/evidence-from-github';
 import type { Evidence } from '../estimation/types';
-import type {
-  CalendarEventInfo,
-  InProgressIssue,
-  JiraWorklog,
-  SentMessage,
-} from '../models/domain';
+import type { InProgressIssue, JiraWorklog } from '../models/domain';
 import { candidateIssueKeys } from './activity-mapping';
 import { GithubIntegrationService, type PullRequestActivity } from './github-integration.service';
-import { GraphService } from './graph.service';
 import { JiraIntegrationService } from './jira-integration.service';
-import { MicrosoftAuthService } from './microsoft-auth.service';
 import { addDays, weekKey } from './schedule-time';
 import { SettingsService } from './settings.service';
 
 /** The places evidence comes from, as the wizard's loading checklist names them. */
-export type EvidenceSource = 'jira' | 'github' | 'outlook' | 'teams';
+export type EvidenceSource = 'jira' | 'github';
 
-export const EVIDENCE_SOURCES: readonly EvidenceSource[] = ['jira', 'github', 'outlook', 'teams'];
+export const EVIDENCE_SOURCES: readonly EvidenceSource[] = ['jira', 'github'];
 
 export type SourceStatus =
   | { state: 'not-connected' }
@@ -40,12 +33,6 @@ export interface WeekEvidence {
   unlinkedPulls: PullRequestActivity[];
   /** The titles of every pull request read, by "owner/repo#123", for worklog comments (D24). */
   pullTitles: ReadonlyMap<string, string>;
-  /** Outlook events in the week. */
-  events: CalendarEventInfo[];
-  /** Teams messages you sent over the timeline. */
-  messages: SentMessage[];
-  /** The keys named in those messages that Jira knows: the messages that name a ticket. */
-  messageKeys: ReadonlySet<string>;
   status: Record<EvidenceSource, SourceStatus>;
 }
 
@@ -63,10 +50,7 @@ function emptyEvidence(): WeekEvidence {
     githubEvidence: [],
     unlinkedPulls: [],
     pullTitles: new Map(),
-    events: [],
-    messages: [],
-    messageKeys: new Set(),
-    status: { jira: loading, github: loading, outlook: loading, teams: loading },
+    status: { jira: loading, github: loading },
   };
 }
 
@@ -78,8 +62,6 @@ function emptyEvidence(): WeekEvidence {
 export class EvidenceService {
   private readonly jira = inject(JiraIntegrationService);
   private readonly github = inject(GithubIntegrationService);
-  private readonly graph = inject(GraphService);
-  private readonly microsoftAuth = inject(MicrosoftAuthService);
   private readonly settingsService = inject(SettingsService);
 
   private readonly weeks = new Map<string, WritableSignal<WeekEvidence>>();
@@ -115,20 +97,11 @@ export class EvidenceService {
         return this.loadJira(weekStart);
       case 'github':
         return this.loadGithub(weekStart);
-      case 'outlook':
-        return this.loadOutlook(weekStart);
-      case 'teams':
-        return this.loadTeams(weekStart);
     }
   }
 
   private async loadAll(weekStart: Date, worklogTickets: string[] = []): Promise<void> {
-    await Promise.all([
-      this.loadJira(weekStart, worklogTickets),
-      this.loadGithub(weekStart),
-      this.loadOutlook(weekStart),
-      this.loadTeams(weekStart),
-    ]);
+    await Promise.all([this.loadJira(weekStart, worklogTickets), this.loadGithub(weekStart)]);
   }
 
   private async loadJira(weekStart: Date, worklogTickets: string[] = []): Promise<void> {
@@ -170,38 +143,6 @@ export class EvidenceService {
       const pullTitles = new Map(pulls.map((pull) => [`${pull.repo}#${pull.number}`, pull.title]));
       return { githubEvidence: evidence, unlinkedPulls: unlinked, pullTitles };
     });
-  }
-
-  private async loadOutlook(weekStart: Date): Promise<void> {
-    if (!(await this.microsoftConnected(weekStart, 'outlook'))) return;
-    await this.run(weekStart, 'outlook', async () => ({
-      events: await this.graph.fetchEvents(weekStart, addDays(weekStart, 7)),
-    }));
-  }
-
-  private async loadTeams(weekStart: Date): Promise<void> {
-    if (!(await this.microsoftConnected(weekStart, 'teams'))) return;
-    await this.run(weekStart, 'teams', async () => {
-      const { from, to } = timeline(weekStart);
-      const messages = await this.graph.fetchSentMessages(from, to);
-      // Checked here, as GitHub's are, so step 3 shows its bursts once, not before and after.
-      const messageKeys = await this.knownKeys([
-        ...new Set(messages.flatMap((message) => message.issueKeys)),
-      ]);
-      return { messages, messageKeys };
-    });
-  }
-
-  /** Whether you are signed in to Microsoft; if not, marks the source as not connected. */
-  private async microsoftConnected(weekStart: Date, source: EvidenceSource): Promise<boolean> {
-    try {
-      const account = this.microsoftAuth.account() ?? (await this.microsoftAuth.restore());
-      if (account !== null) return true;
-      this.update(weekStart, {}, source, { state: 'not-connected' });
-    } catch (error) {
-      this.update(weekStart, {}, source, { state: 'error', message: errorMessage(error) });
-    }
-    return false;
   }
 
   /** The keys Jira knows, of those asked about. Without Jira, none. */

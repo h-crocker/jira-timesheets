@@ -8,19 +8,8 @@ const SETTINGS: UserSettings = {
   workDays: [1, 2, 3],
   leaveIssueKey: 'LEAVE-1',
   githubOrgs: ['acme'],
-  teamsIssueKey: '',
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
-  meetingMappings: [
-    { id: 'm1', subject: 'Standup', issueKey: 'OPS-1', updatedAt: '2026-11-01T09:00:00Z' },
-  ],
-  microsoft: {
-    tenantId: '',
-    clientId: '',
-    graphUrl: 'https://graph.microsoft.com/v1.0',
-    accessToken: '',
-    tokenUrl: '',
-  },
   theme: 'system',
 };
 
@@ -36,19 +25,12 @@ describe('settings-draft', () => {
 
     // Mutating the clone leaves the original untouched.
     clone.settings.workDays.push(4);
-    clone.settings.meetingMappings.push({
-      id: 'm2',
-      subject: 'Other',
-      issueKey: 'OPS-2',
-      updatedAt: '',
-    });
-    clone.settings.microsoft.tenantId = 'changed';
+    clone.settings.githubOrgs.push('other');
     clone.jira.apiToken = 'changed';
     clone.github.token = 'changed';
 
     expect(SETTINGS.workDays).toEqual([1, 2, 3]);
-    expect(SETTINGS.meetingMappings).toHaveLength(1);
-    expect(SETTINGS.microsoft.tenantId).toBe('');
+    expect(SETTINGS.githubOrgs).toEqual(['acme']);
     expect(draft.jira.apiToken).toBe('tok');
     expect(draft.github.token).toBe('gh');
   });

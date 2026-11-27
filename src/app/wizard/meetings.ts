@@ -3,13 +3,7 @@ import {
   minutesOf,
   weekdayName,
 } from '../components/week-calendar/calendar-geometry';
-import type {
-  CalendarEventInfo,
-  MeetingMapping,
-  MeetingResponse,
-  UserSettings,
-} from '../models/domain';
-import { findMapping } from '../services/meeting-mappings';
+import type { CalendarEventInfo, UserSettings } from '../models/domain';
 import {
   BLOCK_SECONDS,
   type Interval,
@@ -31,18 +25,6 @@ const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-const STATUS: Record<MeetingResponse, string> = {
-  organizer: 'Organiser',
-  accepted: 'Accepted',
-  tentativelyAccepted: 'Tentative',
-  declined: 'Declined',
-  notResponded: 'Unanswered',
-  none: 'Unanswered',
-};
-
-/** Accepted meetings and ones you organise are ticked until you say otherwise (D16). */
-const TICKED_BY_DEFAULT: MeetingResponse[] = ['organizer', 'accepted'];
-
 export type MeetingAnswer = WizardDraft['meetings'][string];
 
 type MeetingSettings = Pick<
@@ -50,12 +32,11 @@ type MeetingSettings = Pick<
   'startTime' | 'hoursPerDay' | 'lunchMinutes' | 'workDays'
 >;
 
-/** One Outlook meeting in step 2, with your answers (or their defaults). */
+/** One meeting in step 2, with your answers (or their defaults). */
 export interface MeetingRow {
-  /** The Outlook event id. */
+  /** The meeting's id from its source. */
   id: string;
   subject: string;
-  seriesId?: string;
   /** yyyy-mm-dd of the start. */
   date: string;
   /** "Thu" */
@@ -65,18 +46,10 @@ export interface MeetingRow {
   end: Date;
   /** "14:00–15:00" */
   time: string;
-  recurring: boolean;
-  response: MeetingResponse;
-  cancelled: boolean;
-  /** "Accepted", "Organiser", "Tentative", "Unanswered", "Declined" or "Cancelled". */
-  status: string;
   /** "during lunch", "outside your working hours". */
   notes: string[];
   attended: boolean;
   issueKey: string;
-  /** The ticket is the one remembered for this meeting (D17). */
-  remembered: boolean;
-  remember: boolean;
 }
 
 export interface MeetingDay {
@@ -90,10 +63,6 @@ export interface MeetingDay {
 
 export interface MeetingRows {
   days: MeetingDay[];
-  /** Declined and cancelled meetings, folded away (D16). */
-  declined: MeetingRow[];
-  declinedCount: number;
-  cancelledCount: number;
 }
 
 /** A piece of an attended meeting, in time nothing earlier holds. */
@@ -122,7 +91,7 @@ export interface MeetingStepRow extends MeetingRow {
   /** The checkbox: attended, unless already logged. */
   ticked: boolean;
   alreadyLogged: boolean;
-  /** After the time: "Accepted · during lunch", "Accepted · Already logged". */
+  /** After the time: "during lunch", "Already logged". */
   meta: string;
   error: string | null;
 }
@@ -134,9 +103,6 @@ export interface MeetingStepDay extends Omit<MeetingDay, 'rows'> {
 /** What step 2 shows. */
 export interface MeetingStepView {
   days: MeetingStepDay[];
-  declined: MeetingRow[];
-  declinedCount: number;
-  cancelledCount: number;
   /** Ticked meetings still needing a valid ticket. */
   missing: number;
 }
@@ -174,65 +140,45 @@ function notesFor(interval: Interval, weekStart: Date, settings: MeetingSettings
 function toRow(
   event: CalendarEventInfo,
   answer: MeetingAnswer | undefined,
-  mappings: MeetingMapping[],
   settings: MeetingSettings,
   weekStart: Date,
 ): MeetingRow {
   const start = roundToQuarter(event.start);
   let end = roundToQuarter(event.end);
   if (end.getTime() - start.getTime() < QUARTER_MS) end = new Date(start.getTime() + QUARTER_MS);
-  const mapping = findMapping(mappings, { seriesId: event.seriesId, subject: event.subject });
-  const issueKey = answer?.issueKey ?? mapping?.issueKey ?? '';
   return {
     id: event.id,
     subject: event.subject,
-    ...(event.seriesId === undefined ? {} : { seriesId: event.seriesId }),
     date: weekKey(startOfDay(start)),
     day: weekdayName(start),
     start,
     end,
     time: formatRange(start, end),
-    recurring: event.seriesId !== undefined && event.seriesId !== '',
-    response: event.response,
-    cancelled: event.isCancelled,
-    status: event.isCancelled ? 'Cancelled' : STATUS[event.response],
     notes: notesFor({ start, end }, weekStart, settings),
-    attended: answer?.attended ?? TICKED_BY_DEFAULT.includes(event.response),
-    issueKey,
-    remembered: mapping !== undefined && issueKey !== '' && issueKey === mapping.issueKey,
-    remember: answer?.remember ?? true,
+    // Ticked until you say otherwise: a meeting is only listed because you go to it.
+    attended: answer?.attended ?? true,
+    issueKey: answer?.issueKey ?? '',
   };
 }
 
 const byStart = (a: MeetingRow, b: MeetingRow) =>
   a.start.getTime() - b.start.getTime() || a.end.getTime() - b.end.getTime();
 
-/**
- * Step 2's meetings, by day (D16): all-day and out-of-office events left out, declined and cancelled ones folded
- * away, each with your answers from the draft, else the defaults and the remembered ticket (D17).
- */
+/** Step 2's meetings in the week, by day (D16), each with your answers from the draft. */
 export function buildMeetingRows(
   events: CalendarEventInfo[],
   draftMeetings: WizardDraft['meetings'],
-  mappings: MeetingMapping[],
   settings: MeetingSettings,
   weekStart: Date,
 ): MeetingRows {
   const weekEnd = addDays(weekStart, 7);
-  const inWeek = events.filter(
-    (event) =>
-      !event.isAllDay &&
-      event.showAs !== 'oof' &&
-      event.start >= weekStart &&
-      event.start < weekEnd,
-  );
+  const inWeek = events.filter((event) => event.start >= weekStart && event.start < weekEnd);
   const rows = inWeek
-    .map((event) => toRow(event, draftMeetings[event.id], mappings, settings, weekStart))
+    .map((event) => toRow(event, draftMeetings[event.id], settings, weekStart))
     .sort(byStart);
-  const isOff = (row: MeetingRow) => row.cancelled || row.response === 'declined';
 
   const days: MeetingDay[] = [];
-  for (const row of rows.filter((r) => !isOff(r))) {
+  for (const row of rows) {
     let day = days.find((d) => d.date === row.date);
     if (day === undefined) {
       day = {
@@ -248,14 +194,7 @@ export function buildMeetingRows(
   for (const day of days) {
     day.count = `${day.rows.length} ${day.rows.length === 1 ? 'meeting' : 'meetings'}`;
   }
-
-  const declined = rows.filter(isOff);
-  return {
-    days,
-    declined,
-    declinedCount: declined.filter((row) => !row.cancelled).length,
-    cancelledCount: declined.filter((row) => row.cancelled).length,
-  };
+  return { days };
 }
 
 /**
@@ -334,25 +273,18 @@ export function meetingStep(
       const ticked = row.attended && !logged;
       const state = ticked ? stateOf(row.issueKey) : 'valid';
       if (state !== 'valid') missing++;
-      const meta = [row.status, ...row.notes, ...(logged ? ['Already logged'] : [])].join(' · ');
+      const meta = [...row.notes, ...(logged ? ['Already logged'] : [])].join(' · ');
       return { ...row, ticked, alreadyLogged: logged, meta, error: ERRORS[state] };
     }),
   }));
-  return {
-    days,
-    declined: rows.declined,
-    declinedCount: rows.declinedCount,
-    cancelledCount: rows.cancelledCount,
-    missing,
-  };
+  return { days, missing };
 }
 
 /**
- * The tickets offered for meetings: remembered ones, those with evidence this week, then those of
- * the week's existing worklogs, each once.
+ * The tickets offered for meetings: those with evidence this week, then those of the week's
+ * existing worklogs, each once.
  */
 export function meetingTicketOptions(
-  mappings: MeetingMapping[],
   evidence: { issueKey: string; at: Date }[],
   worklogKeys: string[],
   summaries: ReadonlyMap<string, string | null>,
@@ -360,7 +292,6 @@ export function meetingTicketOptions(
 ): { key: string; summary: string }[] {
   const weekEnd = addDays(weekStart, 7);
   const keys = [
-    ...mappings.map((mapping) => mapping.issueKey),
     ...evidence.filter((e) => e.at >= weekStart && e.at < weekEnd).map((e) => e.issueKey),
     ...worklogKeys,
   ].filter((key) => key !== '');

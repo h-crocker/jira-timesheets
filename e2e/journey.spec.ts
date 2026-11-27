@@ -1,7 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import {
   connect,
-  fillMeetingTickets,
   jira,
   openSeedWizard,
   pressSave,
@@ -83,21 +82,12 @@ test.describe('The full journey', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Next: Meetings' }).click();
 
-    // 3. The tentative meeting stays out; the unmapped one gets a ticket, remembered.
-    await page.getByRole('checkbox', { name: 'Attended Lunch talk: accessible forms' }).uncheck();
-    await page
-      .getByRole('combobox', { name: 'Ticket for Design review: card list' })
-      .fill('web-142');
-    await expect(
-      page.getByRole('checkbox', { name: 'Remember the ticket for Design review: card list' }),
-    ).toBeChecked();
-    await fillMeetingTickets(page);
+    // 3. No meetings yet: nothing supplies them, so step 2 is empty.
+    await expect(page.locator('app-meetings-step')).toContainText('No meetings found this week.');
     await page.getByRole('button', { name: 'Next: General work' }).click();
 
-    // 4. A Teams burst, training by the form, another block by drawing.
+    // 4. Training by the form, another block by drawing.
     const step3 = page.locator('app-general-work-step');
-    await step3.locator('.row', { hasText: '6 messages in 1 chat' }).getByRole('checkbox').check();
-    await expect(preview.getByRole('button', { name: /^GWP-100 Teams chats, Wed/ })).toHaveCount(1);
     await step3.getByRole('button', { name: 'Add work' }).click();
     const form = step3.locator('app-work-form');
     await form.getByLabel('Kind').selectOption('Training');
@@ -118,6 +108,7 @@ test.describe('The full journey', () => {
     );
     await expect(form.getByLabel('From')).toHaveValue('11:00');
     await form.getByLabel('Kind').selectOption('Support');
+    await form.getByLabel('Description').fill('Release help');
     await form.getByRole('button', { name: 'Add' }).click();
     await expect(form).toHaveCount(0);
     await page.getByRole('button', { name: 'Next: Ticket work' }).click();
@@ -136,10 +127,15 @@ test.describe('The full journey', () => {
     const estimates = preview
       .locator('.ev-ticket[data-item-id^="est:"]')
       .filter({ hasText: 'GWP-2070' });
-    const heights = await estimates.evaluateAll((els) =>
-      els.map((el) => el.getBoundingClientRect().height),
+    // Picked from one reading of the blocks, as they may still be re-rendering after the link.
+    const tallest = await estimates.evaluateAll((els) =>
+      els
+        .reduce((a, b) =>
+          b.getBoundingClientRect().height > a.getBoundingClientRect().height ? b : a,
+        )
+        .getAttribute('data-item-id'),
     );
-    const estimate = estimates.nth(heights.indexOf(Math.max(...heights)));
+    const estimate = preview.locator(`[data-item-id="${tallest}"]`);
     const block = await boxOf(estimate);
     await drag(page, { x: block.x + block.width / 2, y: block.y + block.height / 2 }, HOUR_PX);
     await expect(pinned).toHaveCount(1);
@@ -152,13 +148,13 @@ test.describe('The full journey', () => {
     expect(worklogWrites()).toHaveLength(0);
     const more = page.locator('app-review-step details.collapsible summary');
     if ((await more.count()) > 0) await more.first().click();
-    const designReview = page.locator('.change-row', { hasText: 'Design review' });
-    await expect(designReview).toHaveCount(1);
+    const support = page.locator('.change-row', { hasText: 'Support: Release help' });
+    await expect(support).toHaveCount(1);
     const save = page.getByRole('button', { name: /^Save \d+ changes?$/ });
     await expect(save).toBeEnabled({ timeout: 30_000 });
     const ticked = Number((await save.textContent())?.match(/\d+/)?.[0]) - 1;
     expect(ticked).toBeGreaterThan(1);
-    await designReview.getByRole('checkbox').uncheck();
+    await support.getByRole('checkbox').uncheck();
     await expect(save).toHaveText(`Save ${ticked} changes`);
     const { dialog, count } = await pressSave(page);
     expect(count).toBe(ticked);
@@ -181,19 +177,10 @@ test.describe('The full journey', () => {
     }
     const before = jira.writes().length;
 
-    // 8. Again: the remembered ticket is filled in, and saved time isn't proposed twice.
+    // 8. Again: saved time isn't proposed twice.
     await page.getByRole('button', { name: 'Do my timesheet' }).click();
     await expect(page.getByRole('heading', { name: 'Any time off this week?' })).toBeVisible();
     await expect(page.locator('.check-item')).toHaveCount(0, { timeout: 30_000 });
-    await page.getByRole('button', { name: 'Next: Meetings' }).click();
-    await expect(
-      page.getByRole('combobox', { name: 'Ticket for Design review: card list' }),
-    ).toHaveValue('WEB-142');
-    await expect(
-      page
-        .locator('app-meetings-step .row', { hasText: 'Design review' })
-        .locator('.badge-success'),
-    ).toHaveText('Remembered');
     await page
       .locator('app-wizard-stepper')
       .getByRole('button', { name: /Review/ })
@@ -202,7 +189,6 @@ test.describe('The full journey', () => {
     const rows = page.locator('.change-row');
     await expect(rows.filter({ hasText: 'Annual leave' })).toHaveCount(0);
     await expect(rows.filter({ hasText: 'Security training' })).toHaveCount(0);
-    await expect(rows.filter({ hasText: 'Teams chats' })).toHaveCount(0);
     await expect(page.getByText(/^(Changed|Deleted) \(/)).toHaveCount(0);
     expect(await overlapsWithSaved(page)).toEqual([]);
     expect(jira.writes()).toHaveLength(before);
@@ -214,7 +200,6 @@ test.describe('Robustness', () => {
 
   async function toReview(page: Page): Promise<void> {
     await page.getByRole('button', { name: 'Next: Meetings' }).click();
-    await fillMeetingTickets(page);
     await page.getByRole('button', { name: 'Next: General work' }).click();
     await page.getByRole('button', { name: 'Next: Ticket work' }).click();
     await page.getByRole('button', { name: 'Next: Review' }).click();
@@ -233,15 +218,22 @@ test.describe('Robustness', () => {
     await openSeedWizard(page);
     await page.getByRole('button', { name: 'Next: Meetings' }).click();
     await page.getByRole('button', { name: 'General work', exact: true }).click();
-    const tick = page
-      .locator('app-general-work-step .row', { hasText: '6 messages in 1 chat' })
-      .getByRole('checkbox');
-    await tick.check();
+    const step3 = page.locator('app-general-work-step');
+    await step3.getByRole('button', { name: 'Add work' }).click();
+    const form = step3.locator('app-work-form');
+    await form.getByLabel('Kind').selectOption('Training');
+    await form.getByLabel('Day').selectOption({ index: 3 }); // Thursday
+    await form.getByLabel('From').fill('13:30');
+    await form.getByLabel('To').fill('14:30');
+    await form.getByLabel('Description').fill('Security training');
+    await form.getByRole('button', { name: 'Add' }).click();
+    const entry = step3.getByRole('button', { name: /^Edit Security training, Thu/ });
+    await expect(entry).toBeVisible();
     await expect(page.locator('.draft-status')).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
-    await expect(tick).toBeChecked({ timeout: 30_000 });
+    await expect(entry).toBeVisible({ timeout: 30_000 });
   });
 
   test('the wizard completes without GitHub', async ({ page }) => {
@@ -249,27 +241,6 @@ test.describe('Robustness', () => {
     await page.addInitScript(() => localStorage.removeItem('jira-timesheets:github'));
     await openSeedWizard(page);
     await toReview(page);
-    await expectAllSaved(page);
-  });
-
-  test('the wizard completes without Microsoft', async ({ page }) => {
-    await connect(page, mocks.ports());
-    // A Graph URL that isn't the mock, with no app registration: not signed in.
-    await page.addInitScript(() => {
-      const key = 'jira-timesheets:settings';
-      const settings = JSON.parse(localStorage.getItem(key) ?? '{}');
-      settings.microsoft = { tenantId: '', clientId: '', graphUrl: 'https://graph.example.com' };
-      localStorage.setItem(key, JSON.stringify(settings));
-    });
-    await openSeedWizard(page);
-    await page.getByRole('button', { name: 'Next: Meetings' }).click();
-    await expect(page.getByText("Outlook isn't connected")).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open settings' })).toBeVisible();
-    await page.getByRole('button', { name: 'Next: General work' }).click();
-    await expect(page.getByText("Teams isn't connected")).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open settings' })).toBeVisible();
-    await page.getByRole('button', { name: 'Next: Ticket work' }).click();
-    await page.getByRole('button', { name: 'Next: Review' }).click();
     await expectAllSaved(page);
   });
 

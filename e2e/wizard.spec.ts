@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { useMocks } from './support/setup';
 import { checkScreen } from './support/checks';
 
-/** This week's Monday as yyyy-mm-dd: the week the Graph mock's seed is in. */
+/** This week's Monday as yyyy-mm-dd. */
 function thisWeekKey(): string {
   const monday = new Date();
   monday.setHours(0, 0, 0, 0);
@@ -39,18 +39,16 @@ async function openWizard(page: Page, week: string = thisWeekKey()): Promise<voi
 }
 
 test.describe('Wizard', () => {
-  test('step 1 takes the out-of-office suggestion and passes the screen checks', async ({
-    page,
-  }) => {
+  test('step 1 starts with every day Working and passes the screen checks', async ({ page }) => {
     await useMocksWithLeave(page);
     await openWizard(page);
 
     const friday = page.getByRole('group', { name: 'Friday' });
-    await expect(friday.getByRole('button', { name: 'Afternoon off' })).toHaveAttribute(
+    await expect(friday.getByRole('button', { name: 'Working' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    await expect(page.locator('.badge', { hasText: 'Out of office in Outlook' })).toBeVisible();
+    await expect(page.locator('app-time-off-step .badge')).toHaveCount(0);
     await expect(page.locator('.cal-compact')).toBeVisible();
     await checkScreen(page);
   });
@@ -113,7 +111,7 @@ test.describe('Wizard', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('step 2 asks for meeting tickets, keeps the answers and remembers them', async ({
+  test('step 2 has no meetings while nothing supplies them, and lets you carry on', async ({
     page,
   }) => {
     await useMocks(page);
@@ -122,110 +120,61 @@ test.describe('Wizard', () => {
     await expect(
       page.getByRole('heading', { name: 'Which meetings did you go to?' }),
     ).toBeVisible();
-
-    const next = page.getByRole('button', { name: 'Next: General work' });
-    await expect(next).toBeDisabled();
-    await expect(page.locator('.nav-hint')).toHaveText(/^Choose a ticket for \d+ meetings?$/);
-    await expect(
-      page.getByRole('checkbox', { name: 'Attended Lunch talk: accessible forms' }),
-    ).not.toBeChecked();
-    await expect(page.locator('details.collapsible summary')).toHaveText(
-      'Declined (1) and cancelled (1)',
+    await expect(page.locator('app-meetings-step')).toContainText(
+      'No meetings found this week. Go on to the next step.',
     );
-    await expect(page.locator('.wizard-preview .ev-meeting').first()).toBeVisible();
-    await checkScreen(page);
-
-    // Untick one, choose a ticket for another.
-    const planning = page.getByRole('checkbox', { name: 'Attended Sprint planning' });
-    await planning.uncheck();
-    await expect(page.getByRole('combobox', { name: 'Ticket for Sprint planning' })).toHaveCount(0);
-    const review = page.getByRole('combobox', { name: 'Ticket for Design review: card list' });
-    await review.fill('NOPE-404');
-    await expect(page.getByText('No such ticket in Jira')).toBeVisible();
-    await review.fill('web-142');
-
-    // To step 3 and back: the answers are kept.
-    await page.getByRole('button', { name: 'General work', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
-    await page.getByRole('button', { name: 'Back' }).click();
-    await expect(planning).not.toBeChecked();
-    await expect(review).toHaveValue('WEB-142');
-
-    // Tickets for the rest, then Next remembers them.
-    const tickets = page.locator('app-meetings-step .row-controls input.input');
-    for (const input of await tickets.all()) {
-      if ((await input.inputValue()) === '') await input.fill('GWP-100');
-    }
-    await expect(next).toBeEnabled();
+    await expect(page.locator('app-meetings-step .row')).toHaveCount(0);
+    await expect(page.locator('.wizard-preview .ev-meeting')).toHaveCount(0);
     await expect(page.locator('.nav-hint')).toHaveCount(0);
-    await next.click();
-    await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
-    await page.getByRole('button', { name: 'Back' }).click();
-    const reviewRow = page.locator('app-meetings-step .row', { hasText: 'Design review' });
-    await expect(reviewRow.locator('.badge-success')).toHaveText('Remembered');
-    await checkScreen(page);
-  });
-
-  test("a source that isn't connected doesn't block the wizard", async ({ page }) => {
-    await useMocks(page);
-    // A real Graph URL with no app registration: not signed in to Microsoft.
-    await page.addInitScript(() => {
-      const key = 'jira-timesheets:settings';
-      const settings = JSON.parse(localStorage.getItem(key) ?? '{}');
-      settings.microsoft = { tenantId: '', clientId: '', graphUrl: 'https://graph.example.com' };
-      localStorage.setItem(key, JSON.stringify(settings));
-    });
-    await openWizard(page);
-
-    await page.getByRole('button', { name: 'Next: Meetings' }).click();
-    await expect(page.getByText("Outlook isn't connected")).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open settings' })).toBeVisible();
     await checkScreen(page);
 
     await page.getByRole('button', { name: 'Next: General work' }).click();
-    await expect(page.getByText("Teams isn't connected")).toBeVisible();
-    await page.getByRole('button', { name: 'Open settings' }).click();
-    await expect(page.locator('dialog.dialog[open]')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
   });
 
-  test('step 3 logs a Teams burst and adds other work by form and by drawing', async ({ page }) => {
+  test('step 3 adds other work by form and by drawing', async ({ page }) => {
     await useMocksWithGeneral(page);
     await openWizard(page);
     await page.getByRole('button', { name: 'General work', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
     const step = page.locator('app-general-work-step');
     const preview = page.locator('.wizard-preview');
-
-    // The mock's burst of six quick messages, unticked until you tick it (D19).
-    const burst = step.locator('.row', { hasText: '6 messages in 1 chat' });
-    await expect(burst).toContainText('no ticket mentioned');
-    const tick = burst.getByRole('checkbox');
-    await expect(tick).not.toBeChecked();
     await expect(preview.locator('.ev-general')).toHaveCount(0);
-    await tick.check();
-    await expect(burst.getByRole('combobox')).toHaveValue('GWP-100');
-    await expect(preview.getByRole('button', { name: /^GWP-100 Teams chats, Wed/ })).toHaveCount(1);
     await checkScreen(page);
 
-    // Training by the form: an overlap is refused, then it goes in where it's free.
+    // Training by the form.
     await step.getByRole('button', { name: 'Add work' }).click();
     const form = step.locator('app-work-form');
     await expect(form.getByLabel('Kind')).toBeFocused();
     await form.getByLabel('Kind').selectOption('Training');
     await form.getByLabel('Day').selectOption({ index: 3 }); // Thursday
-    await form.getByLabel('From').fill('09:00');
-    await form.getByLabel('To').fill('10:00');
-    await form.getByLabel('Description').fill('Security training');
-    await form.getByRole('button', { name: 'Add' }).click();
-    await expect(form.getByRole('alert')).toHaveText('Overlaps Daily stand-up at 09:30–09:45');
-    await checkScreen(page);
     await form.getByLabel('From').fill('15:00');
     await form.getByLabel('To').fill('16:00');
+    await form.getByLabel('Description').fill('Security training');
     await form.getByRole('button', { name: 'Add' }).click();
     await expect(form).toHaveCount(0);
     await expect(step.getByRole('button', { name: /^Edit Security training, Thu/ })).toBeVisible();
     await expect(
       preview.getByRole('button', { name: /^GWP-100 Training: Security training, Thu 15:00/ }),
+    ).toHaveCount(1);
+
+    // More work over it is refused, then goes in where it's free.
+    await step.getByRole('button', { name: 'Add work' }).click();
+    await form.getByLabel('Kind').selectOption('Admin');
+    await form.getByLabel('Day').selectOption({ index: 3 }); // Thursday
+    await form.getByLabel('From').fill('15:30');
+    await form.getByLabel('To').fill('16:30');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await expect(form.getByRole('alert')).toHaveText(
+      'Overlaps Training: Security training at 15:00–16:00',
+    );
+    await checkScreen(page);
+    await form.getByLabel('From').fill('16:00');
+    await form.getByLabel('To').fill('16:30');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await expect(form).toHaveCount(0);
+    await expect(
+      preview.getByRole('button', { name: /^GWP-100 Admin, Thu 16:00 to 16:30/ }),
     ).toHaveCount(1);
 
     // Drawing Wednesday 15:00–16:00 on the preview (48px an hour from 08:00) opens the form.
@@ -252,11 +201,6 @@ test.describe('Wizard', () => {
       preview.getByRole('button', { name: /^GWP-100 Support, Wed 15:00 to 16:00/ }),
     ).toHaveCount(1);
     await checkScreen(page);
-
-    // Only times and counts are kept: no message text in the page or the draft (D7).
-    await expect(page.locator('body')).not.toContainText('Checking the build');
-    const stored = await page.evaluate(() => JSON.stringify(localStorage));
-    expect(stored).not.toContain('Checking the build');
   });
 
   test('step 4 estimates ticket work and lets you correct it', async ({ page }) => {

@@ -29,17 +29,8 @@ const SETTINGS: UserSettings = {
   workDays: [1, 2, 3, 4, 5],
   leaveIssueKey: 'LEAVE-1',
   githubOrgs: [],
-  teamsIssueKey: '',
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
-  meetingMappings: [],
-  microsoft: {
-    tenantId: '',
-    clientId: '',
-    graphUrl: 'https://graph.microsoft.com/v1.0',
-    accessToken: '',
-    tokenUrl: '',
-  },
   theme: 'system',
 };
 

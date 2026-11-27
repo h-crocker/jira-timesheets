@@ -1,5 +1,7 @@
 # Phase 16: Step 4, Ticket work
 
+> **Superseded in part:** Teams message evidence is removed by phase 20.
+
 **Goal.** Show the estimated ticket time with the evidence behind it, and let you correct it: drop
 a ticket, link a pull request, drag blocks, add time to a ticket with no activity.
 

@@ -2,16 +2,11 @@ import { Component, DestroyRef, computed, effect, inject, signal, untracked } fr
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Dialog } from '../../components/dialog/dialog';
-import {
-  type BurstIncludeChange,
-  type BurstTicketChange,
-  GeneralWorkStep,
-} from '../../components/general-work-step/general-work-step';
+import { GeneralWorkStep } from '../../components/general-work-step/general-work-step';
 import { Icon } from '../../components/icon/icon';
 import {
   MeetingsStep,
   type MeetingAttendedChange,
-  type MeetingRememberChange,
   type MeetingTicketChange,
 } from '../../components/meetings-step/meetings-step';
 import {
@@ -51,26 +46,15 @@ const MINUTE = 60_000;
 const SOURCE_NAMES: Record<EvidenceSource, string> = {
   jira: 'Jira',
   github: 'GitHub',
-  outlook: 'Outlook',
-  teams: 'Teams',
 };
 
 /** What each step reads; the step waits while these load. */
 const STEP_SOURCES: Record<number, EvidenceSource[]> = {
   1: [],
-  2: ['outlook'],
-  3: ['teams'],
+  2: [],
+  3: [],
   4: ['jira', 'github'],
   5: [],
-};
-
-/** Sources a step can't do without: the step says so and lets you carry on. */
-const STEP_NEEDS: Record<number, EvidenceSource | null> = {
-  1: null,
-  2: 'outlook',
-  3: 'teams',
-  4: null,
-  5: null,
 };
 
 const NEXT_LABELS: Record<number, string> = {
@@ -130,8 +114,6 @@ export class WizardPage {
     return `Choose a ticket for ${missing} ${missing === 1 ? 'meeting' : 'meetings'}`;
   });
 
-  readonly outlookLoaded = computed(() => this.store.status().outlook.state === 'done');
-  readonly teamsLoaded = computed(() => this.store.status().teams.state === 'done');
   /** Jira and GitHub have been read (or aren't connected), so step 4 knows what there is. */
   readonly ticketsLoaded = computed(() => {
     const status = this.store.status();
@@ -169,7 +151,7 @@ export class WizardPage {
     this.checklist().some((item) => item.icon === 'clock' || item.failed),
   );
 
-  /** "Waiting for Outlook…", while what the current step reads is loading. */
+  /** "Waiting for Jira and GitHub…", while what the current step reads is loading. */
   readonly waitingFor = computed(() => {
     const status = this.store.status();
     const loading = STEP_SOURCES[this.step()].filter(
@@ -180,21 +162,8 @@ export class WizardPage {
       : `Waiting for ${loading.map((source) => SOURCE_NAMES[source]).join(' and ')}…`;
   });
 
-  /** "Outlook isn't connected", when the current step's source isn't set up. */
-  readonly notConnected = computed(() => {
-    const source = STEP_NEEDS[this.step()];
-    return source !== null && this.store.status()[source].state === 'not-connected'
-      ? `${SOURCE_NAMES[source]} isn't connected`
-      : null;
-  });
-
   readonly timeOffDays = computed(() =>
-    timeOffDays(
-      this.weekStart(),
-      this.settings(),
-      this.store.draft().timeOff,
-      this.store.outOfOffice(),
-    ),
+    timeOffDays(this.weekStart(), this.settings(), this.store.draft().timeOff),
   );
 
   /** Now, moved on every minute for the calendar's today. */
@@ -278,18 +247,6 @@ export class WizardPage {
 
   protected onMeetingTicket(change: MeetingTicketChange): void {
     this.store.setMeeting(change.id, { issueKey: change.issueKey });
-  }
-
-  protected onRemember(change: MeetingRememberChange): void {
-    this.store.setMeeting(change.id, { remember: change.remember });
-  }
-
-  protected onIncludeBurst(change: BurstIncludeChange): void {
-    this.store.setBurst(change.id, { include: change.include });
-  }
-
-  protected onBurstTicket(change: BurstTicketChange): void {
-    this.store.setBurst(change.id, { issueKey: change.issueKey });
   }
 
   protected addWork(): void {

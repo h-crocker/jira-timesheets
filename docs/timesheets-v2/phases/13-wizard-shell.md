@@ -1,5 +1,7 @@
 # Phase 13: Wizard shell and step 1 (Time off)
 
+> **Superseded in part:** Outlook, Teams and out-of-office parts are removed by phase 20; the draft is version 3 after phase 21.
+
 **Goal.** The wizard page with its header, stepper, panel, live preview calendar, draft saved per
 week, evidence loading, and the first step working end to end.
 
