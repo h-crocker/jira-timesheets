@@ -22,7 +22,13 @@ const DEFAULT_SETTINGS: UserSettings = {
   generalIssueKey: '',
   testerFieldName: 'Tester',
   meetingMappings: [],
-  microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
+  microsoft: {
+    tenantId: '',
+    clientId: '',
+    graphUrl: 'https://graph.microsoft.com/v1.0',
+    accessToken: '',
+    tokenUrl: '',
+  },
   theme: 'system',
 };
 
@@ -154,6 +160,8 @@ export class SettingsService {
           typeof microsoft['graphUrl'] === 'string'
             ? microsoft['graphUrl']
             : DEFAULT_SETTINGS.microsoft.graphUrl,
+        accessToken: typeof microsoft['accessToken'] === 'string' ? microsoft['accessToken'] : '',
+        tokenUrl: typeof microsoft['tokenUrl'] === 'string' ? microsoft['tokenUrl'] : '',
       };
     }
     if (raw['theme'] === 'system' || raw['theme'] === 'light' || raw['theme'] === 'dark') {

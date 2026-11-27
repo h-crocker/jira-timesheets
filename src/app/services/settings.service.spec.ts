@@ -14,7 +14,13 @@ const DEFAULTS = {
   generalIssueKey: '',
   testerFieldName: 'Tester',
   meetingMappings: [],
-  microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
+  microsoft: {
+    tenantId: '',
+    clientId: '',
+    graphUrl: 'https://graph.microsoft.com/v1.0',
+    accessToken: '',
+    tokenUrl: '',
+  },
   theme: 'system',
 };
 
@@ -215,6 +221,8 @@ describe('SettingsService', () => {
       tenantId: 't-1',
       clientId: 'c-1',
       graphUrl: 'https://graph.example.com/v1.0',
+      accessToken: '',
+      tokenUrl: '',
     });
     expect(settings.generalIssueKey).toBe('');
   });

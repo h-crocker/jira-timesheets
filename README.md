@@ -100,6 +100,31 @@ registration in your organisation's Microsoft Entra ID:
 
 To use the mock, set **Graph API URL** to `http://localhost:3002/v1.0`.
 
+#### No client ID? Use a token instead
+
+If your organisation won't register an app, you can hand the app a Graph access token and skip
+sign-in. Under **Settings → Connections → Microsoft 365**, expand **No client ID? Use a token
+instead** and leave Tenant ID and Application (client) ID blank. The Teams chat scan needs
+`Chat.Read`, which a token from a calendar-only tool won't have; meetings only need
+`Calendars.Read`.
+
+Get a token with a Microsoft client that your tenant already trusts, for example the Azure CLI:
+
+```bash
+az login --allow-no-subscriptions
+az account get-access-token --resource https://graph.microsoft.com
+```
+
+This signs in as the Azure CLI or Microsoft Graph PowerShell, not as this app, and it shows in your
+tenant's sign-in logs; conditional-access rules can still block it. Then either:
+
+- **Paste the token** into **Graph access token**. It lasts about an hour — long enough for one
+  timesheet — and you paste a fresh one next time.
+- **Point at a token URL.** Set **Token URL** to a local address a small helper keeps a fresh token
+  at (the app reads it before the pasted token). The helper re-runs `az account get-access-token`
+  and serves the result as plain text, or as the JSON `az` prints (the app reads `accessToken` from
+  it). It must allow this app's origin (CORS) or be served through the same origin.
+
 ## How ticket time is estimated
 
 Each piece of evidence pulls nearby free time towards its ticket. Work (a commit) pulls mostly the

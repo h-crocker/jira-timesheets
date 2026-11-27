@@ -54,7 +54,7 @@ describe('GraphService', () => {
 
   function service(): GraphService {
     TestBed.inject(SettingsService).updateSettings({
-      microsoft: { tenantId: '', clientId: '', graphUrl },
+      microsoft: { tenantId: '', clientId: '', graphUrl, accessToken: '', tokenUrl: '' },
     });
     const graph = TestBed.inject(GraphService);
     graph.sleep = async (ms) => {
@@ -172,7 +172,13 @@ describe('GraphService', () => {
 
   it('retries a network error once, then reports it', async () => {
     TestBed.inject(SettingsService).updateSettings({
-      microsoft: { tenantId: '', clientId: '', graphUrl: 'http://localhost:9/v1.0' },
+      microsoft: {
+        tenantId: '',
+        clientId: '',
+        graphUrl: 'http://localhost:9/v1.0',
+        accessToken: '',
+        tokenUrl: '',
+      },
     });
     const graph = TestBed.inject(GraphService);
     graph.sleep = async (ms) => {

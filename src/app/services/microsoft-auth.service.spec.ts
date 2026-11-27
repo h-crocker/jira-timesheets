@@ -10,11 +10,19 @@ import {
 } from './microsoft-auth.service';
 import { SettingsService } from './settings.service';
 
-const MOCK_GRAPH = { tenantId: '', clientId: '', graphUrl: 'http://localhost:3002/v1.0' };
+const MOCK_GRAPH = {
+  tenantId: '',
+  clientId: '',
+  graphUrl: 'http://localhost:3002/v1.0',
+  accessToken: '',
+  tokenUrl: '',
+};
 const REAL_GRAPH = {
   tenantId: '11111111-2222-4333-8444-555555555555',
   clientId: '66666666-7777-4888-9999-000000000000',
   graphUrl: 'https://graph.microsoft.com/v1.0',
+  accessToken: '',
+  tokenUrl: '',
 };
 const ACCOUNT = { name: 'Robin Example', username: 'robin@example.com' };
 
@@ -178,5 +186,61 @@ describe('MicrosoftAuthService', () => {
 
     await auth.switchGraphUrl(MOCK_GRAPH, REAL_GRAPH);
     expect(auth.account()).toBeNull();
+  });
+
+  describe('with a manual token (no app registration)', () => {
+    const b64url = (value: unknown) =>
+      btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const jwt = (claims: Record<string, unknown>) =>
+      `${b64url({ alg: 'none' })}.${b64url(claims)}.`;
+    const TOKEN = jwt({ name: 'Robin Example', preferred_username: 'robin@example.com' });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('uses a pasted token, reads whose it is, and never loads MSAL', async () => {
+      const auth = service({ ...REAL_GRAPH, tenantId: '', clientId: '', accessToken: TOKEN });
+      expect(auth.account()).toEqual(ACCOUNT);
+      expect(await auth.restore()).toEqual(ACCOUNT);
+      expect(await auth.signIn()).toEqual(ACCOUNT);
+      expect(await auth.getToken()).toBe(TOKEN);
+      expect(loads).toBe(0);
+    });
+
+    it('falls back to a plain label for a token it cannot decode', async () => {
+      const auth = service({ ...REAL_GRAPH, tenantId: '', clientId: '', accessToken: 'opaque' });
+      expect(auth.account()).toEqual({ name: 'Microsoft 365', username: '' });
+      expect(await auth.getToken()).toBe('opaque');
+    });
+
+    it('reads a fresh token from the token URL each time one is needed', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response(`  ${TOKEN}  `))
+        .mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: 'from-json' })));
+      const auth = service({
+        ...REAL_GRAPH,
+        tenantId: '',
+        clientId: '',
+        tokenUrl: 'http://localhost:4100/token',
+      });
+      // Marked connected on restore without reading the URL.
+      expect(await auth.restore()).toEqual({ name: 'Microsoft 365', username: '' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(await auth.getToken()).toBe(TOKEN);
+      expect(await auth.getToken()).toBe('from-json');
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(loads).toBe(0);
+    });
+
+    it('surfaces a token URL that fails', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('no', { status: 500 }));
+      const auth = service({
+        ...REAL_GRAPH,
+        tenantId: '',
+        clientId: '',
+        tokenUrl: 'http://localhost:4100/token',
+      });
+      await expect(auth.getToken()).rejects.toThrow('answered 500');
+    });
   });
 });

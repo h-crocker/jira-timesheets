@@ -53,6 +53,9 @@ export function validateSettings(settings: UserSettings): Record<string, string>
   if (!isHttpUrl(settings.microsoft.graphUrl)) {
     errors['microsoft.graphUrl'] = 'Enter a http(s) URL';
   }
+  if (settings.microsoft.tokenUrl.trim() !== '' && !isHttpUrl(settings.microsoft.tokenUrl)) {
+    errors['microsoft.tokenUrl'] = 'Leave blank or enter a http(s) URL';
+  }
 
   return errors;
 }

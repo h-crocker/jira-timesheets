@@ -38,15 +38,64 @@ function hasAppRegistration(microsoft: MicrosoftSettings): boolean {
   return microsoft.tenantId.trim() !== '' && microsoft.clientId.trim() !== '';
 }
 
+/**
+ * A token pasted into settings, or a URL a local helper keeps a fresh token at, is used instead of
+ * MSAL. It's the way in when your tenant won't grant the app its own client ID.
+ */
+function hasManualToken(microsoft: MicrosoftSettings): boolean {
+  return microsoft.accessToken.trim() !== '' || microsoft.tokenUrl.trim() !== '';
+}
+
+/** Best-effort claims from a JWT access token, for the display name only; null if it won't decode. */
+function decodeJwtClaims(token: string): Record<string, unknown> | null {
+  const payload = token.split('.')[1];
+  if (payload === undefined) {
+    return null;
+  }
+  try {
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function textClaim(claims: Record<string, unknown> | null, key: string): string {
+  const value = claims?.[key];
+  return typeof value === 'string' ? value : '';
+}
+
+/** The account a manual token stands for: a name from the token's claims, or a plain label. */
+function accountFromToken(token: string): MicrosoftAccount {
+  const claims = decodeJwtClaims(token);
+  const username = textClaim(claims, 'preferred_username') || textClaim(claims, 'upn');
+  return { name: textClaim(claims, 'name') || 'Microsoft 365', username };
+}
+
+/** Who the saved settings mean you are signed in as before any network call: mock, token, or none. */
+function initialAccount(microsoft: MicrosoftSettings): MicrosoftAccount | null {
+  if (isMockGraphUrl(microsoft.graphUrl)) {
+    return MOCK_ACCOUNT;
+  }
+  if (microsoft.accessToken.trim() !== '') {
+    return accountFromToken(microsoft.accessToken.trim());
+  }
+  // A token URL is only read when a token is actually needed, so there are no claims to decode yet.
+  if (microsoft.tokenUrl.trim() !== '') {
+    return { name: 'Microsoft 365', username: '' };
+  }
+  return null;
+}
+
 /** Signs in to Microsoft 365 in the browser with MSAL and hands out Graph tokens. */
 @Injectable({ providedIn: 'root' })
 export class MicrosoftAuthService {
   private readonly settingsService = inject(SettingsService);
   private readonly loadMsal = inject(MSAL_LOADER);
 
-  private readonly signedIn = signal<MicrosoftAccount | null>(
-    isMockGraphUrl(this.microsoft().graphUrl) ? MOCK_ACCOUNT : null,
-  );
+  private readonly signedIn = signal<MicrosoftAccount | null>(initialAccount(this.microsoft()));
   /** Who you are signed in as, or null. */
   readonly account = this.signedIn.asReadonly();
 
@@ -59,6 +108,12 @@ export class MicrosoftAuthService {
       this.signedIn.set(MOCK_ACCOUNT);
       return MOCK_ACCOUNT;
     }
+    if (hasManualToken(microsoft)) {
+      // No popup: read the token (which checks a token URL works) and show whose it is.
+      const account = accountFromToken(await this.manualToken(microsoft));
+      this.signedIn.set(account);
+      return account;
+    }
     const app = await this.app(microsoft);
     const result = await app.loginPopup({ scopes: GRAPH_SCOPES });
     app.setActiveAccount(result.account);
@@ -70,7 +125,16 @@ export class MicrosoftAuthService {
   /** Picks up an account MSAL remembers from an earlier visit. Never opens a popup. */
   async restore(): Promise<MicrosoftAccount | null> {
     const microsoft = this.microsoft();
-    if (isMockGraphUrl(microsoft.graphUrl) || !hasAppRegistration(microsoft)) {
+    if (isMockGraphUrl(microsoft.graphUrl)) {
+      return this.signedIn();
+    }
+    if (hasManualToken(microsoft)) {
+      // Don't read a token URL on start-up; show the pasted token's name, or a plain label.
+      const account = initialAccount(microsoft);
+      this.signedIn.set(account);
+      return account;
+    }
+    if (!hasAppRegistration(microsoft)) {
       return this.signedIn();
     }
     const app = await this.app(microsoft);
@@ -88,6 +152,9 @@ export class MicrosoftAuthService {
         throw new Error('Sign in with Microsoft first');
       }
       return MOCK_TOKEN;
+    }
+    if (hasManualToken(microsoft)) {
+      return this.manualToken(microsoft);
     }
     const msal = await this.loadMsal();
     const app = await this.app(microsoft);
@@ -108,7 +175,11 @@ export class MicrosoftAuthService {
   /** Signs out in a popup, so the next sign-in can pick another account. */
   async signOut(): Promise<void> {
     const microsoft = this.microsoft();
-    if (!isMockGraphUrl(microsoft.graphUrl) && hasAppRegistration(microsoft)) {
+    if (
+      !isMockGraphUrl(microsoft.graphUrl) &&
+      !hasManualToken(microsoft) &&
+      hasAppRegistration(microsoft)
+    ) {
       const app = await this.app(microsoft);
       const account = app.getActiveAccount() ?? app.getAllAccounts()[0];
       if (account !== undefined) {
@@ -123,8 +194,12 @@ export class MicrosoftAuthService {
    * straight away when `next` points at it. Used when the Graph API URL changes.
    */
   async switchGraphUrl(previous: MicrosoftSettings, next: MicrosoftSettings): Promise<void> {
-    this.signedIn.set(isMockGraphUrl(next.graphUrl) ? MOCK_ACCOUNT : null);
-    if (!isMockGraphUrl(previous.graphUrl) && hasAppRegistration(previous)) {
+    this.signedIn.set(initialAccount(next));
+    if (
+      !isMockGraphUrl(previous.graphUrl) &&
+      !hasManualToken(previous) &&
+      hasAppRegistration(previous)
+    ) {
       const app = await this.app(previous);
       await app.clearCache();
     }
@@ -132,6 +207,45 @@ export class MicrosoftAuthService {
 
   private microsoft(): MicrosoftSettings {
     return this.settingsService.settings().microsoft;
+  }
+
+  /**
+   * The token to send Graph: fetched from the token URL if set (a local helper keeps it fresh),
+   * else the one pasted into settings. `az account get-access-token` prints JSON, so a URL may
+   * return either that or the bare token.
+   */
+  private async manualToken(microsoft: MicrosoftSettings): Promise<string> {
+    const url = microsoft.tokenUrl.trim();
+    if (url === '') {
+      return microsoft.accessToken.trim();
+    }
+    let response: Response;
+    try {
+      response = await fetch(url, { cache: 'no-store' });
+    } catch {
+      throw new Error(`Couldn't reach the token URL (${url})`);
+    }
+    if (!response.ok) {
+      throw new Error(`The token URL answered ${response.status}`);
+    }
+    const body = (await response.text()).trim();
+    if (body.startsWith('{')) {
+      let data: { accessToken?: unknown; access_token?: unknown };
+      try {
+        data = JSON.parse(body) as typeof data;
+      } catch {
+        throw new Error("The token URL returned JSON the app couldn't read");
+      }
+      const token = data.accessToken ?? data.access_token;
+      if (typeof token !== 'string' || token === '') {
+        throw new Error('The token URL returned JSON without an accessToken');
+      }
+      return token;
+    }
+    if (body === '') {
+      throw new Error('The token URL returned nothing');
+    }
+    return body;
   }
 
   private app(microsoft: MicrosoftSettings): Promise<IPublicClientApplication> {

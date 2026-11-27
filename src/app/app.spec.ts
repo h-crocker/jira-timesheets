@@ -210,7 +210,13 @@ describe('App (shell)', () => {
   });
 
   describe('Microsoft 365', () => {
-    const MOCK_GRAPH = { tenantId: '', clientId: '', graphUrl: 'http://localhost:3002/v1.0' };
+    const MOCK_GRAPH = {
+      tenantId: '',
+      clientId: '',
+      graphUrl: 'http://localhost:3002/v1.0',
+      accessToken: '',
+      tokenUrl: '',
+    };
 
     it('signs in to the mock when its Graph API URL is saved, and shows it next time', async () => {
       const { fixture, settings, app } = await create();
@@ -238,7 +244,12 @@ describe('App (shell)', () => {
         draft(settings, {
           settings: {
             ...settings.settings(),
-            microsoft: { ...MOCK_GRAPH, graphUrl: 'https://graph.microsoft.com/v1.0' },
+            microsoft: {
+              ...MOCK_GRAPH,
+              graphUrl: 'https://graph.microsoft.com/v1.0',
+              accessToken: '',
+              tokenUrl: '',
+            },
           },
         }),
       );
@@ -254,7 +265,12 @@ describe('App (shell)', () => {
       await app.onSignOutMicrosoft();
       expect(app.microsoftStatus()).toEqual({ kind: 'not-connected' });
 
-      await app.onSignInMicrosoft({ ...MOCK_GRAPH, graphUrl: 'https://graph.microsoft.com/v1.0' });
+      await app.onSignInMicrosoft({
+        ...MOCK_GRAPH,
+        graphUrl: 'https://graph.microsoft.com/v1.0',
+        accessToken: '',
+        tokenUrl: '',
+      });
       expect(app.microsoftStatus()).toEqual({
         kind: 'error',
         message: 'Enter the tenant ID and application (client) ID to sign in',

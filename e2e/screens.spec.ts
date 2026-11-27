@@ -88,15 +88,19 @@ test.describe('Every screen', () => {
     await page.keyboard.press('Space');
     await expect(tentative).toBeChecked();
 
-    // From the top of the step, each empty ticket is typed into and tabbed out of.
+    // Fill every meeting ticket with real key presses. Each pass re-queries for the first empty
+    // input and types into it: this stays keyboard-only, can't skip a row, and copes with the
+    // ticket input that only appears once the tentative meeting above is ticked.
     const inputs = page.locator('app-meetings-step .row-controls input.input');
-    await page.locator('.wizard-panel-scroll').evaluate((el) => (el.scrollTop = 0));
-    const total = await inputs.count();
-    await inputs.first().focus();
-    for (let done = 0; done < total; done++) {
-      await page.keyboard.type('GWP-100');
+    for (let pass = 0; pass < 20; pass++) {
+      const values = await inputs.evaluateAll((els) =>
+        els.map((el) => (el as HTMLInputElement).value),
+      );
+      const empty = values.indexOf('');
+      if (empty === -1) break;
+      await inputs.nth(empty).pressSequentially('GWP-100');
       await page.keyboard.press('Escape');
-      if (done < total - 1) await tabTo(page, 'app-meetings-step .row-controls input.input');
+      await expect(inputs.nth(empty)).toHaveValue('GWP-100');
     }
     for (const input of await inputs.all()) await expect(input).toHaveValue('GWP-100');
 

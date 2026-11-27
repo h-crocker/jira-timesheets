@@ -102,7 +102,13 @@ const SETTINGS: UserSettings = {
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
   meetingMappings: [],
-  microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
+  microsoft: {
+    tenantId: '',
+    clientId: '',
+    graphUrl: 'https://graph.microsoft.com/v1.0',
+    accessToken: '',
+    tokenUrl: '',
+  },
   theme: 'system',
 };
 

@@ -14,7 +14,13 @@ const SETTINGS: UserSettings = {
   meetingMappings: [
     { id: 'm1', subject: 'Standup', issueKey: 'OPS-1', updatedAt: '2026-11-01T09:00:00Z' },
   ],
-  microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
+  microsoft: {
+    tenantId: '',
+    clientId: '',
+    graphUrl: 'https://graph.microsoft.com/v1.0',
+    accessToken: '',
+    tokenUrl: '',
+  },
   theme: 'system',
 };
 

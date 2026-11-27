@@ -30,7 +30,15 @@ export interface UserSettings {
   /** Tickets remembered for meetings. */
   meetingMappings: MeetingMapping[];
   /** Microsoft 365 connection details, for meetings from Outlook and chats from Teams. */
-  microsoft: { tenantId: string; clientId: string; graphUrl: string };
+  microsoft: {
+    tenantId: string;
+    clientId: string;
+    graphUrl: string;
+    /** A Graph access token used instead of signing in, when your tenant blocks app registration. */
+    accessToken: string;
+    /** A URL a local helper keeps a fresh Graph token at; read in preference to `accessToken`. */
+    tokenUrl: string;
+  };
   /** The app's appearance; 'system' follows the operating system. */
   theme: 'system' | 'light' | 'dark';
 }

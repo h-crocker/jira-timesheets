@@ -20,7 +20,13 @@ const SETTINGS: UserSettings = {
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
   meetingMappings: [],
-  microsoft: { tenantId: '', clientId: '', graphUrl: 'https://graph.microsoft.com/v1.0' },
+  microsoft: {
+    tenantId: '',
+    clientId: '',
+    graphUrl: 'https://graph.microsoft.com/v1.0',
+    accessToken: '',
+    tokenUrl: '',
+  },
   theme: 'system',
 };
 
@@ -333,6 +339,8 @@ describe('SettingsDialog', () => {
       tenantId: '',
       clientId: '',
       graphUrl: 'http://localhost:3002/v1.0',
+      accessToken: '',
+      tokenUrl: '',
     });
     button(root, 'Sign out', microsoft).click();
     expect(fixture.componentInstance.signOuts).toBe(1);

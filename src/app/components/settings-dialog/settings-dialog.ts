@@ -263,6 +263,44 @@ const THEME_OPTIONS = [
                       }}</span>
                     }
                   </div>
+                  <details class="ms-token">
+                    <summary>No client ID? Use a token instead</summary>
+                    <div class="field">
+                      <label for="ms-token-url">Token URL</label>
+                      <input
+                        class="input"
+                        id="ms-token-url"
+                        [value]="draft()!.settings.microsoft.tokenUrl"
+                        [class.is-invalid]="validationErrors()['microsoft.tokenUrl'] !== undefined"
+                        placeholder="http://localhost:4100/token"
+                        (input)="onMsTokenUrlInput($event)"
+                      />
+                      <span class="field-hint"
+                        >A local helper keeps a fresh Graph token here (for example from
+                        <code>az account get-access-token</code>). Read before the pasted token
+                        below.</span
+                      >
+                      @if (validationErrors()['microsoft.tokenUrl'] !== undefined) {
+                        <span class="field-error">{{
+                          validationErrors()['microsoft.tokenUrl']
+                        }}</span>
+                      }
+                    </div>
+                    <div class="field">
+                      <label for="ms-token">Graph access token</label>
+                      <textarea
+                        class="input"
+                        id="ms-token"
+                        rows="3"
+                        [value]="draft()!.settings.microsoft.accessToken"
+                        (input)="onMsTokenInput($event)"
+                      ></textarea>
+                      <span class="field-hint"
+                        >Pasted in, used until it expires (about an hour). Leave Tenant ID and
+                        Application (client) ID blank when you use a token.</span
+                      >
+                    </div>
+                  </details>
                   <div>
                     <button
                       type="button"
@@ -503,6 +541,22 @@ const THEME_OPTIONS = [
       border-bottom: 0;
     }
 
+    .ms-token {
+      display: grid;
+      gap: var(--space-4);
+    }
+
+    .ms-token > summary {
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+    }
+
+    .ms-token textarea.input {
+      font-family: var(--font-mono);
+      resize: vertical;
+    }
+
     .settings-section h3 {
       font-size: var(--text-lg);
       font-weight: 600;
@@ -723,6 +777,30 @@ export class SettingsDialog {
               ...d.settings,
               microsoft: { ...d.settings.microsoft, graphUrl: value },
             },
+          },
+    );
+  }
+
+  protected onMsTokenUrlInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.draft.update((d) =>
+      d === null
+        ? d
+        : {
+            ...d,
+            settings: { ...d.settings, microsoft: { ...d.settings.microsoft, tokenUrl: value } },
+          },
+    );
+  }
+
+  protected onMsTokenInput(event: Event): void {
+    const value = (event.target as HTMLTextAreaElement).value;
+    this.draft.update((d) =>
+      d === null
+        ? d
+        : {
+            ...d,
+            settings: { ...d.settings, microsoft: { ...d.settings.microsoft, accessToken: value } },
           },
     );
   }
