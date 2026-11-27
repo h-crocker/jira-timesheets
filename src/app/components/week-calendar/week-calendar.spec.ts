@@ -20,6 +20,7 @@ const SETTINGS: UserSettings = {
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
   theme: 'system',
+  meetings: [],
 };
 
 /** An item on the week's `dayOffset`-th day, at whole-minute times. */

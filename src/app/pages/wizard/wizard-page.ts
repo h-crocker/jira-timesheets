@@ -4,10 +4,10 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Dialog } from '../../components/dialog/dialog';
 import { GeneralWorkStep } from '../../components/general-work-step/general-work-step';
 import { Icon } from '../../components/icon/icon';
+import { MeetingForm } from '../../components/meeting-form/meeting-form';
 import {
   MeetingsStep,
   type MeetingAttendedChange,
-  type MeetingTicketChange,
 } from '../../components/meetings-step/meetings-step';
 import {
   type PullLinkChange,
@@ -24,6 +24,7 @@ import {
 } from '../../components/week-calendar/week-calendar';
 import { formatWeekLabel } from '../../components/week-nav/week-label';
 import { WizardStepper } from '../../components/wizard-stepper/wizard-stepper';
+import type { ScheduledMeeting } from '../../models/domain';
 import { EVIDENCE_SOURCES, type EvidenceSource } from '../../services/evidence.service';
 import { JiraIntegrationService } from '../../services/jira-integration.service';
 import { DEFAULT_CONCURRENCY } from '../../services/save-queue';
@@ -78,6 +79,7 @@ function weekFromKey(key: string | null): Date {
     Dialog,
     GeneralWorkStep,
     Icon,
+    MeetingForm,
     MeetingsStep,
     ReviewStep,
     SaveDialog,
@@ -106,13 +108,18 @@ export class WizardPage {
   readonly step = this.store.step;
   readonly nextLabel = computed(() => NEXT_LABELS[this.step()] ?? '');
 
-  /** Why Next is disabled, or null: in step 2, meetings still needing a ticket. */
+  /** Why Next is disabled, or null: in step 2, ticked meetings on a ticket Jira doesn't know. */
   readonly nextBlocked = computed(() => {
     if (this.step() !== 2) return null;
-    const missing = this.store.meetingStep().missing;
+    const missing = this.store.meetingsMissingTicket();
     if (missing === 0) return null;
-    return `Choose a ticket for ${missing} ${missing === 1 ? 'meeting' : 'meetings'}`;
+    return `Fix the ticket for ${missing} ${missing === 1 ? 'meeting' : 'meetings'}`;
   });
+
+  /** Step 2's meeting form: the meeting being edited (null for a new one) while it is open. */
+  readonly meetingForm = signal<{ meeting: ScheduledMeeting | null; today: Date } | null>(null);
+  /** The recurring meeting whose deletion is being confirmed (D32). */
+  readonly deletingMeeting = signal<ScheduledMeeting | null>(null);
 
   /** Jira and GitHub have been read (or aren't connected), so step 4 knows what there is. */
   readonly ticketsLoaded = computed(() => {
@@ -242,11 +249,50 @@ export class WizardPage {
   }
 
   protected onAttended(change: MeetingAttendedChange): void {
-    this.store.setMeeting(change.id, { attended: change.attended });
+    this.store.setAttended(change.occurrenceId, change.attended);
   }
 
-  protected onMeetingTicket(change: MeetingTicketChange): void {
-    this.store.setMeeting(change.id, { issueKey: change.issueKey });
+  protected addMeeting(): void {
+    this.openMeetingForm(null);
+  }
+
+  protected editMeeting(id: string): void {
+    const meeting = this.store.meetingById(id);
+    if (meeting !== null) this.openMeetingForm(meeting);
+  }
+
+  private openMeetingForm(meeting: ScheduledMeeting | null): void {
+    this.meetingForm.set({ meeting, today: new Date() });
+  }
+
+  protected closeMeetingForm(): void {
+    this.meetingForm.set(null);
+  }
+
+  /** Saves the form's meeting at once (D28): a new one gets its id here. */
+  protected saveMeeting(meeting: ScheduledMeeting): void {
+    this.store.saveMeeting(meeting.id === '' ? { ...meeting, id: crypto.randomUUID() } : meeting);
+    this.closeMeetingForm();
+  }
+
+  /** Delete in the form: a one-off goes at once, a recurring meeting asks first (D32). */
+  protected requestDeleteMeeting(id: string): void {
+    const meeting = this.store.meetingById(id);
+    this.closeMeetingForm();
+    if (meeting === null) return;
+    if (meeting.repeat.kind === 'none') this.store.removeOneOff(id);
+    else this.deletingMeeting.set(meeting);
+  }
+
+  protected confirmDeleteMeeting(): void {
+    const meeting = this.deletingMeeting();
+    if (meeting !== null) this.store.deleteRecurring(meeting.id);
+    this.deletingMeeting.set(null);
+  }
+
+  /** Step 2's link to the Schedule page, coming back to this week. */
+  protected openSchedule(): void {
+    void this.router.navigate(['/schedule'], { queryParams: { week: this.weekKey() } });
   }
 
   protected addWork(): void {

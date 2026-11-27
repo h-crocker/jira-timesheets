@@ -1,3 +1,5 @@
+import type { ScheduledMeeting } from '../models/domain';
+
 /** How a working day is spent in step 1. */
 export type TimeOffChoice = 'working' | 'morning' | 'afternoon' | 'day';
 
@@ -12,13 +14,14 @@ export const LEAVE_COMMENTS: readonly LeaveComment[] = [
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
 
 export interface WizardDraft {
-  version: 2;
+  version: 3;
   weekKey: string; // Monday, yyyy-mm-dd
   step: WizardStep;
   visited: number[];
   timeOff: Record<string, TimeOffChoice>; // by yyyy-mm-dd
   leaveComment: LeaveComment;
-  meetings: Record<string, { attended: boolean; issueKey: string }>; // by meeting id
+  untickedMeetings: string[]; // occurrence ids unticked this week
+  oneOffMeetings: ScheduledMeeting[]; // repeat.kind 'none', startsOn in this week
   otherWork: {
     id: string;
     kind: 'Training' | 'Support' | 'Admin' | 'Other';
@@ -54,13 +57,14 @@ export function draftStorageKey(weekKey: string): string {
 /** A draft with nothing answered yet, on step 1. */
 export function freshDraft(weekKey: string): WizardDraft {
   return {
-    version: 2,
+    version: 3,
     weekKey,
     step: 1,
     visited: [1],
     timeOff: {},
     leaveComment: 'Annual leave',
-    meetings: {},
+    untickedMeetings: [],
+    oneOffMeetings: [],
     otherWork: [],
     excludedIssueKeys: [],
     prLinks: {},
@@ -83,9 +87,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 function isDraft(value: unknown, weekKey: string): value is WizardDraft {
   if (!isRecord(value)) return false;
-  const records = ['timeOff', 'meetings', 'prLinks', 'overrides', 'existingEdits'];
+  const records = ['timeOff', 'prLinks', 'overrides', 'existingEdits'];
   const arrays = [
     'visited',
+    'untickedMeetings',
+    'oneOffMeetings',
     'otherWork',
     'excludedIssueKeys',
     'pinned',
@@ -94,7 +100,7 @@ function isDraft(value: unknown, weekKey: string): value is WizardDraft {
     'saved',
   ];
   return (
-    value['version'] === 2 &&
+    value['version'] === 3 &&
     value['weekKey'] === weekKey &&
     [1, 2, 3, 4, 5].includes(value['step'] as number) &&
     LEAVE_COMMENTS.includes(value['leaveComment'] as LeaveComment) &&
@@ -105,7 +111,8 @@ function isDraft(value: unknown, weekKey: string): value is WizardDraft {
 
 /**
  * The saved draft for the week; a fresh one when it is missing, corrupt or another version.
- * Version 1 drafts held answers to questions the wizard no longer asks, so they start again.
+ * Drafts of versions 1 and 2 held answers to questions the wizard no longer asks (D34), so they
+ * start again.
  */
 export function loadDraft(weekKey: string): WizardDraft {
   return storedDraft(weekKey) ?? freshDraft(weekKey);

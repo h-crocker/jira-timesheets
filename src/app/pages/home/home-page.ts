@@ -273,6 +273,11 @@ export class HomePage {
     void this.router.navigate(['/week', weekKey(this.weekStart()), 'timesheet']);
   }
 
+  /** The Schedule page, coming back to this week. */
+  protected openSchedule(): void {
+    void this.router.navigate(['/schedule'], { queryParams: { week: weekKey(this.weekStart()) } });
+  }
+
   protected openSettings(): void {
     this.settingsService.settingsOpen.set(true);
   }

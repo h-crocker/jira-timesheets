@@ -68,7 +68,12 @@ export class App {
   }
 
   onSave(draft: SettingsDraft): void {
-    this.settingsService.updateSettings(draft.settings);
+    // The dialog never edits meetings (design.md): keep them as they are now, not as they were
+    // when it opened.
+    this.settingsService.updateSettings({
+      ...draft.settings,
+      meetings: this.settingsService.settings().meetings,
+    });
 
     // Only write credentials that changed: new Jira credentials reload the week (the week cache
     // is keyed by them), so unchanged ones must not.

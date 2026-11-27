@@ -5,6 +5,10 @@ import { JIRA_RELAY_URL } from './services/jira-integration.service';
 const routes = [
   { path: '', loadComponent: () => import('./pages/home/home-page').then((m) => m.HomePage) },
   {
+    path: 'schedule',
+    loadComponent: () => import('./pages/schedule/schedule-page').then((m) => m.SchedulePage),
+  },
+  {
     path: 'week/:weekKey/timesheet',
     loadComponent: () => import('./pages/wizard/wizard-page').then((m) => m.WizardPage),
   },

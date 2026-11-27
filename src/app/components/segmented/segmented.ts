@@ -8,7 +8,12 @@ export interface SegmentedOption {
 @Component({
   selector: 'app-segmented',
   template: `
-    <div class="segmented" role="group" [attr.aria-label]="label()">
+    <div
+      class="segmented"
+      [class.segmented-compact]="compact()"
+      role="group"
+      [attr.aria-label]="label()"
+    >
       @for (button of buttons(); track button.value) {
         <button type="button" [attr.aria-pressed]="button.pressed" (click)="toggle(button.value)">
           {{ button.label }}
@@ -21,6 +26,8 @@ export class Segmented {
   readonly options = input.required<SegmentedOption[]>();
   readonly value = input.required<string | string[]>();
   readonly multiple = input<boolean>(false);
+  /** Narrower buttons, for a row of weekdays in a small dialog. */
+  readonly compact = input<boolean>(false);
   /** The group's aria-label. */
   readonly label = input.required<string>();
   readonly valueChange = output<string | string[]>();

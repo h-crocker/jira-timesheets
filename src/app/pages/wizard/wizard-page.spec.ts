@@ -5,13 +5,13 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { By } from '@angular/platform-browser';
 import { SaveDialog } from '../../components/save-dialog/save-dialog';
 import { WeekCalendarComponent } from '../../components/week-calendar/week-calendar';
-import type { CalendarEventInfo, JiraWorklog } from '../../models/domain';
+import type { JiraWorklog, ScheduledMeeting } from '../../models/domain';
 import { EvidenceService, type WeekEvidence } from '../../services/evidence.service';
 import { JiraIntegrationService } from '../../services/jira-integration.service';
 import { JiraWriteError, type WorklogWriter } from '../../services/save-queue';
 import { SettingsService } from '../../services/settings.service';
 import { freshDraft, storedDraft } from '../../wizard/wizard-draft';
-import { MEETING_SOURCE, SAVE_DELAY_MS } from '../../wizard/wizard-store';
+import { SAVE_DELAY_MS, TICKET_CHECK_DELAY_MS } from '../../wizard/wizard-store';
 import { WizardPage } from './wizard-page';
 
 // jsdom has no <dialog> methods.
@@ -55,8 +55,6 @@ function evidence(overrides: Partial<WeekEvidence['status']> = {}): WeekEvidence
 
 describe('WizardPage', () => {
   let week: ReturnType<typeof signal<WeekEvidence>>;
-  /** Step 2's meetings, as a schedule would supply them. */
-  let meetings: ReturnType<typeof signal<CalendarEventInfo[]>>;
   let evidenceService: {
     week: () => unknown;
     reload: ReturnType<typeof vi.fn>;
@@ -67,17 +65,16 @@ describe('WizardPage', () => {
     harness = undefined;
     localStorage.clear();
     week = signal(evidence());
-    meetings = signal<CalendarEventInfo[]>([]);
     evidenceService = { week: () => week, reload: vi.fn(), retry: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
           { path: 'week/:weekKey/timesheet', component: WizardPage },
           { path: 'elsewhere', component: Elsewhere },
+          { path: 'schedule', component: Elsewhere },
           { path: '', component: Elsewhere },
         ]),
         { provide: EvidenceService, useValue: evidenceService },
-        { provide: MEETING_SOURCE, useValue: () => meetings },
       ],
     });
     TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: 'LEAVE-1' });
@@ -225,7 +222,7 @@ describe('WizardPage', () => {
     const { el, click } = await open();
     await click('.step[aria-label="Meetings"]');
     expect(el.querySelector('h2')?.textContent).toBe('Which meetings did you go to?');
-    expect(el.textContent).toContain('No meetings found this week.');
+    expect(el.textContent).toContain('No meetings in your schedule this week.');
     expect(el.querySelector('.wizard-panel .banner')).toBeNull();
     expect(el.textContent).not.toContain('Waiting for');
     expect(el.querySelectorAll('.cal-event.ev-meeting')).toHaveLength(0);
@@ -241,34 +238,151 @@ describe('WizardPage', () => {
     expect(el.textContent).toContain('Waiting for GitHub…');
   });
 
-  it('needs a ticket for each ticked meeting before Next', async () => {
-    meetings.set([
-      {
-        id: 'evt-standup',
-        subject: 'Daily stand-up',
-        start: new Date(2026, 10, 4, 9, 30),
-        end: new Date(2026, 10, 4, 9, 45),
-      },
-    ]);
+  const standup: ScheduledMeeting = {
+    id: 'standup',
+    title: 'Daily stand-up',
+    issueKey: 'NOPE-9',
+    start: '09:30',
+    end: '09:45',
+    repeat: { kind: 'daily' },
+    startsOn: '2026-01-05',
+    endsOn: '',
+  };
+
+  /** Fills a field of the open meeting form by its label. */
+  function meetingField(el: HTMLElement, label: string) {
+    const id = Array.from(el.ownerDocument.querySelectorAll('app-meeting-form label'))
+      .find((l) => l.textContent?.trim() === label)
+      ?.getAttribute('for');
+    return el.ownerDocument.querySelector(`#${id}`) as HTMLInputElement | HTMLSelectElement;
+  }
+
+  it("holds Next while a ticked meeting's ticket isn't in Jira", async () => {
+    const settings = TestBed.inject(SettingsService);
+    settings.setCredentials({ email: 'me@example.com', apiToken: 'x', host: 'example.test' });
+    settings.saveMeeting(standup);
+    vi.spyOn(TestBed.inject(JiraIntegrationService), 'fetchIssueSummaries').mockResolvedValue(
+      new Map(),
+    );
     const { el, click, harness } = await open();
     await click('.step[aria-label="Meetings"]');
+    expect(el.querySelectorAll('app-meetings-step .meeting-item')).toHaveLength(5);
+    expect(el.querySelectorAll('.cal-event.ev-meeting')).toHaveLength(5);
+    await new Promise((resolve) => setTimeout(resolve, TICKET_CHECK_DELAY_MS + 50));
+    await harness.fixture.whenStable();
+
     const next = el.querySelector('.wizard-nav .btn-primary') as HTMLButtonElement;
     expect(next.disabled).toBe(true);
-    expect(next.title).toBe('Choose a ticket for 1 meeting');
+    expect(next.title).toBe('Fix the ticket for 5 meetings');
     expect(el.querySelector('.wizard-nav .nav-hint')?.textContent?.trim()).toBe(
-      'Choose a ticket for 1 meeting',
+      'Fix the ticket for 5 meetings',
     );
-    expect(el.querySelectorAll('.cal-event.ev-meeting')).toHaveLength(1);
+    expect(el.querySelectorAll('app-meetings-step .field-error')).toHaveLength(5);
 
-    const ticket = el.querySelector('app-meetings-step .row-controls input') as HTMLInputElement;
-    ticket.value = 'ops-12';
-    ticket.dispatchEvent(new Event('input'));
+    const boxes = el.querySelectorAll<HTMLInputElement>('app-meetings-step .meeting-item input');
+    for (const box of Array.from(boxes).slice(1)) {
+      box.checked = false;
+      box.dispatchEvent(new Event('change'));
+    }
+    await harness.fixture.whenStable();
+    expect(next.title).toBe('Fix the ticket for 1 meeting');
+    expect(el.querySelectorAll('.cal-event.ev-meeting')).toHaveLength(1);
+    boxes[0].checked = false;
+    boxes[0].dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
     expect(next.disabled).toBe(false);
     expect(el.querySelector('.wizard-nav .nav-hint')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, SAVE_DELAY_MS + 50));
+    expect(storedDraft('2026-11-02')?.untickedMeetings).toHaveLength(5);
+  });
 
-    await click('.wizard-nav .btn-primary');
-    expect(current(el)).toBe('General work');
+  it('adds a one-off meeting from step 2, for this week only', async () => {
+    TestBed.inject(SettingsService).saveMeeting({ ...standup, issueKey: 'OPS-12' });
+    const { el, click, harness } = await open();
+    await click('.step[aria-label="Meetings"]');
+    await click('app-meetings-step .meeting-foot .btn', 'Add meeting');
+    const doc = el.ownerDocument;
+    const dialog = doc.querySelector('app-dialog dialog[open]') as HTMLDialogElement;
+    expect(dialog.querySelector('h2')?.textContent).toBe('Add meeting');
+    expect((meetingField(el, 'Repeats') as HTMLSelectElement).value).toBe('none');
+    const set = async (label: string, value: string, event = 'input') => {
+      const field = meetingField(el, label);
+      field.value = value;
+      field.dispatchEvent(new Event(event));
+      await harness.fixture.whenStable();
+    };
+    await set('Title', 'Design review');
+    await set('Ticket', 'web-151');
+    await set('Date', '2026-11-05', 'change');
+    await set('From', '11:00', 'change');
+    await set('To', '11:30', 'change');
+    (dialog.querySelector('.dialog-footer .btn-primary') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+
+    expect(doc.querySelector('app-dialog dialog[open]')).toBeNull();
+    const titles = Array.from(el.querySelectorAll('app-meetings-step .row-title')).map((t) =>
+      t.textContent?.trim(),
+    );
+    expect(titles.filter((t) => t === 'Design review')).toHaveLength(1);
+    expect(el.textContent).toContain('This week only');
+    expect(TestBed.inject(SettingsService).settings().meetings).toHaveLength(1);
+  });
+
+  it('deletes a recurring meeting from step 2 after asking', async () => {
+    TestBed.inject(SettingsService).saveMeeting({ ...standup, issueKey: 'OPS-12' });
+    const { el, click, harness } = await open();
+    await click('.step[aria-label="Meetings"]');
+    await click('app-meetings-step .meeting-actions .btn');
+    const doc = el.ownerDocument;
+    const form = doc.querySelector('app-dialog dialog[open]') as HTMLDialogElement;
+    expect(form.querySelector('h2')?.textContent).toBe('Edit meeting');
+    expect(form.textContent).toContain('Changes apply to every week.');
+    (form.querySelector('.dialog-footer-start') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+
+    const confirm = doc.querySelector('app-dialog dialog[open]') as HTMLDialogElement;
+    expect(confirm.querySelector('h2')?.textContent).toBe('Delete Daily stand-up?');
+    expect(confirm.textContent).toContain('It won’t be added to any week again');
+    (confirm.querySelector('.btn-danger') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(SettingsService).settings().meetings).toEqual([]);
+    expect(el.textContent).toContain('No meetings in your schedule this week.');
+  });
+
+  it('edits a recurring meeting from step 2 without offering "Doesn\'t repeat" (D29)', async () => {
+    TestBed.inject(SettingsService).saveMeeting({ ...standup, issueKey: 'OPS-12' });
+    const { el, click, harness } = await open();
+    await click('.step[aria-label="Meetings"]');
+    await click('app-meetings-step .meeting-actions .btn');
+    const doc = el.ownerDocument;
+    const form = doc.querySelector('app-dialog dialog[open]') as HTMLDialogElement;
+    const repeat = meetingField(el, 'Repeats') as HTMLSelectElement;
+    expect(repeat.value).toBe('daily');
+    expect(Array.from(repeat.options).map((o) => o.value)).toEqual([
+      'daily',
+      'weekly',
+      'every2',
+      'every4',
+      'monthly',
+    ]);
+    const title = meetingField(el, 'Title') as HTMLInputElement;
+    title.value = 'Stand-up';
+    title.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    (form.querySelector('.dialog-footer .btn-primary') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(SettingsService).settings().meetings).toEqual([
+      { ...standup, issueKey: 'OPS-12', title: 'Stand-up' },
+    ]);
+    expect(el.textContent).not.toContain('This week only');
+  });
+
+  it('opens the Schedule page for this week from step 2', async () => {
+    const { click } = await open();
+    await click('.step[aria-label="Meetings"]');
+    await click('app-meetings-step .meeting-foot a');
+    expect(TestBed.inject(Router).url).toBe('/schedule?week=2026-11-02');
   });
 
   it('adds other work in step 3 with the form, or by drawing on the preview', async () => {

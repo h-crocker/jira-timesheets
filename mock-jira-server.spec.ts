@@ -466,6 +466,18 @@ describe('mock Jira server', () => {
     expect((await getJson('/rest/api/3/issue/NOPE-1?fields=summary')).response.status).toBe(404);
   });
 
+  it("knows the scheduled meetings' tickets before any work is logged on them", async () => {
+    for (const [key, summary] of [
+      ['OPS-12', 'Team ceremonies'],
+      ['OPS-20', 'Architecture'],
+      ['TRAIN-3', 'Training'],
+    ]) {
+      const { response, body } = await getJson(`/rest/api/3/issue/${key}?fields=summary`);
+      expect(response.status).toBe(200);
+      expect(body).toMatchObject({ key, fields: { summary } });
+    }
+  });
+
   it('stores user properties for the caller only', async () => {
     const path =
       '/rest/api/3/user/properties/jira-timesheets.test?accountId=5d1f0f3c8e1a2b0c7a9d0001';

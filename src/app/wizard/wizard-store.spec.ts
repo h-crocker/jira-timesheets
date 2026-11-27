@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import type { CalendarEventInfo, JiraWorklog } from '../models/domain';
+import type { JiraWorklog, ScheduledMeeting } from '../models/domain';
 import type { WorklogChange } from '../services/save-queue';
 import { EvidenceService, type WeekEvidence } from '../services/evidence.service';
 import { JiraIntegrationService } from '../services/jira-integration.service';
 import { SettingsService } from '../services/settings.service';
 import { draftStorageKey, freshDraft, saveDraft, storedDraft } from './wizard-draft';
-import { MEETING_SOURCE, SAVE_DELAY_MS, TICKET_CHECK_DELAY_MS, WizardStore } from './wizard-store';
+import { isoWeekday, startOfDay, weekKey } from '../services/schedule-time';
+import { SAVE_DELAY_MS, TICKET_CHECK_DELAY_MS, WizardStore } from './wizard-store';
 
 const WEEK = new Date(2026, 10, 2);
 const KEY = '2026-11-02';
@@ -32,22 +33,45 @@ function evidence(): WeekEvidence {
   };
 }
 
-/** Step 2's meetings, as a schedule would supply them, and the provider that does. */
-function meetingSource(events: CalendarEventInfo[] = []) {
-  const meetings = signal(events);
-  return { meetings, provider: { provide: MEETING_SOURCE, useValue: () => meetings } };
+const hhmm = (d: Date) =>
+  `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** A meeting in your schedule that happens once, at `start`–`end`. */
+function scheduled(
+  id: string,
+  title: string,
+  start: Date,
+  end: Date,
+  issueKey = 'OPS-12',
+): ScheduledMeeting {
+  const date = weekKey(startOfDay(start));
+  return {
+    id,
+    title,
+    issueKey,
+    start: hhmm(start),
+    end: hhmm(end),
+    repeat: { kind: 'weekly', every: 1, days: [isoWeekday(start)] },
+    startsOn: date,
+    endsOn: date,
+  };
 }
+
+/** Your schedule's meetings, in settings. */
+const schedule = {
+  set: (list: ScheduledMeeting[]) =>
+    TestBed.inject(SettingsService).updateSettings({ meetings: list }),
+};
 
 function setup() {
   const week = signal(evidence());
   const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
-  const { meetings, provider } = meetingSource();
   TestBed.configureTestingModule({
-    providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }, provider],
+    providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }],
   });
   TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: 'LEAVE-1' });
   const store = TestBed.inject(WizardStore);
-  return { store, week, evidenceService, meetings };
+  return { store, week, evidenceService };
 }
 
 describe('WizardStore', () => {
@@ -129,7 +153,7 @@ describe('WizardStore', () => {
     expect(store.saved()).toBe(false);
   });
 
-  it('has no meetings in step 2 while nothing supplies them', () => {
+  it('has no meetings in step 2 with none in your schedule', () => {
     const week = signal(evidence());
     const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
     TestBed.configureTestingModule({
@@ -138,7 +162,8 @@ describe('WizardStore', () => {
     const store = TestBed.inject(WizardStore);
     store.open(WEEK);
     store.goTo(2);
-    expect(store.meetingStep()).toEqual({ days: [], missing: 0 });
+    expect(store.meetingDays()).toEqual([]);
+    expect(store.meetingsMissingTicket()).toBe(0);
     expect(store.meetingItems()).toEqual([]);
     expect(store.previewItems().map((item) => item.id)).toEqual(['wl:10001']);
   });
@@ -153,28 +178,33 @@ describe('WizardStore', () => {
 });
 
 describe('WizardStore meetings', () => {
-  const meeting = (
-    id: string,
-    start: Date,
-    end: Date,
-    extra: Partial<CalendarEventInfo> = {},
-  ): CalendarEventInfo => ({ id, subject: `Meeting ${id}`, start, end, ...extra });
-
   // Tuesday: the worklog is 10:00–11:30.
   const events = [
-    meeting('standup', new Date(2026, 10, 3, 9, 30), new Date(2026, 10, 3, 9, 45), {
-      subject: 'Daily stand-up',
-    }),
-    meeting('review', new Date(2026, 10, 3, 11), new Date(2026, 10, 3, 12), {
-      subject: 'Design review',
-    }),
-    meeting('maybe', new Date(2026, 10, 4, 14), new Date(2026, 10, 4, 15)),
+    scheduled(
+      'standup',
+      'Daily stand-up',
+      new Date(2026, 10, 3, 9, 30),
+      new Date(2026, 10, 3, 9, 45),
+    ),
+    scheduled(
+      'review',
+      'Design review',
+      new Date(2026, 10, 3, 11),
+      new Date(2026, 10, 3, 12),
+      'NOPE-9',
+    ),
+    scheduled(
+      'maybe',
+      'Meeting maybe',
+      new Date(2026, 10, 4, 14),
+      new Date(2026, 10, 4, 15),
+      'API-1',
+    ),
   ];
 
   function setupMeetings(known: Record<string, string> = { 'OPS-12': 'Team ceremonies' }) {
     const week = signal<WeekEvidence>(evidence());
     const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
-    const { provider } = meetingSource(events);
     const jira = {
       fetchIssueSummaries: vi.fn(async (keys: string[]) => {
         return new Map(keys.filter((k) => k in known).map((k) => [k, known[k]] as const));
@@ -185,20 +215,17 @@ describe('WizardStore meetings', () => {
         WizardStore,
         { provide: EvidenceService, useValue: evidenceService },
         { provide: JiraIntegrationService, useValue: jira },
-        provider,
       ],
     });
     const settings = TestBed.inject(SettingsService);
-    settings.updateSettings({ leaveIssueKey: 'LEAVE-1' });
+    settings.updateSettings({ leaveIssueKey: 'LEAVE-1', meetings: events });
     settings.setCredentials({ email: 'me@example.com', apiToken: 'x', host: 'example.test' });
     const store = TestBed.inject(WizardStore);
     store.open(WEEK);
     // Every meeting starts ticked; you didn't go to this one.
-    store.setMeeting('maybe', { attended: false });
+    store.setAttended('maybe:2026-11-04', false);
     return { store, jira, settings, week };
   }
-
-  const all = (store: WizardStore) => store.meetingStep().days.flatMap((day) => day.rows);
 
   beforeEach(() => {
     localStorage.clear();
@@ -213,8 +240,8 @@ describe('WizardStore meetings', () => {
     store.goTo(2);
     const meetings = store.previewItems().filter((item) => item.kind === 'meeting');
     expect(meetings.map((item) => [item.id, item.title])).toEqual([
-      ['meeting:standup:0', 'Daily stand-up'],
-      ['meeting:review:0', 'Design review'],
+      ['meeting:standup:2026-11-03:0', 'Daily stand-up'],
+      ['meeting:review:2026-11-03:0', 'Design review'],
     ]);
     expect(meetings[1].start).toEqual(new Date(2026, 10, 3, 11, 30));
     expect(store.previewEditable()).toBe(true);
@@ -230,24 +257,21 @@ describe('WizardStore meetings', () => {
   it('keeps your answers in the draft', () => {
     const { store } = setupMeetings();
     store.goTo(2);
-    store.setMeeting('maybe', { attended: true });
-    store.setMeeting('review', { attended: false });
-    expect(store.draft().meetings).toEqual({
-      maybe: { attended: true, issueKey: '' },
-      review: { attended: false, issueKey: '' },
-    });
+    store.setAttended('maybe:2026-11-04', true);
+    store.setAttended('review:2026-11-03', false);
+    expect(store.draft().untickedMeetings).toEqual(['review:2026-11-03']);
     expect(
       store
         .previewItems()
         .filter((item) => item.kind === 'meeting')
         .map((item) => item.id),
-    ).toEqual(['meeting:standup:0', 'meeting:maybe:0']);
+    ).toEqual(['meeting:standup:2026-11-03:0', 'meeting:maybe:2026-11-04:0']);
   });
 
   it('writes a dragged meeting as an override and unticks a deleted one', () => {
     const { store } = setupMeetings();
     store.moveItem({
-      id: 'meeting:standup:0',
+      id: 'meeting:standup:2026-11-03:0',
       start: new Date(2026, 10, 3, 9),
       end: new Date(2026, 10, 3, 9, 30),
     });
@@ -260,36 +284,39 @@ describe('WizardStore meetings', () => {
       end: new Date(2026, 10, 3, 9),
     });
     store.moveItem({
-      id: 'meeting:standup:0',
+      id: 'meeting:standup:2026-11-03:0',
       start: new Date(2026, 10, 3, 9),
       end: new Date(2026, 10, 3, 9, 30),
     });
-    expect(Object.keys(store.draft().overrides)).toEqual(['meeting:standup:0']);
-    const standup = store.previewItems().find((item) => item.id === 'meeting:standup:0');
+    expect(Object.keys(store.draft().overrides)).toEqual(['meeting:standup:2026-11-03:0']);
+    const standup = store.previewItems().find((item) => item.id === 'meeting:standup:2026-11-03:0');
     expect(standup?.start).toEqual(new Date(2026, 10, 3, 9));
+    expect(store.meetingDays()[0].rows[0]).toMatchObject({
+      time: '09:00–09:30',
+      notes: ['moved this week'],
+    });
 
-    store.deleteItem('meeting:review:0');
-    expect(store.draft().meetings['review'].attended).toBe(false);
+    store.deleteItem('meeting:review:2026-11-03:0');
+    expect(store.draft().untickedMeetings).toEqual(['maybe:2026-11-04', 'review:2026-11-03']);
   });
 
   it('checks tickets with Jira 400 ms after the last change', async () => {
     const { store, jira } = setupMeetings();
     store.goTo(2);
-    store.setMeeting('standup', { issueKey: 'OPS-12' });
-    store.setMeeting('review', { issueKey: 'NOPE-9' });
     TestBed.tick();
     vi.advanceTimersByTime(TICKET_CHECK_DELAY_MS - 1);
     expect(jira.fetchIssueSummaries).not.toHaveBeenCalled();
-    expect(store.meetingStep().missing).toBe(2);
+    // Only a ticket Jira doesn't know holds Next up, not one it hasn't answered about yet.
+    expect(store.meetingsMissingTicket()).toBe(0);
 
     vi.advanceTimersByTime(1);
+    // The unticked meeting's ticket isn't asked about.
     expect(jira.fetchIssueSummaries).toHaveBeenCalledWith(['OPS-12', 'NOPE-9']);
-    await vi.waitFor(() => expect(store.meetingStep().missing).toBe(1));
-    expect(all(store).map((row) => [row.id, row.error])).toEqual([
-      ['standup', null],
-      ['review', 'No such ticket in Jira'],
-      ['maybe', null],
-    ]);
+    await vi.waitFor(() => expect(store.meetingsMissingTicket()).toBe(1));
+    expect(store.meetingTicketErrors()).toEqual({ 'NOPE-9': 'No such ticket in Jira' });
+    store.setAttended('review:2026-11-03', false);
+    expect(store.meetingsMissingTicket()).toBe(0);
+    expect(store.meetingTicketErrors()).toEqual({});
     expect(store.meetingTicketOptions()).toContainEqual({
       key: 'WEB-142',
       summary: 'Checkout address validation',
@@ -297,25 +324,119 @@ describe('WizardStore meetings', () => {
   });
 });
 
+describe('WizardStore saving meetings', () => {
+  const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m);
+  const daily: ScheduledMeeting = {
+    id: 'standup',
+    title: 'Daily stand-up',
+    issueKey: 'OPS-12',
+    start: '09:00',
+    end: '09:15',
+    repeat: { kind: 'daily' },
+    startsOn: '2026-01-05',
+    endsOn: '',
+  };
+  const oneOff: ScheduledMeeting = {
+    id: 'review',
+    title: 'Design review',
+    issueKey: 'WEB-151',
+    start: '11:00',
+    end: '11:30',
+    repeat: { kind: 'none' },
+    startsOn: '2026-11-05',
+    endsOn: '',
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function open() {
+    const { store } = setup();
+    schedule.set([daily]);
+    store.open(WEEK);
+    store.goTo(2);
+    return store;
+  }
+
+  it("saving a recurring meeting drops this week's moves of it but keeps its unticks", () => {
+    const store = open();
+    store.setAttended('standup:2026-11-04', false);
+    store.moveItem({ id: 'meeting:standup:2026-11-05:0', start: at(5, 8), end: at(5, 8, 15) });
+    store.moveItem({ id: 'leave:x:0', start: at(5, 8), end: at(5, 9) });
+    store.saveMeeting({ ...daily, start: '08:30', end: '08:45' });
+
+    expect(TestBed.inject(SettingsService).settings().meetings).toEqual([
+      { ...daily, start: '08:30', end: '08:45' },
+    ]);
+    expect(Object.keys(store.draft().overrides)).toEqual([]);
+    expect(store.draft().untickedMeetings).toEqual(['standup:2026-11-04']);
+    expect(
+      store.meetingItems().map((item) => item.start.getHours() * 60 + item.start.getMinutes()),
+    ).toEqual([510, 510, 510, 510]);
+  });
+
+  it('keeps a one-off meeting in the draft only, and removes it at once', () => {
+    const store = open();
+    store.saveMeeting(oneOff);
+    expect(TestBed.inject(SettingsService).settings().meetings).toEqual([daily]);
+    expect(store.draft().oneOffMeetings).toEqual([oneOff]);
+    expect(store.meetingById('review')).toEqual(oneOff);
+    const thursday = store.meetingDays().find((day) => day.date === '2026-11-05');
+    expect(thursday?.rows.map((row) => [row.title, row.summary, row.recurring])).toEqual([
+      ['Daily stand-up', 'Every working day', true],
+      ['Design review', 'This week only', false],
+    ]);
+
+    store.saveMeeting({ ...oneOff, title: 'Checkout review' });
+    expect(store.draft().oneOffMeetings.map((m) => m.title)).toEqual(['Checkout review']);
+    store.removeOneOff('review');
+    expect(store.draft().oneOffMeetings).toEqual([]);
+  });
+
+  it('never turns a recurring meeting into a one-off (D29)', () => {
+    const store = open();
+    store.saveMeeting({ ...daily, repeat: { kind: 'none' }, startsOn: '2026-11-05' });
+    expect(TestBed.inject(SettingsService).settings().meetings).toEqual([daily]);
+    expect(store.draft().oneOffMeetings).toEqual([]);
+  });
+
+  it('deletes a recurring meeting from the schedule', () => {
+    const store = open();
+    store.deleteRecurring('standup');
+    expect(TestBed.inject(SettingsService).settings().meetings).toEqual([]);
+    expect(store.meetingDays()).toEqual([]);
+  });
+
+  it("offers your meetings' tickets, the general ticket and the week's worklogs in the form", () => {
+    const store = open();
+    TestBed.inject(SettingsService).updateSettings({ generalIssueKey: 'GEN-1' });
+    expect(store.meetingFormTickets()).toEqual([
+      { key: 'OPS-12', summary: '' },
+      { key: 'GEN-1', summary: '' },
+      { key: 'WEB-142', summary: 'Checkout address validation' },
+    ]);
+  });
+});
+
 describe('WizardStore general work', () => {
   const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m);
 
   // Tuesday: the worklog is 10:00–11:30 and stand-up 09:30–09:45.
-  const standup: CalendarEventInfo = {
-    id: 'standup',
-    subject: 'Daily stand-up',
-    start: at(3, 9, 30),
-    end: at(3, 9, 45),
-  };
+  const standup = scheduled('standup', 'Daily stand-up', at(3, 9, 30), at(3, 9, 45));
 
   function setupGeneral() {
     const week = signal<WeekEvidence>(evidence());
     const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
-    const { provider } = meetingSource([standup]);
     TestBed.configureTestingModule({
-      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }, provider],
+      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }],
     });
-    TestBed.inject(SettingsService).updateSettings({ generalIssueKey: 'GEN-1' });
+    TestBed.inject(SettingsService).updateSettings({
+      generalIssueKey: 'GEN-1',
+      meetings: [standup],
+    });
     const store = TestBed.inject(WizardStore);
     store.open(WEEK);
     return { store };
@@ -390,12 +511,12 @@ describe('WizardStore general work', () => {
     ).toEqual(['other:w1']);
 
     store.moveItem({ id: 'other:w1', start: at(3, 16), end: at(3, 17) });
-    store.moveItem({ id: 'meeting:standup:0', start: at(3, 8), end: at(3, 9) });
+    store.moveItem({ id: 'meeting:standup:2026-11-03:0', start: at(3, 8), end: at(3, 9) });
     expect(store.draft().overrides).toEqual({});
     expect(store.otherWorkRows()[0].time).toBe('Tue 16:00–17:00');
 
-    store.deleteItem('meeting:standup:0');
-    expect(store.draft().meetings).toEqual({});
+    store.deleteItem('meeting:standup:2026-11-03:0');
+    expect(store.draft().untickedMeetings).toEqual([]);
     store.deleteItem('other:w1');
     expect(store.draft().otherWork).toEqual([]);
     expect(general(store)).toEqual([]);
@@ -436,9 +557,8 @@ describe('WizardStore ticket work (step 4)', () => {
       inProgress: [{ key: 'WEB-160', summary: 'Address autocomplete' }],
     });
     const evidenceService = { week: vi.fn(() => week), reload: vi.fn(), retry: vi.fn() };
-    const { meetings, provider } = meetingSource();
     TestBed.configureTestingModule({
-      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }, provider],
+      providers: [WizardStore, { provide: EvidenceService, useValue: evidenceService }],
     });
     TestBed.inject(SettingsService).updateSettings({
       generalIssueKey: 'GEN-1',
@@ -450,7 +570,7 @@ describe('WizardStore ticket work (step 4)', () => {
     const store = TestBed.inject(WizardStore);
     store.open(WEEK);
     store.goTo(4);
-    return { store, week, meetings };
+    return { store, week };
   }
 
   const ofKey = (store: WizardStore, key: string) =>
@@ -556,12 +676,9 @@ describe('WizardStore ticket work (step 4)', () => {
   });
 
   it('overrides leave, meetings and general work as in the earlier steps', () => {
-    const { store, meetings } = setupTickets();
+    const { store } = setupTickets();
     TestBed.inject(SettingsService).updateSettings({ leaveIssueKey: 'LEAVE-1' });
-    meetings.set([
-      { id: 'standup', subject: 'Daily stand-up', start: at(2, 9, 30), end: at(2, 9, 45) },
-    ]);
-    store.setMeeting('standup', { issueKey: 'OPS-12' });
+    schedule.set([scheduled('standup', 'Daily stand-up', at(2, 9, 30), at(2, 9, 45))]);
     store.setTimeOff('2026-11-06', 'day');
     store.saveOtherWork({
       id: null,
@@ -573,7 +690,7 @@ describe('WizardStore ticket work (step 4)', () => {
       description: '',
     });
 
-    store.moveItem({ id: 'meeting:standup:0', start: at(2, 10), end: at(2, 10, 15) });
+    store.moveItem({ id: 'meeting:standup:2026-11-04:0', start: at(2, 10), end: at(2, 10, 15) });
     expect(store.meetingItems()[0].start).toEqual(at(2, 10));
     store.moveItem({ id: 'other:w1', start: at(3, 11), end: at(3, 12) });
     expect(store.draft().otherWork[0].start).toBe(at(3, 11).toISOString());
@@ -586,8 +703,8 @@ describe('WizardStore ticket work (step 4)', () => {
     expect(store.draft().overrides[leave.id]).toBe('deleted');
     expect(store.leaveItems()).toHaveLength(count - 1);
 
-    store.deleteItem('meeting:standup:0');
-    expect(store.draft().meetings['standup'].attended).toBe(false);
+    store.deleteItem('meeting:standup:2026-11-04:0');
+    expect(store.draft().untickedMeetings).toEqual(['standup:2026-11-04']);
   });
 
   it('accounts for every free slot of the week: estimated, no evidence or cleared', () => {
@@ -772,6 +889,9 @@ describe('WizardStore step 5', () => {
   });
 
   describe('after a partial save', () => {
+    // Settings are kept in localStorage: one test's schedule mustn't reach the next.
+    beforeEach(() => localStorage.clear());
+
     type Create = Extract<WorklogChange, { kind: 'create' }>;
     const written = (change: WorklogChange, id: string): JiraWorklog => {
       const { issueKey, started, timeSpentSeconds } = change as Create;
@@ -829,28 +949,24 @@ describe('WizardStore step 5', () => {
     });
 
     it('writes only the unsaved meeting after a moved one saved', () => {
-      const event = (id: string, hour: number): CalendarEventInfo => ({
-        id,
-        subject: id,
-        start: new Date(2026, 10, 4, hour),
-        end: new Date(2026, 10, 4, hour + 1),
-      });
-      const answer = { attended: true, issueKey: 'OPS-12' };
+      const event = (id: string, hour: number) =>
+        scheduled(id, id, new Date(2026, 10, 4, hour), new Date(2026, 10, 4, hour + 1));
       saveDraft({
         ...freshDraft(KEY),
         step: 5,
-        meetings: { one: answer, two: answer },
         overrides: {
-          'meeting:one:0': {
+          'meeting:one:2026-11-04:0': {
             start: new Date(2026, 10, 4, 15).toISOString(),
             end: new Date(2026, 10, 4, 16).toISOString(),
           },
         },
       });
-      const { store, week, meetings } = setup();
-      meetings.set([event('one', 9), event('two', 11)]);
+      const { store, week } = setup();
+      schedule.set([event('one', 9), event('two', 11)]);
       store.open(WEEK);
-      const moved = store.changes().find((change) => change.id === 'meeting:one:0') as Create;
+      const moved = store
+        .changes()
+        .find((change) => change.id === 'meeting:one:2026-11-04:0') as Create;
       const other = store.changes().find((change) => change.id !== moved.id) as Create;
       expect(moved.started).toEqual(new Date(2026, 10, 4, 15));
       store.markSaved([moved]);
@@ -982,19 +1098,18 @@ describe('WizardStore step 5', () => {
       });
 
       it('keeps a move on its own meeting piece once an earlier piece is in evidence', () => {
-        const event: CalendarEventInfo = {
-          id: 'long',
-          subject: 'Workshop',
-          start: new Date(2026, 10, 3, 9),
-          end: new Date(2026, 10, 3, 15),
-        };
+        const event = scheduled(
+          'long',
+          'Workshop',
+          new Date(2026, 10, 3, 9),
+          new Date(2026, 10, 3, 15),
+        );
         const extra: JiraWorklog = {
           ...worklog,
           id: '10002',
           started: new Date(2026, 10, 3, 13),
           timeSpentSeconds: 1800,
         };
-        const answer = { attended: true, issueKey: 'OPS-12' };
         const moved = {
           start: new Date(2026, 10, 5, 14).toISOString(),
           end: new Date(2026, 10, 5, 15).toISOString(),
@@ -1002,11 +1117,10 @@ describe('WizardStore step 5', () => {
         saveDraft({
           ...freshDraft(KEY),
           step: 5,
-          meetings: { long: answer },
-          overrides: { 'meeting:long:1': moved },
+          overrides: { 'meeting:long:2026-11-03:1': moved },
         });
-        const { store, week, meetings: source } = setup();
-        source.set([event]);
+        const { store, week } = setup();
+        schedule.set([event]);
         week.set(evidenceWith([extra]));
         store.open(WEEK);
         const meetings = () =>

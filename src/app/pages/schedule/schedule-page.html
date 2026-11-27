@@ -1,0 +1,118 @@
+<header class="app-header">
+  <button type="button" class="btn btn-ghost" (click)="goToWeek()">
+    <app-icon name="left" />Week
+  </button>
+  <h1 class="page-title">Schedule</h1>
+</header>
+
+@if (rows().length === 0) {
+  <main class="page schedule-page">
+    <section class="card empty-state">
+      <svg class="icon" aria-hidden="true"><use href="#i-repeat"></use></svg>
+      <h2>No recurring meetings yet</h2>
+      <p class="muted">
+        Add your stand-ups, planning and 1:1s once, and they’re ready in every timesheet.
+      </p>
+      <button type="button" class="btn btn-primary btn-lg" (click)="add()">Add meeting</button>
+    </section>
+  </main>
+} @else {
+  <main class="page schedule-page">
+    <div class="schedule-head">
+      <div>
+        <h2>Recurring meetings</h2>
+        <p class="muted">
+          Ticked for you in step 2 of <strong>Do my timesheet</strong> in every week they happen.
+        </p>
+      </div>
+      <button type="button" class="btn btn-primary" (click)="add()">
+        <app-icon name="plus" />Add meeting
+      </button>
+    </div>
+    <section class="card schedule-list" aria-label="Recurring meetings">
+      @for (row of rows(); track row.id) {
+        <div class="schedule-row" [class.is-ended]="row.ended">
+          <span class="schedule-time">{{ row.time }}</span>
+          <div class="schedule-main">
+            <span class="row-title">{{ row.title }}</span
+            ><span class="row-meta"
+              ><span class="key">{{ row.issueKey }}</span
+              ><span
+                ><svg class="icon icon-sm" aria-hidden="true"><use href="#i-repeat"></use></svg>
+                {{ row.summary }}</span
+              ></span
+            >
+          </div>
+          <span class="schedule-next">
+            @if (row.ended) {
+              <span class="badge">{{ row.next }}</span>
+            } @else {
+              {{ row.next }}
+            }
+          </span>
+          <div class="schedule-actions">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [attr.aria-label]="'Edit ' + row.title"
+              (click)="edit(row.id)"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              class="icon-btn"
+              [attr.aria-label]="'Delete ' + row.title"
+              (click)="requestDelete(row.id)"
+            >
+              <app-icon name="trash" />
+            </button>
+          </div>
+        </div>
+      }
+    </section>
+    <p class="field-hint">One-off meetings are added in step 2, for that week only.</p>
+  </main>
+}
+
+<app-dialog
+  [open]="form() !== null"
+  [heading]="form()?.meeting ? 'Edit meeting' : 'Add meeting'"
+  size="sm"
+  (closed)="closeForm()"
+>
+  @if (form(); as open) {
+    <app-meeting-form
+      dialog-body
+      place="schedule"
+      [meeting]="open.meeting"
+      [today]="open.today"
+      [workDays]="settings().workDays"
+      [tickets]="tickets()"
+      (saved)="save($event)"
+      (deleteRequested)="requestDelete($event)"
+      (cancelled)="closeForm()"
+    />
+  }
+</app-dialog>
+
+<app-dialog
+  [open]="deleting() !== null"
+  [heading]="'Delete ' + (deleting()?.title ?? '') + '?'"
+  size="sm"
+  (closed)="deleting.set(null)"
+>
+  <div dialog-body class="dialog-body">
+    <div class="stack">
+      <p>
+        It won’t be added to any week again, including weeks you haven’t saved. Worklogs already in
+        Jira don’t change.
+      </p>
+      <p class="muted">To stop it from a date instead, set Ends on.</p>
+    </div>
+  </div>
+  <div dialog-footer class="dialog-footer">
+    <button type="button" class="btn" (click)="deleting.set(null)">Cancel</button>
+    <button type="button" class="btn btn-danger" (click)="confirmDelete()">Delete</button>
+  </div>
+</app-dialog>

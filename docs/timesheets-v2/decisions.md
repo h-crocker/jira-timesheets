@@ -119,7 +119,9 @@ ones. If a phase hits a situation none of these covers, the agent stops and repo
   - **From** and **To**: `type="time"`, `step="900"`, quarter hours only; To after From, so at
     least 15 minutes. Error: "To must be after From." Defaults for a new meeting: 09:00–09:30.
   - **Repeats**: Doesn't repeat, Every working day, Weekly, Every 2 weeks, Every 4 weeks, Monthly.
-    On the Schedule page there is no "Doesn't repeat". Default: Weekly (Doesn't repeat in step 2).
+    On the Schedule page, and when editing a recurring meeting anywhere, there is no "Doesn't
+    repeat": turning a series into a one-off would silently remove it (end it with Ends on or
+    Delete instead). Default: Weekly (Doesn't repeat in step 2).
   - **On** (Weekly, Every 2 weeks, Every 4 weeks): one or more weekdays, Mon to Sun, as a
     multiple-choice segmented control. Default: the weekday of Starts on. Error: "Choose at least
     one day."

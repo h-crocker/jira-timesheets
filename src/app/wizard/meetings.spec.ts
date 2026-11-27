@@ -1,11 +1,11 @@
-import type { CalendarEventInfo, UserSettings } from '../models/domain';
+import type { ScheduledMeeting, UserSettings } from '../models/domain';
+import { freshDraft } from './wizard-draft';
 import {
-  type MeetingRow,
+  type MeetingBlockInput,
   buildMeetingBlocks,
-  buildMeetingRows,
-  meetingStep,
+  buildMeetingDays,
+  meetingFormTickets,
   meetingTicketOptions,
-  roundToQuarter,
   ticketState,
 } from './meetings';
 
@@ -23,107 +23,166 @@ const hhmm = (d: Date) =>
 const times = (blocks: { start: Date; end: Date }[]) =>
   blocks.map((b) => `${hhmm(b.start)}–${hhmm(b.end)}`);
 
-function event(
+function row(
   id: string,
   start: Date,
   end: Date,
-  extra: Partial<CalendarEventInfo> = {},
-): CalendarEventInfo {
-  return { id, subject: `Meeting ${id}`, start, end, ...extra };
+  extra: Partial<MeetingBlockInput> = {},
+): MeetingBlockInput {
+  return { id, title: `Meeting ${id}`, issueKey: 'OPS-12', start, end, attended: true, ...extra };
 }
 
-function rows(events: CalendarEventInfo[], draft = {}) {
-  return buildMeetingRows(events, draft, SETTINGS, WEEK);
-}
-
-function row(id: string, start: Date, end: Date, extra: Partial<MeetingRow> = {}): MeetingRow {
+function scheduled(
+  id: string,
+  title: string,
+  start: string,
+  end: string,
+  repeat: ScheduledMeeting['repeat'],
+  extra: Partial<ScheduledMeeting> = {},
+): ScheduledMeeting {
   return {
     id,
-    subject: `Meeting ${id}`,
-    date: '2026-11-04',
-    day: 'Wed',
+    title,
+    issueKey: 'OPS-12',
     start,
     end,
-    time: `${hhmm(start)}–${hhmm(end)}`,
-    notes: [],
-    attended: true,
-    issueKey: 'OPS-12',
+    repeat,
+    startsOn: '2026-01-05',
+    endsOn: '',
     ...extra,
   };
 }
 
-describe('buildMeetingRows', () => {
-  it('ticks every meeting with no ticket until you answer', () => {
-    const result = rows([event('a', at(4, 9), at(4, 10)), event('b', at(4, 10), at(4, 11))]);
-    expect(result.days[0].rows.map((r) => [r.id, r.attended, r.issueKey])).toEqual([
-      ['a', true, ''],
-      ['b', true, ''],
-    ]);
-  });
+const standup = scheduled('standup', 'Daily stand-up', '09:30', '09:45', { kind: 'daily' });
+const planning = scheduled(
+  'planning',
+  'Sprint planning',
+  '14:00',
+  '15:00',
+  {
+    kind: 'weekly',
+    every: 2,
+    days: [3],
+  },
+  { startsOn: '2026-10-21' },
+);
+const learn = scheduled('learn', 'Lunch & learn', '12:45', '13:45', {
+  kind: 'monthly-nth',
+  nth: 1,
+  weekday: 3,
+});
+const review = scheduled(
+  'review',
+  'Design review: checkout',
+  '11:00',
+  '11:30',
+  { kind: 'none' },
+  {
+    startsOn: '2026-11-05',
+    issueKey: 'WEB-151',
+  },
+);
 
-  it("takes the draft's answers once set", () => {
-    const result = rows([event('a', at(4, 9), at(4, 10)), event('c', at(4, 11), at(4, 12))], {
-      a: { attended: false, issueKey: 'WEB-142' },
-      c: { attended: true, issueKey: '' },
-    });
-    const [a, c] = result.days[0].rows;
-    expect([a.attended, a.issueKey]).toEqual([false, 'WEB-142']);
-    expect([c.attended, c.issueKey]).toEqual([true, '']);
-  });
+function days(
+  draft = {},
+  taken: { start: Date; end: Date }[] = [],
+  meetings = [standup, planning, learn],
+) {
+  return buildMeetingDays(
+    meetings,
+    { ...freshDraft('2026-11-02'), oneOffMeetings: [review], ...draft },
+    SETTINGS,
+    WEEK,
+    taken,
+  );
+}
 
-  it('leaves out events outside the week', () => {
-    const result = rows([event('last', at(1, 9), at(1, 10)), event('next', at(9, 9), at(9, 10))]);
-    expect(result.days).toEqual([]);
-  });
-
-  it('groups by day in time order, with headings and counts', () => {
-    const result = rows([
-      event('late', at(5, 16), at(5, 16, 30)),
-      event('wed', at(4, 14), at(4, 15)),
-      event('early', at(5, 9, 30), at(5, 9, 45)),
-    ]);
-    expect(result.days.map((day) => [day.date, day.heading, day.count])).toEqual([
-      ['2026-11-04', 'Wednesday 4', '1 meeting'],
+describe('buildMeetingDays', () => {
+  it('groups the week by day in start order, with headings and counts', () => {
+    const result = days();
+    expect(result.map((day) => [day.date, day.heading, day.count])).toEqual([
+      ['2026-11-02', 'Monday 2', '1 meeting'],
+      ['2026-11-03', 'Tuesday 3', '1 meeting'],
+      ['2026-11-04', 'Wednesday 4', '3 meetings'],
       ['2026-11-05', 'Thursday 5', '2 meetings'],
+      ['2026-11-06', 'Friday 6', '1 meeting'],
     ]);
-    expect(result.days[1].rows.map((r) => r.id)).toEqual(['early', 'late']);
+    expect(result[2].rows.map((r) => [r.title, r.time, r.summary])).toEqual([
+      ['Daily stand-up', '09:30–09:45', 'Every working day'],
+      ['Lunch & learn', '12:45–13:45', '1st Wednesday monthly'],
+      ['Sprint planning', '14:00–15:00', 'Every 2 weeks'],
+    ]);
+    expect(result[3].rows[1]).toMatchObject({
+      occurrenceId: 'review:2026-11-05',
+      meetingId: 'review',
+      recurring: false,
+      issueKey: 'WEB-151',
+      summary: 'This week only',
+      label: 'Went to Design review: checkout, Thu 11:00–11:30',
+    });
   });
 
-  it('rounds both ends to the nearest quarter hour, an exact half up', () => {
-    const cases: [Date, string][] = [
-      [at(4, 10, 5), '10:00'],
-      [at(4, 10, 7, 30), '10:15'],
-      [at(4, 10, 8), '10:15'],
-      [at(4, 10, 37), '10:30'],
-      [at(4, 10, 38), '10:45'],
-    ];
-    for (const [time, expected] of cases) expect(hhmm(roundToQuarter(time))).toBe(expected);
-
-    const result = rows([event('a', at(4, 10, 8), at(4, 10, 37))]);
-    expect(result.days[0].rows[0].time).toBe('10:15–10:30');
-  });
-
-  it('makes a meeting at least 15 minutes', () => {
-    const result = rows([event('a', at(4, 10), at(4, 10, 5))]);
-    expect(times(result.days[0].rows)).toEqual(['10:00–10:15']);
+  it('ticks every occurrence unless unticked this week', () => {
+    const result = days({ untickedMeetings: ['learn:2026-11-04', 'standup:2026-11-09'] });
+    const wednesday = result[2].rows.map((r) => [r.occurrenceId, r.attended]);
+    expect(wednesday).toEqual([
+      ['standup:2026-11-04', true],
+      ['learn:2026-11-04', false],
+      ['planning:2026-11-04', true],
+    ]);
   });
 
   it('notes meetings during lunch and outside working hours', () => {
-    const result = rows([
-      event('lunch', at(4, 12, 45), at(4, 13, 45)),
-      event('late', at(4, 17, 30), at(4, 18, 30)),
-      event('saturday', at(7, 10), at(7, 11)),
-      event('normal', at(4, 9), at(4, 10)),
-    ]);
+    const late = scheduled('late', 'Late call', '17:30', '18:30', {
+      kind: 'weekly',
+      every: 1,
+      days: [3, 6],
+    });
+    const result = days({}, [], [learn, late]);
     const notes = Object.fromEntries(
-      result.days.flatMap((day) => day.rows).map((r) => [r.id, r.notes]),
+      result.flatMap((day) => day.rows).map((r) => [r.occurrenceId, r.notes]),
     );
     expect(notes).toEqual({
-      normal: [],
-      lunch: ['during lunch'],
-      late: ['outside your working hours'],
-      saturday: ['outside your working hours'],
+      'learn:2026-11-04': ['during lunch'],
+      'late:2026-11-04': ['outside your working hours'],
+      'late:2026-11-07': ['outside your working hours'],
+      'review:2026-11-05': [],
     });
+  });
+
+  it('shows an occurrence fully under an existing worklog as already logged', () => {
+    const result = days({}, [{ start: at(3, 9), end: at(3, 10) }]);
+    expect(result[1].rows[0]).toMatchObject({
+      occurrenceId: 'standup:2026-11-03',
+      attended: true,
+      alreadyLogged: true,
+    });
+    expect(result[0].rows[0].alreadyLogged).toBe(false);
+  });
+
+  it('shows the time a meeting was moved to this week', () => {
+    const result = days({
+      overrides: {
+        'meeting:planning:2026-11-04:0': {
+          start: at(4, 15).toISOString(),
+          end: at(4, 16).toISOString(),
+        },
+      },
+    });
+    expect(result[2].rows[2]).toMatchObject({
+      occurrenceId: 'planning:2026-11-04',
+      time: '15:00–16:00',
+      notes: ['moved this week'],
+      label: 'Went to Sprint planning, Wed 15:00–16:00',
+    });
+  });
+
+  it('puts the longer of two meetings that start together first, then by title', () => {
+    const a = scheduled('a', 'Beta', '10:00', '10:30', { kind: 'daily' });
+    const b = scheduled('b', 'Alpha', '10:00', '10:30', { kind: 'daily' });
+    const c = scheduled('c', 'Zulu', '10:00', '11:00', { kind: 'daily' });
+    const monday = days({ oneOffMeetings: [] }, [], [a, b, c])[0];
+    expect(monday.rows.map((r) => r.title)).toEqual(['Zulu', 'Alpha', 'Beta']);
   });
 });
 
@@ -136,7 +195,7 @@ describe('buildMeetingBlocks', () => {
     expect(result.blocks).toEqual([
       {
         id: 'meeting:a:0',
-        eventId: 'a',
+        occurrenceId: 'a',
         issueKey: 'OPS-12',
         comment: 'Meeting a',
         start: at(4, 9),
@@ -176,10 +235,28 @@ describe('buildMeetingBlocks', () => {
       [row('later', at(4, 10), at(4, 11)), row('earlier', at(4, 9, 30), at(4, 10, 30))],
       [],
     );
-    expect(result.blocks.map((b) => [b.eventId, `${hhmm(b.start)}–${hhmm(b.end)}`])).toEqual([
+    expect(result.blocks.map((b) => [b.occurrenceId, `${hhmm(b.start)}–${hhmm(b.end)}`])).toEqual([
       ['earlier', '09:30–10:30'],
       ['later', '10:30–11:00'],
     ]);
+  });
+
+  it('gives the time to the longer of two meetings that start together, then the title', () => {
+    const result = buildMeetingBlocks(
+      [row('short', at(4, 10), at(4, 10, 30)), row('long', at(4, 10), at(4, 11))],
+      [],
+    );
+    expect(result.blocks.map((b) => b.occurrenceId)).toEqual(['long']);
+    expect([...result.alreadyLogged]).toEqual(['short']);
+
+    const tie = buildMeetingBlocks(
+      [
+        row('b', at(4, 10), at(4, 11), { title: 'Retro' }),
+        row('a', at(4, 10), at(4, 11), { title: 'Planning' }),
+      ],
+      [],
+    );
+    expect(tie.blocks.map((b) => b.comment)).toEqual(['Planning']);
   });
 
   it('marks a meeting with nothing left as already logged', () => {
@@ -189,6 +266,27 @@ describe('buildMeetingBlocks', () => {
     );
     expect(result.blocks).toEqual([]);
     expect([...result.alreadyLogged]).toEqual(['a']);
+  });
+});
+
+describe('meetingFormTickets', () => {
+  it("offers your meetings' tickets, the general ticket and the week's worklogs, once each", () => {
+    expect(
+      meetingFormTickets(
+        [standup, { ...review, issueKey: 'TRAIN-3' }, planning],
+        'GEN-1',
+        ['WEB-142', 'OPS-12'],
+        new Map([
+          ['OPS-12', 'Team ceremonies'],
+          ['WEB-142', null],
+        ]),
+      ),
+    ).toEqual([
+      { key: 'OPS-12', summary: 'Team ceremonies' },
+      { key: 'TRAIN-3', summary: '' },
+      { key: 'GEN-1', summary: '' },
+      { key: 'WEB-142', summary: '' },
+    ]);
   });
 });
 
@@ -209,63 +307,6 @@ describe('ticketState', () => {
   it("takes any key-shaped value when Jira can't be asked", () => {
     expect(ticketState('API-87', known, false)).toBe('valid');
     expect(ticketState('nope', known, false)).toBe('unknown');
-  });
-});
-
-describe('meetingStep', () => {
-  const known = new Map<string, string | null>([
-    ['OPS-12', 'Team ceremonies'],
-    ['NOPE-1', null],
-  ]);
-
-  it('gives errors to ticked meetings without a valid ticket and counts them', () => {
-    const result = rows([
-      event('ok', at(4, 9), at(4, 10)),
-      event('empty', at(4, 10), at(4, 11)),
-      event('unknown', at(4, 11), at(4, 12)),
-      event('checking', at(4, 14), at(4, 15)),
-      event('off', at(4, 15), at(4, 16)),
-    ]);
-    const draft = (id: string, issueKey: string) => ({
-      ...result.days[0].rows.find((r) => r.id === id)!,
-      issueKey,
-    });
-    const withKeys = {
-      ...result,
-      days: [
-        {
-          ...result.days[0],
-          rows: [
-            draft('ok', 'OPS-12'),
-            draft('empty', ''),
-            draft('unknown', 'NOPE-1'),
-            draft('checking', 'API-87'),
-            { ...draft('off', ''), attended: false },
-          ],
-        },
-      ],
-    };
-    const step = meetingStep(withKeys, new Set(), (key) => ticketState(key, known, true));
-    expect(step.days[0].rows.map((r) => [r.id, r.ticked, r.error])).toEqual([
-      ['ok', true, null],
-      ['empty', true, 'Choose a ticket, or untick the meeting.'],
-      ['unknown', true, 'No such ticket in Jira'],
-      ['checking', true, null],
-      ['off', false, null],
-    ]);
-    expect(step.missing).toBe(3);
-  });
-
-  it('unticks and disables meetings already logged, and needs no ticket for them', () => {
-    const result = rows([event('a', at(4, 9), at(4, 10))]);
-    const step = meetingStep(result, new Set(['a']), () => 'empty');
-    expect(step.days[0].rows[0]).toMatchObject({
-      ticked: false,
-      alreadyLogged: true,
-      meta: 'Already logged',
-      error: null,
-    });
-    expect(step.missing).toBe(0);
   });
 });
 

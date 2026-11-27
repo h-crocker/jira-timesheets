@@ -1,17 +1,7 @@
-import {
-  DestroyRef,
-  Injectable,
-  InjectionToken,
-  type Signal,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { CalendarItem } from '../components/week-calendar/calendar-types';
 import type { CalendarItemChange } from '../components/week-calendar/week-calendar';
-import type { CalendarEventInfo } from '../models/domain';
+import type { ScheduledMeeting } from '../models/domain';
 import {
   EVIDENCE_SOURCES,
   EvidenceService,
@@ -27,14 +17,15 @@ import type { WorklogChange } from '../services/save-queue';
 import { existingWorklogItems, takenTime } from './existing-worklogs';
 import { buildLeaveBlocks } from './leave';
 import {
-  type MeetingAnswer,
+  MEETING_ITEM,
   type TicketState,
   buildMeetingBlocks,
-  buildMeetingRows,
+  buildMeetingDays,
   looksLikeIssueKey,
-  meetingStep,
+  meetingFormTickets,
   meetingTicketOptions,
   ticketState,
+  weekMeetings,
 } from './meetings';
 import {
   type TakenBlock,
@@ -86,7 +77,6 @@ export const TICKET_CHECK_DELAY_MS = 400;
 
 const WORKLOG_ITEM = 'wl:';
 const LEAVE_ITEM = 'leave:';
-const MEETING_ITEM = 'meeting:';
 const OTHER_ITEM = 'other:';
 /** A saved item Jira's search hasn't returned yet: shown, but no longer the wizard's to change. */
 const SAVED_ITEM = 'saved:';
@@ -121,15 +111,6 @@ const NOTHING_LOADED: WeekEvidence = {
 };
 
 /**
- * Where step 2's meetings for a week come from. Nothing supplies them yet, so step 2 is empty:
- * a schedule of your meetings will.
- */
-export const MEETING_SOURCE = new InjectionToken<(weekStart: Date) => Signal<CalendarEventInfo[]>>(
-  'MEETING_SOURCE',
-  { providedIn: 'root', factory: () => () => computed(() => []) },
-);
-
-/**
  * The wizard's state for one week: the draft (saved as you go), what has been loaded, and the
  * preview's layers in the order of D13, each from a pure function in `src/app/wizard/`.
  */
@@ -138,13 +119,11 @@ export class WizardStore {
   private readonly evidenceService = inject(EvidenceService);
   private readonly settingsService = inject(SettingsService);
   private readonly jira = inject(JiraIntegrationService);
-  private readonly meetingSource = inject(MEETING_SOURCE);
 
   readonly settings = this.settingsService.settings;
 
   private readonly week = signal<Date | null>(null);
   private readonly evidenceSource = signal<(() => WeekEvidence) | null>(null);
-  private readonly meetingsOfWeek = signal<(() => CalendarEventInfo[]) | null>(null);
 
   readonly draft = signal<WizardDraft>(freshDraft(''));
   /** Whether the draft as it is now is in localStorage. */
@@ -235,7 +214,7 @@ export class WizardStore {
 
   /**
    * Existing worklogs as far as layout goes. What this wizard saved stays in its own layer, so ids
-   * (`leave:<date>:<n>`, `meeting:<row>:<n>`), and the unticks and overrides that use them, hold
+   * (`leave:<date>:<n>`, `meeting:<occurrence>:<n>`), and the unticks and overrides that use them, hold
    * whether or not Jira has returned it yet.
    */
   private readonly layoutExisting = computed(() => {
@@ -269,25 +248,30 @@ export class WizardStore {
     return applyOverrides(items, draft.overrides);
   });
 
-  /** Step 2's meetings, with your answers or their defaults. */
-  readonly meetingRows = computed(() =>
-    buildMeetingRows(
-      this.meetingsOfWeek()?.() ?? [],
-      this.draft().meetings,
-      this.settings(),
-      this.weekStart(),
-    ),
+  /** The week's meetings from your schedule and the draft's one-offs (D31). */
+  private readonly weekMeetings = computed(() =>
+    weekMeetings(this.settings().meetings, this.draft(), this.settings(), this.weekStart()),
   );
 
-  private readonly allMeetingRows = computed(() =>
-    this.meetingRows().days.flatMap((day) => day.rows),
-  );
+  /** What meetings go around: existing worklogs and leave (D13, D16). */
+  private readonly beforeMeetings = computed(() => [
+    ...takenTime(this.layoutExisting()),
+    ...takenTime(this.leaveItems()),
+  ]);
 
   /** 3. Attended meetings, in the time existing worklogs and leave leave free. */
   readonly meetingBlocks = computed(() =>
-    buildMeetingBlocks(
-      this.meetingRows().days.flatMap((day) => day.rows),
-      [...takenTime(this.layoutExisting()), ...takenTime(this.leaveItems())],
+    buildMeetingBlocks(this.weekMeetings(), this.beforeMeetings()),
+  );
+
+  /** Step 2's rows, by day. */
+  readonly meetingDays = computed(() =>
+    buildMeetingDays(
+      this.settings().meetings,
+      this.draft(),
+      this.settings(),
+      this.weekStart(),
+      this.beforeMeetings(),
     ),
   );
 
@@ -445,12 +429,39 @@ export class WizardStore {
     return (key: string): TicketState => ticketState(key, known, canCheck);
   });
 
-  /** Step 2 as shown, with ticket errors and how many meetings still need a ticket. */
-  readonly meetingStep = computed(() =>
-    meetingStep(this.meetingRows(), this.meetingBlocks().alreadyLogged, this.ticketStateOf()),
+  /** Ticked meetings: attended, and not already logged. */
+  private readonly tickedMeetings = computed(() => {
+    const logged = this.meetingBlocks().alreadyLogged;
+    return this.weekMeetings().filter((meeting) => meeting.attended && !logged.has(meeting.id));
+  });
+
+  /** Step 2's ticket errors, by key: ticked meetings on a ticket Jira doesn't know (D31). */
+  readonly meetingTicketErrors = computed<Record<string, string>>(() => {
+    const stateOf = this.ticketStateOf();
+    return Object.fromEntries(
+      this.tickedMeetings()
+        .filter((meeting) => stateOf(meeting.issueKey) === 'unknown')
+        .map((meeting) => [meeting.issueKey, 'No such ticket in Jira']),
+    );
+  });
+
+  /** How many ticked meetings are on a ticket Jira doesn't know: Next waits for them. */
+  readonly meetingsMissingTicket = computed(() => {
+    const errors = this.meetingTicketErrors();
+    return this.tickedMeetings().filter((meeting) => errors[meeting.issueKey] !== undefined).length;
+  });
+
+  /** The tickets the meeting form offers (21.5). */
+  readonly meetingFormTickets = computed(() =>
+    meetingFormTickets(
+      this.settings().meetings,
+      this.settings().generalIssueKey,
+      (this.evidence().worklogs ?? []).map((worklog) => worklog.issueKey),
+      this.knownTickets(),
+    ),
   );
 
-  /** Tickets offered for meetings. */
+  /** Tickets offered for general work, from the week's evidence and worklogs. */
   readonly meetingTicketOptions = computed(() => {
     const evidence = this.evidence();
     return meetingTicketOptions(
@@ -473,13 +484,9 @@ export class WizardStore {
   private readonly ticketsToCheck = computed(() => {
     if (!this.canCheckTickets()) return [];
     const known = this.knownTickets();
-    const logged = this.meetingBlocks().alreadyLogged;
-    const keys = [
-      ...this.meetingRows()
-        .days.flatMap((day) => day.rows)
-        .filter((row) => row.attended && !logged.has(row.id))
-        .map((row) => row.issueKey),
-    ].filter((key) => looksLikeIssueKey(key) && !known.has(key));
+    const keys = this.tickedMeetings()
+      .map((meeting) => meeting.issueKey)
+      .filter((key) => looksLikeIssueKey(key) && !known.has(key));
     // Step 4 shows each ticket's summary, and checks the tickets you link pull requests to.
     const ticketWork =
       this.step() === 4
@@ -618,7 +625,6 @@ export class WizardStore {
     const stored = storedDraft(key);
     this.week.set(weekStart);
     this.evidenceSource.set(this.evidenceService.week(weekStart));
-    this.meetingsOfWeek.set(this.meetingSource(weekStart));
     this.draft.set(stored ?? freshDraft(key));
     this.saved.set(stored !== null);
   }
@@ -659,16 +665,66 @@ export class WizardStore {
     this.change((draft) => ({ ...draft, leaveComment }));
   }
 
-  /** Your answer for one meeting; the rest of it stays as shown. */
-  setMeeting(eventId: string, change: Partial<MeetingAnswer>): void {
-    const row = this.allMeetingRows().find((r) => r.id === eventId);
-    if (row === undefined) return;
-    const answer: MeetingAnswer = {
-      attended: row.attended,
-      issueKey: row.issueKey,
-      ...change,
-    };
-    this.change((draft) => ({ ...draft, meetings: { ...draft.meetings, [eventId]: answer } }));
+  /** Ticks or unticks one occurrence: this week only (D31). */
+  setAttended(occurrenceId: string, attended: boolean): void {
+    this.change((draft) => {
+      const others = draft.untickedMeetings.filter((id) => id !== occurrenceId);
+      return { ...draft, untickedMeetings: attended ? others : [...others, occurrenceId] };
+    });
+  }
+
+  /** A recurring meeting from settings, or one of the week's one-offs. */
+  meetingById(id: string): ScheduledMeeting | null {
+    return (
+      this.settings().meetings.find((m) => m.id === id) ??
+      this.draft().oneOffMeetings.find((m) => m.id === id) ??
+      null
+    );
+  }
+
+  /**
+   * Saves a meeting from the form (D28, D31): a recurring one in settings at once, a one-off in
+   * the draft. Either way the week is rebuilt from it: its unticks stay, its moves and resizes
+   * this week go. A one-off made recurring moves into settings; a recurring meeting is never made
+   * a one-off, as that would silently remove it from your schedule (D29: the form doesn't offer
+   * it, so such a save is ignored).
+   */
+  saveMeeting(meeting: ScheduledMeeting): void {
+    const oneOff = meeting.repeat.kind === 'none';
+    if (oneOff) {
+      if (this.settings().meetings.some((m) => m.id === meeting.id)) return;
+    } else {
+      this.settingsService.saveMeeting(meeting);
+    }
+    const prefix = `${MEETING_ITEM}${meeting.id}:`;
+    this.change((draft) => {
+      const others = draft.oneOffMeetings.filter((m) => m.id !== meeting.id);
+      const exists = others.length !== draft.oneOffMeetings.length;
+      return {
+        ...draft,
+        oneOffMeetings: !oneOff
+          ? others
+          : exists
+            ? draft.oneOffMeetings.map((m) => (m.id === meeting.id ? meeting : m))
+            : [...draft.oneOffMeetings, meeting],
+        overrides: Object.fromEntries(
+          Object.entries(draft.overrides).filter(([id]) => !id.startsWith(prefix)),
+        ),
+      };
+    });
+  }
+
+  /** Removes one of the week's one-off meetings, at once (no confirmation, 21.4). */
+  removeOneOff(id: string): void {
+    this.change((draft) => ({
+      ...draft,
+      oneOffMeetings: draft.oneOffMeetings.filter((m) => m.id !== id),
+    }));
+  }
+
+  /** Deletes a recurring meeting from your schedule, for every week (D32). */
+  deleteRecurring(id: string): void {
+    this.settingsService.deleteMeeting(id);
   }
 
   /**
@@ -732,7 +788,7 @@ export class WizardStore {
   deleteItem(id: string): void {
     if (!this.canEdit(id)) return;
     const owner = id.slice(id.indexOf(':') + 1, id.lastIndexOf(':'));
-    if (id.startsWith(MEETING_ITEM)) this.setMeeting(owner, { attended: false });
+    if (id.startsWith(MEETING_ITEM)) this.setAttended(owner, false);
     else if (id.startsWith(OTHER_ITEM)) this.removeOtherWork(id.slice(OTHER_ITEM.length));
     else if (id.startsWith(ESTIMATE_ITEM) || id.startsWith(PINNED_ITEM)) this.clearItem(id);
     else if (id.startsWith(WORKLOG_ITEM)) {

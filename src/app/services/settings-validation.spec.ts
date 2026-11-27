@@ -12,6 +12,7 @@ function settings(overrides: Partial<UserSettings> = {}): UserSettings {
     generalIssueKey: '',
     testerFieldName: 'Tester',
     theme: 'system',
+    meetings: [],
     ...overrides,
   };
 }

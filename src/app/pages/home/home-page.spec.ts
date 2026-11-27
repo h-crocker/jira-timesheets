@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -18,6 +19,9 @@ if (typeof HTMLDialogElement.prototype.close !== 'function') {
     this.open = false;
   };
 }
+
+@Component({ template: '' })
+class Elsewhere {}
 
 const CREDENTIALS: JiraCredentials = {
   host: 'https://example.atlassian.net',
@@ -82,7 +86,10 @@ describe('HomePage', () => {
     jira = new StubJira();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: '', component: HomePage }]),
+        provideRouter([
+          { path: '', component: HomePage },
+          { path: 'schedule', component: Elsewhere },
+        ]),
         { provide: JiraIntegrationService, useValue: jira },
       ],
     });
@@ -127,6 +134,17 @@ describe('HomePage', () => {
     expect(items(harness)[0].getAttribute('aria-label')).toContain(
       'WEB-142 Checkout address validation',
     );
+  });
+
+  it('opens the Schedule page for the week on show', async () => {
+    const harness = await open('/?week=2026-11-02');
+    const button = page(harness).querySelector<HTMLButtonElement>(
+      '.header-actions [aria-label="Schedule"]',
+    )!;
+    expect(button.querySelector('.header-label')?.textContent).toBe('Schedule');
+    button.click();
+    await settle(harness);
+    expect(TestBed.inject(Router).url).toBe('/schedule?week=2026-11-02');
   });
 
   it('shows the week label day first, with the year', async () => {

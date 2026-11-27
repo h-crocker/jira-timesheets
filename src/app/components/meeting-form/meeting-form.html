@@ -1,0 +1,213 @@
+<div class="dialog-body">
+  <form class="meeting-form" [id]="id" novalidate (submit)="submit($event)">
+    @if (seriesNote()) {
+      <p class="field-hint">
+        Changes apply to every week. To skip it this week, untick it instead.
+      </p>
+    }
+    <div class="field">
+      <label [for]="id + '-title'">Title</label
+      ><input
+        #title
+        class="input"
+        [id]="id + '-title'"
+        autofocus
+        [attr.maxlength]="maxTitle"
+        [class.is-invalid]="shown().title !== undefined"
+        [attr.aria-describedby]="shown().title !== undefined ? id + '-title-error' : null"
+        [value]="state().title"
+        (input)="onText('title', $event)"
+        (blur)="touch('title')"
+        (keydown.enter)="submit($event)"
+      />
+      @if (shown().title; as message) {
+        <span class="field-error" [id]="id + '-title-error'">{{ message }}</span>
+      }
+    </div>
+    <div class="field" (focusout)="touch('issueKey')" (keydown.enter)="submit($event)">
+      <app-ticket-input
+        label="Ticket"
+        [value]="state().issueKey"
+        [options]="tickets()"
+        [error]="shown().issueKey ?? null"
+        (valueChange)="patch({ issueKey: $event })"
+      />
+      @if (ticketSummary() !== '' && shown().issueKey === undefined) {
+        <span class="field-hint">{{ ticketSummary() }}</span>
+      }
+    </div>
+    <div class="field-grid">
+      <div class="field">
+        <label [for]="id + '-from'">From</label
+        ><input
+          class="input"
+          [id]="id + '-from'"
+          type="time"
+          step="900"
+          [class.is-invalid]="shown().end !== undefined"
+          [value]="state().start"
+          (change)="onTime('start', $event)"
+          (blur)="onTimeBlur('start', $event)"
+        />
+      </div>
+      <div class="field">
+        <label [for]="id + '-to'">To</label
+        ><input
+          class="input"
+          [id]="id + '-to'"
+          type="time"
+          step="900"
+          [class.is-invalid]="shown().end !== undefined"
+          [attr.aria-describedby]="shown().end !== undefined ? id + '-end-error' : null"
+          [value]="state().end"
+          (change)="onTime('end', $event)"
+          (blur)="onTimeBlur('end', $event)"
+        />
+        @if (shown().end; as message) {
+          <span class="field-error" [id]="id + '-end-error'">{{ message }}</span>
+        }
+      </div>
+    </div>
+    <div class="field">
+      <label [for]="id + '-repeat'">Repeats</label>
+      <select class="select" [id]="id + '-repeat'" (change)="onRepeat($event)">
+        @for (repeat of repeats(); track repeat.value) {
+          <option [value]="repeat.value" [selected]="repeat.value === state().choice">
+            {{ repeat.label }}
+          </option>
+        }
+      </select>
+    </div>
+    @if (weekly()) {
+      <div class="field">
+        <span class="field-label" aria-hidden="true">On</span>
+        <app-segmented
+          label="On"
+          [options]="dayOptions"
+          [value]="dayValues()"
+          [multiple]="true"
+          [compact]="true"
+          (valueChange)="onDays($event)"
+        />
+        @if (shown().days; as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </div>
+    }
+    @if (state().choice === 'monthly') {
+      <fieldset class="field monthly-choice">
+        <legend class="field-label">On</legend>
+        <label class="check"
+          ><input
+            type="radio"
+            [name]="id + '-monthly'"
+            value="nth"
+            [checked]="state().monthly === 'nth'"
+            (change)="onMonthly('nth')"
+          />On the
+          <select
+            class="select input-sm"
+            aria-label="Which one in the month"
+            (change)="onNth($event)"
+          >
+            @for (option of nthOptions; track option.value) {
+              <option [value]="option.value" [selected]="option.value === '' + state().nth">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+          <select class="select input-sm" aria-label="Weekday" (change)="onWeekday($event)">
+            @for (name of weekdays; track name; let i = $index) {
+              <option [value]="i + 1" [selected]="i + 1 === state().weekday">{{ name }}</option>
+            }
+          </select></label
+        >
+        <label class="check"
+          ><input
+            type="radio"
+            [name]="id + '-monthly'"
+            value="date"
+            [checked]="state().monthly === 'date'"
+            (change)="onMonthly('date')"
+          />On day
+          <select class="select input-sm" aria-label="Day of the month" (change)="onDay($event)">
+            @for (day of monthDays; track day) {
+              <option [value]="day" [selected]="day === state().day">{{ day }}</option>
+            }
+          </select></label
+        >
+        <span class="field-hint"
+          >In shorter months it’s on the last day. On a day you don’t work, it moves to your next
+          working day.</span
+        >
+      </fieldset>
+    }
+    <div class="field-grid">
+      <div class="field">
+        <label [for]="id + '-starts'">{{ once() ? 'Date' : 'Starts on' }}</label
+        ><input
+          class="input"
+          [id]="id + '-starts'"
+          type="date"
+          [attr.min]="dateMin()"
+          [attr.max]="dateMax()"
+          [class.is-invalid]="shown().startsOn !== undefined"
+          [attr.aria-describedby]="shown().startsOn !== undefined ? id + '-starts-error' : null"
+          [value]="state().startsOn"
+          (change)="onStartsOn($event)"
+          (blur)="touch('startsOn')"
+        />
+        @if (shown().startsOn; as message) {
+          <span class="field-error" [id]="id + '-starts-error'">{{ message }}</span>
+        }
+      </div>
+      @if (!once()) {
+        <div class="field">
+          <label [for]="id + '-ends'">Ends on</label
+          ><input
+            class="input"
+            [id]="id + '-ends'"
+            type="date"
+            [class.is-invalid]="shown().endsOn !== undefined"
+            [attr.aria-describedby]="
+              id + (shown().endsOn !== undefined ? '-ends-error' : '-ends-hint')
+            "
+            [value]="state().endsOn"
+            (change)="onEndsOn($event)"
+            (blur)="touch('endsOn')"
+          />
+          @if (shown().endsOn; as message) {
+            <span class="field-error" [id]="id + '-ends-error'">{{ message }}</span>
+          } @else {
+            <span class="field-hint" [id]="id + '-ends-hint'">Leave empty to keep it going.</span>
+          }
+        </div>
+      }
+    </div>
+    <div class="form-summary" aria-live="polite">
+      <svg class="icon" aria-hidden="true"><use href="#i-repeat"></use></svg
+      ><span>{{ summary() }}</span>
+    </div>
+  </form>
+</div>
+<div class="dialog-footer">
+  @if (editing()) {
+    <button
+      type="button"
+      class="btn btn-ghost btn-danger dialog-footer-start"
+      (click)="requestDelete()"
+    >
+      Delete
+    </button>
+  }
+  <button type="button" class="btn" (click)="cancelled.emit()">Cancel</button>
+  <button
+    type="submit"
+    class="btn btn-primary"
+    [attr.form]="id"
+    [disabled]="!valid()"
+    [attr.title]="blockedReason()"
+  >
+    {{ editing() ? 'Save' : 'Add meeting' }}
+  </button>
+</div>

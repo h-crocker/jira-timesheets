@@ -9,6 +9,9 @@
     (weekChange)="onWeekChange($event)"
   />
   <div class="header-actions">
+    <button type="button" class="btn btn-ghost" aria-label="Schedule" (click)="openSchedule()">
+      <app-icon name="repeat" /><span class="header-label">Schedule</span>
+    </button>
     <button
       type="button"
       class="btn btn-ghost"

@@ -146,6 +146,26 @@ describe('App (shell)', () => {
   });
 
   describe('onSave', () => {
+    it('keeps meetings saved while the dialog was open', async () => {
+      const { settings, app } = await create((s) => s.setCredentials(JIRA));
+      settings.settingsOpen.set(true);
+      const opened = draft(settings);
+      const standup = {
+        id: 'standup',
+        title: 'Daily stand-up',
+        issueKey: 'OPS-12',
+        start: '09:30',
+        end: '09:45',
+        repeat: { kind: 'daily' as const },
+        startsOn: '2026-01-05',
+        endsOn: '',
+      };
+      settings.saveMeeting(standup);
+      app.onSave({ ...opened, settings: { ...opened.settings, startTime: '08:30' } });
+      expect(settings.settings().meetings).toEqual([standup]);
+      expect(settings.settings().startTime).toBe('08:30');
+    });
+
     it('saves the settings and closes', async () => {
       const { settings, app } = await create((s) => s.setCredentials(JIRA));
       settings.settingsOpen.set(true);

@@ -101,6 +101,7 @@ const SETTINGS: UserSettings = {
   generalIssueKey: 'GEN-1',
   testerFieldName: 'Tester',
   theme: 'system',
+  meetings: [],
 };
 
 @Component({

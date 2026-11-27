@@ -74,13 +74,69 @@ test.describe('Every screen', () => {
       page.getByRole('heading', { name: 'Which meetings did you go to?' }),
     ).toBeVisible();
 
-    // No meetings yet (nothing supplies them), so there is nothing to answer.
-    await expect(page.locator('app-meetings-step .row')).toHaveCount(0);
+    // Add a meeting with the form: it opens on Title, and Enter saves.
+    await tabTo(page, 'app-meetings-step .meeting-foot .btn');
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Add meeting' });
+    await expect(dialog.getByLabel('Title')).toBeFocused();
+    await page.keyboard.type('Code review');
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByLabel('Ticket')).toBeFocused();
+    await page.keyboard.type('OPS-12');
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: /^Went to Code review, / })).toBeChecked();
+
+    // Untick a meeting with Space.
+    await tabTo(page, 'app-meetings-step .meeting-item input');
+    await page.keyboard.press('Space');
+    await expect(page.locator('app-meetings-step .meeting-item.is-off')).toHaveCount(1);
 
     const next = page.getByRole('button', { name: 'Next: General work' });
     await expect(next).toBeEnabled();
     await tabTo(page, '.wizard-nav .btn-primary');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'What else did you do?' })).toBeVisible();
+  });
+
+  test('the meeting form in step 2', async ({ page }) => {
+    await connect(page, mocks.ports());
+    await openSeedWizard(page);
+    await page.getByRole('button', { name: 'Next: Meetings' }).click();
+    await page.getByRole('button', { name: 'Edit Sprint planning' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit meeting' });
+    await expect(dialog.getByLabel('Title')).toHaveValue('Sprint planning');
+    await checkScreen(page);
+    await dialog.getByLabel('Repeats').selectOption('monthly');
+    await expect(dialog.locator('.monthly-choice')).toBeVisible();
+    await checkScreen(page);
+  });
+
+  test('the Schedule page, its meeting form and the delete confirmation', async ({ page }) => {
+    await connect(page, mocks.ports());
+    await page.goto(`/schedule?week=${SEED_WEEK}`);
+    await expect(page.locator('.schedule-row')).toHaveCount(3);
+    await checkScreen(page);
+
+    await page.getByRole('button', { name: 'Add meeting' }).click();
+    const form = page.getByRole('dialog', { name: 'Add meeting' });
+    await expect(form.getByLabel('Title')).toBeFocused();
+    await checkScreen(page);
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Delete Daily stand-up' }).click();
+    await expect(page.getByRole('dialog', { name: 'Delete Daily stand-up?' })).toBeVisible();
+    await checkScreen(page);
+  });
+
+  test('the Schedule page with no meetings', async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('jira-timesheets:settings', JSON.stringify({ meetings: [] })),
+    );
+    await connect(page, mocks.ports());
+    await page.goto('/schedule');
+    await expect(page.locator('.empty-state h2')).toHaveText('No recurring meetings yet');
+    await checkScreen(page);
   });
 });

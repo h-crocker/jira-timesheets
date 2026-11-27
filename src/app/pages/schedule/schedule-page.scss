@@ -1,0 +1,144 @@
+:host {
+  display: block;
+}
+
+/* ---------- App header (mockup "App shell") ---------- */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--header-height);
+  padding: var(--space-2) var(--space-6);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.page {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+}
+
+.empty-state .icon {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+
+.empty-state h2 {
+  font-size: var(--text-xl);
+  margin: 0;
+}
+
+/* ---------- Schedule page (mockup "Schedule") ---------- */
+.page-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.schedule-page {
+  width: 100%;
+  max-width: 880px;
+}
+
+.schedule-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.schedule-head h2 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.schedule-head p {
+  margin-top: var(--space-1);
+}
+
+.schedule-list {
+  display: grid;
+  overflow: hidden;
+}
+
+.schedule-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto auto;
+  grid-template-areas: 'time main next actions';
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+}
+
+.schedule-row + .schedule-row {
+  border-top: 1px solid var(--border);
+}
+
+.schedule-time {
+  grid-area: time;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.schedule-main {
+  grid-area: main;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.schedule-next {
+  grid-area: next;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.schedule-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.schedule-row.is-ended .schedule-time,
+.schedule-row.is-ended .row-title {
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .app-header {
+    padding-inline: var(--space-4);
+  }
+
+  .page {
+    padding-inline: var(--space-4);
+  }
+
+  .schedule-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'time actions'
+      'main main'
+      'next next';
+    padding-inline: var(--space-3);
+  }
+}

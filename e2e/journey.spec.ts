@@ -82,8 +82,24 @@ test.describe('The full journey', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Next: Meetings' }).click();
 
-    // 3. No meetings yet: nothing supplies them, so step 2 is empty.
-    await expect(page.locator('app-meetings-step')).toContainText('No meetings found this week.');
+    // 3. The schedule's meetings are ticked: untick one, and add a one-off.
+    const step2 = page.locator('app-meetings-step');
+    await step2
+      .getByRole('checkbox', { name: 'Went to Sprint planning, Tue 14:00–15:00' })
+      .uncheck();
+    await step2.getByRole('button', { name: 'Add meeting' }).click();
+    const meeting = page.getByRole('dialog', { name: 'Add meeting' });
+    await meeting.getByLabel('Title').fill('Security briefing');
+    await meeting.getByLabel('Ticket').fill('TRAIN-3');
+    await meeting.getByLabel('Date', { exact: true }).fill('2026-10-01');
+    await meeting.getByLabel('From').fill('15:00');
+    await meeting.getByLabel('To', { exact: true }).fill('15:30');
+    await meeting.getByRole('button', { name: 'Add meeting' }).click();
+    await expect(meeting).toHaveCount(0);
+    await expect(
+      preview.getByRole('button', { name: /^TRAIN-3 Security briefing, Thu 15:00/ }),
+    ).toBeVisible();
+    await expect(preview.getByRole('button', { name: /^OPS-12 Sprint planning/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Next: General work' }).click();
 
     // 4. Training by the form, another block by drawing.

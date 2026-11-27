@@ -15,6 +15,28 @@ export interface UserSettings {
   testerFieldName: string;
   /** The app's appearance; 'system' follows the operating system. */
   theme: 'system' | 'light' | 'dark';
+  /** Your recurring meetings (D28). One-off meetings live in a week's draft instead. */
+  meetings: ScheduledMeeting[];
+}
+
+/** How a scheduled meeting repeats (D30). */
+export type MeetingRepeat =
+  | { kind: 'none' } // on startsOn only; drafts only, never in settings
+  | { kind: 'daily' } // every working day (settings.workDays)
+  | { kind: 'weekly'; every: 1 | 2 | 4; days: number[] } // ISO weekdays, sorted, at least one
+  | { kind: 'monthly-nth'; nth: 1 | 2 | 3 | 4 | -1; weekday: number } // -1 = last; ISO weekday
+  | { kind: 'monthly-date'; day: number }; // 1–31
+
+/** A meeting you go to, with its ticket and how it repeats (D28, D29). */
+export interface ScheduledMeeting {
+  id: string; // crypto.randomUUID(), given by the page when the form adds one
+  title: string; // trimmed, 1–120 characters
+  issueKey: string; // key-shaped, upper case
+  start: string; // "HH:mm", a quarter hour
+  end: string; // "HH:mm", a quarter hour, after start
+  repeat: MeetingRepeat;
+  startsOn: string; // yyyy-mm-dd
+  endsOn: string; // yyyy-mm-dd, inclusive; '' for no end
 }
 
 export interface GithubCredentials {
@@ -120,14 +142,4 @@ export interface EngineInput {
   worklogs: JiraWorklog[];
   /** Weekdays marked as leave, 1 = Monday, as in `workDays`. */
   leaveDays?: number[];
-}
-
-/**
- * A meeting in the week, for step 2. Nothing supplies these yet: a schedule of your meetings will.
- */
-export interface CalendarEventInfo {
-  id: string;
-  subject: string;
-  start: Date;
-  end: Date;
 }

@@ -160,7 +160,8 @@
     padding-inline: var(--space-4);
   }
 
-  .copy-label {
+  .copy-label,
+  .header-label {
     display: none;
   }
 }

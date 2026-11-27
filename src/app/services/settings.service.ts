@@ -1,5 +1,11 @@
 import { Injectable, signal } from '@angular/core';
-import type { GithubCredentials, JiraCredentials, UserSettings } from '../models/domain';
+import type {
+  GithubCredentials,
+  JiraCredentials,
+  ScheduledMeeting,
+  UserSettings,
+} from '../models/domain';
+import { parseMeeting, validateMeeting } from './meeting-validation';
 
 const SETTINGS_KEY = 'jira-timesheets:settings';
 const CREDENTIALS_KEY = 'jira-timesheets:credentials';
@@ -16,6 +22,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   generalIssueKey: '',
   testerFieldName: 'Tester',
   theme: 'system',
+  meetings: [],
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -27,6 +34,7 @@ function defaultSettings(): UserSettings {
     ...DEFAULT_SETTINGS,
     workDays: [...DEFAULT_SETTINGS.workDays],
     githubOrgs: [],
+    meetings: [],
   };
 }
 
@@ -42,6 +50,21 @@ export class SettingsService {
   updateSettings(partial: Partial<UserSettings>): void {
     this.settings.update((current) => ({ ...current, ...partial }));
     this.persistSettings(this.settings());
+  }
+
+  /** Adds a recurring meeting, or replaces the one with its id, and saves it at once (D28). */
+  saveMeeting(meeting: ScheduledMeeting): void {
+    const meetings = this.settings().meetings;
+    const exists = meetings.some((m) => m.id === meeting.id);
+    this.updateSettings({
+      meetings: exists
+        ? meetings.map((m) => (m.id === meeting.id ? meeting : m))
+        : [...meetings, meeting],
+    });
+  }
+
+  deleteMeeting(id: string): void {
+    this.updateSettings({ meetings: this.settings().meetings.filter((m) => m.id !== id) });
   }
 
   setCredentials(credentials: JiraCredentials): void {
@@ -107,6 +130,18 @@ export class SettingsService {
     }
     if (raw['theme'] === 'system' || raw['theme'] === 'light' || raw['theme'] === 'dark') {
       settings.theme = raw['theme'];
+    }
+    // Recurring meetings only: one that doesn't repeat belongs to a week's draft (D28). The old
+    // `schedules` aren't converted (D27).
+    if (Array.isArray(raw['meetings'])) {
+      settings.meetings = raw['meetings']
+        .map(parseMeeting)
+        .filter(
+          (meeting): meeting is ScheduledMeeting =>
+            meeting !== null &&
+            meeting.repeat.kind !== 'none' &&
+            Object.keys(validateMeeting(meeting, 'schedule')).length === 0,
+        );
     }
     return settings;
   }

@@ -52,10 +52,13 @@
           }
           @case (2) {
             <app-meetings-step
-              [view]="store.meetingStep()"
-              [options]="store.meetingTicketOptions()"
+              [days]="store.meetingDays()"
+              [ticketErrors]="store.meetingTicketErrors()"
+              [loading]="store.loading()"
               (attendedChange)="onAttended($event)"
-              (ticketChange)="onMeetingTicket($event)"
+              (edit)="editMeeting($event)"
+              (add)="addMeeting()"
+              (openSchedule)="openSchedule()"
             />
           }
           @case (3) {
@@ -196,6 +199,49 @@
   <div dialog-footer class="dialog-footer">
     <button type="button" class="btn" (click)="discardOpen.set(false)">Cancel</button>
     <button type="button" class="btn btn-danger" (click)="discard()">Discard</button>
+  </div>
+</app-dialog>
+
+<app-dialog
+  [open]="meetingForm() !== null"
+  [heading]="meetingForm()?.meeting ? 'Edit meeting' : 'Add meeting'"
+  size="sm"
+  (closed)="closeMeetingForm()"
+>
+  @if (meetingForm(); as form) {
+    <app-meeting-form
+      dialog-body
+      place="step"
+      [meeting]="form.meeting"
+      [weekStart]="weekStart()"
+      [today]="form.today"
+      [workDays]="settings().workDays"
+      [tickets]="store.meetingFormTickets()"
+      (saved)="saveMeeting($event)"
+      (deleteRequested)="requestDeleteMeeting($event)"
+      (cancelled)="closeMeetingForm()"
+    />
+  }
+</app-dialog>
+
+<app-dialog
+  [open]="deletingMeeting() !== null"
+  [heading]="'Delete ' + (deletingMeeting()?.title ?? '') + '?'"
+  size="sm"
+  (closed)="deletingMeeting.set(null)"
+>
+  <div dialog-body class="dialog-body">
+    <div class="stack">
+      <p>
+        It won’t be added to any week again, including weeks you haven’t saved. Worklogs already in
+        Jira don’t change.
+      </p>
+      <p class="muted">To stop it from a date instead, set Ends on.</p>
+    </div>
+  </div>
+  <div dialog-footer class="dialog-footer">
+    <button type="button" class="btn" (click)="deletingMeeting.set(null)">Cancel</button>
+    <button type="button" class="btn btn-danger" (click)="confirmDeleteMeeting()">Delete</button>
   </div>
 </app-dialog>
 

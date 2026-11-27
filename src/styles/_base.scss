@@ -61,6 +61,13 @@ textarea {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.icon-sm {
+  width: 12px;
+  height: 12px;
+}
+a {
+  color: var(--accent);
+}
 
 @media (prefers-reduced-motion: reduce) {
   * {

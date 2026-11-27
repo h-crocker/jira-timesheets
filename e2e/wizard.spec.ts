@@ -111,21 +111,17 @@ test.describe('Wizard', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('step 2 has no meetings while nothing supplies them, and lets you carry on', async ({
-    page,
-  }) => {
+  test('step 2 ticks the meetings in your schedule, and lets you carry on', async ({ page }) => {
     await useMocks(page);
     await openWizard(page);
     await page.getByRole('button', { name: 'Next: Meetings' }).click();
     await expect(
       page.getByRole('heading', { name: 'Which meetings did you go to?' }),
     ).toBeVisible();
-    await expect(page.locator('app-meetings-step')).toContainText(
-      'No meetings found this week. Go on to the next step.',
-    );
-    await expect(page.locator('app-meetings-step .row')).toHaveCount(0);
-    await expect(page.locator('.wizard-preview .ev-meeting')).toHaveCount(0);
-    await expect(page.locator('.nav-hint')).toHaveCount(0);
+    // The seeded stand-up is every working day.
+    const standups = page.getByRole('checkbox', { name: /^Went to Daily stand-up, / });
+    await expect(standups).toHaveCount(5);
+    await expect(page.locator('.wizard-preview .ev-meeting').first()).toBeVisible();
     await checkScreen(page);
 
     await page.getByRole('button', { name: 'Next: General work' }).click();

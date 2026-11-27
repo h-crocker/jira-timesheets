@@ -3,7 +3,8 @@ import {
   minutesOf,
   weekdayName,
 } from '../components/week-calendar/calendar-geometry';
-import type { CalendarEventInfo, UserSettings } from '../models/domain';
+import type { ScheduledMeeting, UserSettings } from '../models/domain';
+import { occurrences, repeatSummary } from '../services/meeting-schedule';
 import {
   BLOCK_SECONDS,
   type Interval,
@@ -13,7 +14,6 @@ import {
   isoWeekday,
   lunchBreak,
   overlaps,
-  startOfDay,
   weekKey,
 } from '../services/schedule-time';
 import type { WizardDraft } from './wizard-draft';
@@ -25,51 +25,41 @@ const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-export type MeetingAnswer = WizardDraft['meetings'][string];
+/** The prefix of meeting items' ids: `meeting:<occurrenceId>:<n>`. */
+export const MEETING_ITEM = 'meeting:';
 
 type MeetingSettings = Pick<
   UserSettings,
   'startTime' | 'hoursPerDay' | 'lunchMinutes' | 'workDays'
 >;
 
-/** One meeting in step 2, with your answers (or their defaults). */
-export interface MeetingRow {
-  /** The meeting's id from its source. */
+type MeetingDraft = Pick<WizardDraft, 'untickedMeetings' | 'oneOffMeetings' | 'overrides'>;
+
+/** A meeting on one day, as the preview's blocks are made from it. */
+export interface MeetingBlockInput {
+  /** The occurrence id, `<meetingId>:<yyyy-mm-dd>`. */
   id: string;
-  subject: string;
-  /** yyyy-mm-dd of the start. */
-  date: string;
-  /** "Thu" */
-  day: string;
-  /** Rounded to the quarter hour, at least 15 minutes long (D14). */
+  title: string;
+  issueKey: string;
   start: Date;
   end: Date;
-  /** "14:00–15:00" */
-  time: string;
-  /** "during lunch", "outside your working hours". */
-  notes: string[];
   attended: boolean;
-  issueKey: string;
 }
 
-export interface MeetingDay {
-  date: string;
-  /** "Wednesday 4" */
-  heading: string;
-  /** "2 meetings" */
-  count: string;
-  rows: MeetingRow[];
-}
-
-export interface MeetingRows {
-  days: MeetingDay[];
+/** One occurrence in the week, with whether you went (D31). */
+export interface WeekMeeting extends MeetingBlockInput {
+  meetingId: string;
+  /** False for a one-off, which lives in the draft (D28). */
+  recurring: boolean;
+  /** The short repeat summary (D33). */
+  summary: string;
 }
 
 /** A piece of an attended meeting, in time nothing earlier holds. */
 export interface MeetingBlock {
-  /** `meeting:<eventId>:<n>`, numbered from 0 in time order. */
+  /** `meeting:<occurrenceId>:<n>`, numbered from 0 in time order. */
   id: string;
-  eventId: string;
+  occurrenceId: string;
   issueKey: string;
   /** The meeting's title (D24). */
   comment: string;
@@ -80,37 +70,44 @@ export interface MeetingBlock {
 
 export interface MeetingBlocks {
   blocks: MeetingBlock[];
-  /** Attended meetings with nothing left once earlier time is taken out. */
+  /** Attended occurrences with nothing left once earlier time is taken out. */
   alreadyLogged: ReadonlySet<string>;
+}
+
+/** One row of step 2 (D31). */
+export interface MeetingDayRow {
+  occurrenceId: string;
+  meetingId: string;
+  recurring: boolean;
+  title: string;
+  issueKey: string;
+  /** The meeting's time, or the moved one when you moved it this week. */
+  start: Date;
+  end: Date;
+  /** The short repeat summary (D33). */
+  summary: string;
+  attended: boolean;
+  /** Worklogs or leave already cover it: shown unticked and disabled. */
+  alreadyLogged: boolean;
+  /** "moved this week", "during lunch", "outside your working hours". */
+  notes: string[];
+  /** "09:30–09:45" */
+  time: string;
+  /** The checkbox's name: "Went to Daily stand-up, Mon 09:30–09:45". */
+  label: string;
+}
+
+export interface MeetingDay {
+  date: string;
+  /** "Wednesday 4" */
+  heading: string;
+  /** "2 meetings" */
+  count: string;
+  rows: MeetingDayRow[];
 }
 
 /** Whether a ticket can be used: Jira knows it, it says it doesn't, or it hasn't answered yet. */
 export type TicketState = 'empty' | 'valid' | 'unknown' | 'checking';
-
-export interface MeetingStepRow extends MeetingRow {
-  /** The checkbox: attended, unless already logged. */
-  ticked: boolean;
-  alreadyLogged: boolean;
-  /** After the time: "during lunch", "Already logged". */
-  meta: string;
-  error: string | null;
-}
-
-export interface MeetingStepDay extends Omit<MeetingDay, 'rows'> {
-  rows: MeetingStepRow[];
-}
-
-/** What step 2 shows. */
-export interface MeetingStepView {
-  days: MeetingStepDay[];
-  /** Ticked meetings still needing a valid ticket. */
-  missing: number;
-}
-
-/** The nearest quarter hour; an exact half rounds up. */
-export function roundToQuarter(date: Date): Date {
-  return new Date(Math.round(date.getTime() / QUARTER_MS) * QUARTER_MS);
-}
 
 function ceilToQuarter(date: Date): Date {
   return new Date(Math.ceil(date.getTime() / QUARTER_MS) * QUARTER_MS);
@@ -122,6 +119,21 @@ function floorToQuarter(date: Date): Date {
 
 function formatRange(start: Date, end: Date): string {
   return `${formatTimeOfDay(minutesOf(start))}–${formatTimeOfDay(minutesOf(end))}`;
+}
+
+/**
+ * Meetings in the order they claim time (D16): the earlier start first; at the same start, the
+ * longer one, then the title that sorts first.
+ */
+export function byMeetingOrder(
+  a: { start: Date; end: Date; title: string },
+  b: { start: Date; end: Date; title: string },
+): number {
+  return (
+    a.start.getTime() - b.start.getTime() ||
+    b.end.getTime() - a.end.getTime() ||
+    a.title.localeCompare(b.title, 'en')
+  );
 }
 
 function notesFor(interval: Interval, weekStart: Date, settings: MeetingSettings): string[] {
@@ -137,76 +149,45 @@ function notesFor(interval: Interval, weekStart: Date, settings: MeetingSettings
   return notes;
 }
 
-function toRow(
-  event: CalendarEventInfo,
-  answer: MeetingAnswer | undefined,
-  settings: MeetingSettings,
+/**
+ * The week's occurrences of your recurring meetings and of its one-off meetings (D31), in the
+ * order of D16, each ticked unless you unticked it this week.
+ */
+export function weekMeetings(
+  meetings: ScheduledMeeting[],
+  draft: Pick<WizardDraft, 'untickedMeetings' | 'oneOffMeetings'>,
+  settings: Pick<UserSettings, 'workDays'>,
   weekStart: Date,
-): MeetingRow {
-  const start = roundToQuarter(event.start);
-  let end = roundToQuarter(event.end);
-  if (end.getTime() - start.getTime() < QUARTER_MS) end = new Date(start.getTime() + QUARTER_MS);
-  return {
-    id: event.id,
-    subject: event.subject,
-    date: weekKey(startOfDay(start)),
-    day: weekdayName(start),
-    start,
-    end,
-    time: formatRange(start, end),
-    notes: notesFor({ start, end }, weekStart, settings),
-    // Ticked until you say otherwise: a meeting is only listed because you go to it.
-    attended: answer?.attended ?? true,
-    issueKey: answer?.issueKey ?? '',
-  };
-}
-
-const byStart = (a: MeetingRow, b: MeetingRow) =>
-  a.start.getTime() - b.start.getTime() || a.end.getTime() - b.end.getTime();
-
-/** Step 2's meetings in the week, by day (D16), each with your answers from the draft. */
-export function buildMeetingRows(
-  events: CalendarEventInfo[],
-  draftMeetings: WizardDraft['meetings'],
-  settings: MeetingSettings,
-  weekStart: Date,
-): MeetingRows {
-  const weekEnd = addDays(weekStart, 7);
-  const inWeek = events.filter((event) => event.start >= weekStart && event.start < weekEnd);
-  const rows = inWeek
-    .map((event) => toRow(event, draftMeetings[event.id], settings, weekStart))
-    .sort(byStart);
-
-  const days: MeetingDay[] = [];
-  for (const row of rows) {
-    let day = days.find((d) => d.date === row.date);
-    if (day === undefined) {
-      day = {
-        date: row.date,
-        heading: `${DAY_NAMES[isoWeekday(row.start) - 1]} ${row.start.getDate()}`,
-        count: '',
-        rows: [],
-      };
-      days.push(day);
-    }
-    day.rows.push(row);
-  }
-  for (const day of days) {
-    day.count = `${day.rows.length} ${day.rows.length === 1 ? 'meeting' : 'meetings'}`;
-  }
-  return { days };
+): WeekMeeting[] {
+  const unticked = new Set(draft.untickedMeetings);
+  const of = (meeting: ScheduledMeeting, recurring: boolean): WeekMeeting[] =>
+    occurrences(meeting, weekStart, settings).map((o) => ({
+      id: o.id,
+      meetingId: o.meetingId,
+      recurring,
+      title: o.title,
+      issueKey: o.issueKey,
+      start: o.start,
+      end: o.end,
+      summary: repeatSummary(meeting, 'short', weekStart),
+      attended: !unticked.has(o.id),
+    }));
+  return [
+    ...meetings.filter((m) => m.repeat.kind !== 'none').flatMap((m) => of(m, true)),
+    ...draft.oneOffMeetings.flatMap((m) => of(m, false)),
+  ].sort(byMeetingOrder);
 }
 
 /**
- * The attended meetings as blocks (D13, D16), earliest first: each goes around `taken` (existing
- * worklogs and leave) and the meetings before it, keeping the pieces on the quarter-hour grid
- * (D14) of 15 minutes or more.
+ * The attended meetings as blocks (D13, D16), in the order of D16: each goes around `taken`
+ * (existing worklogs and leave) and the meetings before it, keeping the pieces on the
+ * quarter-hour grid (D14) of 15 minutes or more.
  */
-export function buildMeetingBlocks(rows: MeetingRow[], taken: Interval[]): MeetingBlocks {
+export function buildMeetingBlocks(rows: MeetingBlockInput[], taken: Interval[]): MeetingBlocks {
   const held = [...taken];
   const blocks: MeetingBlock[] = [];
   const alreadyLogged = new Set<string>();
-  for (const row of rows.filter((r) => r.attended).sort(byStart)) {
+  for (const row of rows.filter((r) => r.attended).sort(byMeetingOrder)) {
     const pieces = freeGaps(row, held)
       .map((gap) => ({ start: ceilToQuarter(gap.start), end: floorToQuarter(gap.end) }))
       .filter((piece) => piece.end.getTime() - piece.start.getTime() >= QUARTER_MS);
@@ -216,10 +197,10 @@ export function buildMeetingBlocks(rows: MeetingRow[], taken: Interval[]): Meeti
     }
     pieces.forEach((piece, n) =>
       blocks.push({
-        id: `meeting:${row.id}:${n}`,
-        eventId: row.id,
+        id: `${MEETING_ITEM}${row.id}:${n}`,
+        occurrenceId: row.id,
         issueKey: row.issueKey,
-        comment: row.subject,
+        comment: row.title,
         start: piece.start,
         end: piece.end,
         kind: 'meeting',
@@ -228,6 +209,81 @@ export function buildMeetingBlocks(rows: MeetingRow[], taken: Interval[]): Meeti
     held.push(...pieces);
   }
   return { blocks, alreadyLogged };
+}
+
+/** The time a row shows: the meeting's own, or where you moved its pieces this week. */
+function shownTime(
+  meeting: WeekMeeting,
+  blocks: MeetingBlock[],
+  overrides: MeetingDraft['overrides'],
+): Interval & { moved: boolean } {
+  const pieces = blocks.filter((block) => block.occurrenceId === meeting.id);
+  const moved = pieces.filter((piece) => typeof overrides[piece.id] === 'object');
+  if (moved.length === 0) return { start: meeting.start, end: meeting.end, moved: false };
+  const times = pieces.map((piece) => {
+    const override = overrides[piece.id];
+    return typeof override === 'object'
+      ? { start: new Date(override.start), end: new Date(override.end) }
+      : piece;
+  });
+  return {
+    start: new Date(Math.min(...times.map((t) => t.start.getTime()))),
+    end: new Date(Math.max(...times.map((t) => t.end.getTime()))),
+    moved: true,
+  };
+}
+
+/**
+ * Step 2 (D31): the week's meetings grouped by day in start order (ties as D16), each with
+ * whether you went, whether worklogs or leave in `taken` already cover it, the time you moved it
+ * to this week, and notes.
+ */
+export function buildMeetingDays(
+  meetings: ScheduledMeeting[],
+  draft: MeetingDraft,
+  settings: MeetingSettings,
+  weekStart: Date,
+  taken: Interval[],
+): MeetingDay[] {
+  const week = weekMeetings(meetings, draft, settings, weekStart);
+  const { blocks, alreadyLogged } = buildMeetingBlocks(week, taken);
+  const rows = week
+    .map((meeting): MeetingDayRow => {
+      const time = shownTime(meeting, blocks, draft.overrides);
+      const range = formatRange(time.start, time.end);
+      return {
+        occurrenceId: meeting.id,
+        meetingId: meeting.meetingId,
+        recurring: meeting.recurring,
+        title: meeting.title,
+        issueKey: meeting.issueKey,
+        start: time.start,
+        end: time.end,
+        summary: meeting.summary,
+        attended: meeting.attended,
+        alreadyLogged: alreadyLogged.has(meeting.id),
+        notes: [...(time.moved ? ['moved this week'] : []), ...notesFor(time, weekStart, settings)],
+        time: range,
+        label: `Went to ${meeting.title}, ${weekdayName(time.start)} ${range}`,
+      };
+    })
+    .sort(byMeetingOrder);
+
+  const days: MeetingDay[] = [];
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(weekStart, i);
+    const dayRows = rows.filter(
+      (row) => row.start >= date && row.start < addDays(weekStart, i + 1),
+    );
+    if (dayRows.length === 0) continue;
+    days.push({
+      date: weekKey(date),
+      heading: `${DAY_NAMES[i]} ${date.getDate()}`,
+      count: `${dayRows.length} ${dayRows.length === 1 ? 'meeting' : 'meetings'}`,
+      rows: dayRows,
+    });
+  }
+  return days;
 }
 
 /**
@@ -252,36 +308,8 @@ export function looksLikeIssueKey(key: string): boolean {
   return ISSUE_KEY.test(key);
 }
 
-const ERRORS: Record<TicketState, string | null> = {
-  empty: 'Choose a ticket, or untick the meeting.',
-  unknown: 'No such ticket in Jira',
-  checking: null,
-  valid: null,
-};
-
-/** Step 2 as shown: meetings already logged unticked, ticket errors, and how many still need one. */
-export function meetingStep(
-  rows: MeetingRows,
-  alreadyLogged: ReadonlySet<string>,
-  stateOf: (key: string) => TicketState,
-): MeetingStepView {
-  let missing = 0;
-  const days = rows.days.map((day) => ({
-    ...day,
-    rows: day.rows.map((row): MeetingStepRow => {
-      const logged = alreadyLogged.has(row.id);
-      const ticked = row.attended && !logged;
-      const state = ticked ? stateOf(row.issueKey) : 'valid';
-      if (state !== 'valid') missing++;
-      const meta = [...row.notes, ...(logged ? ['Already logged'] : [])].join(' · ');
-      return { ...row, ticked, alreadyLogged: logged, meta, error: ERRORS[state] };
-    }),
-  }));
-  return { days, missing };
-}
-
 /**
- * The tickets offered for meetings: those with evidence this week, then those of the week's
+ * The tickets offered for general work: those with evidence this week, then those of the week's
  * existing worklogs, each once.
  */
 export function meetingTicketOptions(
@@ -295,5 +323,22 @@ export function meetingTicketOptions(
     ...evidence.filter((e) => e.at >= weekStart && e.at < weekEnd).map((e) => e.issueKey),
     ...worklogKeys,
   ].filter((key) => key !== '');
+  return [...new Set(keys)].map((key) => ({ key, summary: summaries.get(key) ?? '' }));
+}
+
+/**
+ * The tickets the meeting form offers (21.5): those of your scheduled meetings, the general work
+ * ticket and, in step 2, those of the week's existing worklogs; each once, with its summary
+ * where known.
+ */
+export function meetingFormTickets(
+  meetings: ScheduledMeeting[],
+  generalIssueKey: string,
+  worklogKeys: string[],
+  summaries: ReadonlyMap<string, string | null>,
+): { key: string; summary: string }[] {
+  const keys = [...meetings.map((m) => m.issueKey), generalIssueKey, ...worklogKeys].filter(
+    (key) => key !== '',
+  );
   return [...new Set(keys)].map((key) => ({ key, summary: summaries.get(key) ?? '' }));
 }

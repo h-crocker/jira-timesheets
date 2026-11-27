@@ -213,6 +213,10 @@ const ISSUE_SUMMARIES: Record<string, string> = {
   'GWP-2070': 'Rate limiting for the public API',
   'GWP-2080': 'Login fails for SSO users',
   'HR-1': 'Annual leave',
+  // The tickets of the end-to-end tests' scheduled meetings.
+  'OPS-12': 'Team ceremonies',
+  'OPS-20': 'Architecture',
+  'TRAIN-3': 'Training',
 };
 
 let worklogIdCounter = 10001;

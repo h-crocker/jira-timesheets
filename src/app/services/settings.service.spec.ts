@@ -1,3 +1,4 @@
+import type { ScheduledMeeting } from '../models/domain';
 import { SettingsService } from './settings.service';
 
 const SETTINGS_KEY = 'jira-timesheets:settings';
@@ -13,6 +14,18 @@ const DEFAULTS = {
   generalIssueKey: '',
   testerFieldName: 'Tester',
   theme: 'system',
+  meetings: [],
+};
+
+const STANDUP: ScheduledMeeting = {
+  id: 'standup',
+  title: 'Daily stand-up',
+  issueKey: 'OPS-12',
+  start: '09:30',
+  end: '09:45',
+  repeat: { kind: 'daily' },
+  startsOn: '2026-01-05',
+  endsOn: '',
 };
 
 describe('SettingsService', () => {
@@ -256,6 +269,47 @@ describe('SettingsService', () => {
       leaveIssueKey: 'HR-1',
       githubOrgs: ['acme'],
       generalIssueKey: 'GEN-1',
+    });
+  });
+
+  describe('meetings', () => {
+    it('loads old settings with no meetings, or meetings that are not a list, as none', () => {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ startTime: '08:30' }));
+      expect(new SettingsService().settings().meetings).toEqual([]);
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ meetings: { id: 'x' } }));
+      expect(new SettingsService().settings().meetings).toEqual([]);
+    });
+
+    it("drops meetings that aren't valid, or don't repeat", () => {
+      localStorage.setItem(
+        SETTINGS_KEY,
+        JSON.stringify({
+          meetings: [
+            STANDUP,
+            { ...STANDUP, id: 'untitled', title: ' ' },
+            { ...STANDUP, id: 'backwards', start: '10:00', end: '09:00' },
+            { ...STANDUP, id: 'once', repeat: { kind: 'none' } },
+            { ...STANDUP, id: 'broken', repeat: { kind: 'weekly', every: 3, days: [1] } },
+            'not a meeting',
+          ],
+        }),
+      );
+      expect(new SettingsService().settings().meetings).toEqual([STANDUP]);
+    });
+
+    it('adds and replaces a meeting by id, and deletes one, saving each at once', () => {
+      const service = new SettingsService();
+      service.saveMeeting(STANDUP);
+      service.saveMeeting({ ...STANDUP, id: 'retro', title: 'Team retro' });
+      service.saveMeeting({ ...STANDUP, start: '09:00', end: '09:15' });
+      expect(service.settings().meetings.map((m) => [m.id, m.start])).toEqual([
+        ['standup', '09:00'],
+        ['retro', '09:30'],
+      ]);
+      expect(new SettingsService().settings().meetings).toEqual(service.settings().meetings);
+
+      service.deleteMeeting('standup');
+      expect(new SettingsService().settings().meetings.map((m) => m.id)).toEqual(['retro']);
     });
   });
 });

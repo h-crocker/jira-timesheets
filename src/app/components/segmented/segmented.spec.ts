@@ -15,6 +15,7 @@ describe('Segmented', () => {
         [options]="options"
         [value]="value"
         [multiple]="multiple"
+        [compact]="compact"
         [label]="label"
         (valueChange)="onChange($event)"
       />
@@ -25,6 +26,7 @@ describe('Segmented', () => {
     options: SegmentedOption[] = OPTIONS;
     value: string | string[] = '1';
     multiple = false;
+    compact = false;
     label = 'Working days';
     changed: string | string[] | null = null;
 
@@ -102,5 +104,15 @@ describe('Segmented', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.changed).toEqual(['2', '3']);
     }
+  });
+
+  it('is compact only when asked', () => {
+    const group = (fixture: { nativeElement: HTMLElement }) =>
+      fixture.nativeElement.querySelector('.segmented') as HTMLElement;
+    expect(group(createHost()).classList.contains('segmented-compact')).toBe(false);
+    const compact = TestBed.createComponent(Host);
+    compact.componentInstance.compact = true;
+    compact.detectChanges();
+    expect(group(compact).classList.contains('segmented-compact')).toBe(true);
   });
 });

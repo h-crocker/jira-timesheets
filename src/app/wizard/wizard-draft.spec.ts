@@ -38,7 +38,7 @@ describe('wizard draft', () => {
   it('gives a fresh draft for another version', () => {
     localStorage.setItem(
       draftStorageKey(WEEK),
-      JSON.stringify({ ...freshDraft(WEEK), version: 3, step: 3 }),
+      JSON.stringify({ ...freshDraft(WEEK), version: 4, step: 3 }),
     );
     expect(loadDraft(WEEK)).toEqual(freshDraft(WEEK));
   });
@@ -69,8 +69,46 @@ describe('wizard draft', () => {
     expect(storedDraft(WEEK)).toBeNull();
   });
 
-  it('is version 2', () => {
-    expect(freshDraft(WEEK).version).toBe(2);
+  it('gives a fresh version 3 draft for a version 2 one', () => {
+    const { untickedMeetings: _unticked, oneOffMeetings: _oneOffs, ...rest } = freshDraft(WEEK);
+    localStorage.setItem(
+      draftStorageKey(WEEK),
+      JSON.stringify({
+        ...rest,
+        version: 2,
+        step: 3,
+        meetings: { 'event-1': { attended: true, issueKey: 'WEB-142' } },
+      }),
+    );
+    expect(loadDraft(WEEK)).toEqual(freshDraft(WEEK));
+    expect(storedDraft(WEEK)).toBeNull();
+  });
+
+  it('is version 3, with no unticked or one-off meetings', () => {
+    expect(freshDraft(WEEK).version).toBe(3);
+    expect(freshDraft(WEEK).untickedMeetings).toEqual([]);
+    expect(freshDraft(WEEK).oneOffMeetings).toEqual([]);
+  });
+
+  it('keeps one-off meetings and unticked occurrences', () => {
+    const draft = {
+      ...freshDraft(WEEK),
+      untickedMeetings: ['standup:2026-11-03'],
+      oneOffMeetings: [
+        {
+          id: 'once',
+          title: 'Design review',
+          issueKey: 'WEB-151',
+          start: '11:00',
+          end: '11:30',
+          repeat: { kind: 'none' as const },
+          startsOn: '2026-11-05',
+          endsOn: '',
+        },
+      ],
+    };
+    saveDraft(draft);
+    expect(loadDraft(WEEK)).toEqual(draft);
   });
 
   it('gives a fresh draft when saved is not a list', () => {

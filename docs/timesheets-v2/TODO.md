@@ -196,14 +196,14 @@ Note: Full journey, robustness and every-screen checks added; no app changes nee
 
 Note: Graph, MSAL, the Graph mock, Teams bursts, out-of-office suggestions and meeting mappings removed; draft version 2; the last meeting-model clean-up of 20.4 is done in phase 21 with the schedule.
 
-## Phase 21: Scheduled meetings · status: todo
+## Phase 21: Scheduled meetings · status: done
 
-- [ ] 21.1 Model and settings
-- [ ] 21.2 Pure helpers
-- [ ] 21.3 Draft
-- [ ] 21.4 Step 2
-- [ ] 21.5 The meeting form
-- [ ] 21.6 Schedule page
-- [ ] 21.7 End-to-end
+- [x] 21.1 Model and settings
+- [x] 21.2 Pure helpers
+- [x] 21.3 Draft
+- [x] 21.4 Step 2
+- [x] 21.5 The meeting form
+- [x] 21.6 Schedule page
+- [x] 21.7 End-to-end
 
-Note:
+Note: Recurring meetings (daily, weekly, every 2 or 4 weeks, monthly by nth weekday or date) on a Schedule page and in step 2, all ticked; a series can't be turned into a one-off.

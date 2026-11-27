@@ -1,52 +1,69 @@
-<div class="stack">
+<div class="stack" [attr.aria-busy]="loading()">
   <div class="wizard-panel-head">
     <h2>Which meetings did you go to?</h2>
-    <p>From your schedule.</p>
+    <p>From your schedule. Untick any you missed; that changes this week only.</p>
   </div>
 
-  @if (empty()) {
-    <p class="muted">No meetings found this week. Go on to the next step.</p>
-  }
-
-  @for (day of view().days; track day.date) {
+  @for (day of shown(); track day.date) {
     <div class="group-title">
       {{ day.heading }}<span>{{ day.count }}</span>
     </div>
-    <div class="stack">
-      @for (row of day.rows; track row.id) {
-        <div class="row" [class.is-off]="!row.ticked">
-          <div class="row-main">
-            <label class="check"
-              ><input
-                type="checkbox"
-                [checked]="row.ticked"
-                [disabled]="row.alreadyLogged"
-                [attr.aria-label]="'Attended ' + row.subject"
-                (change)="onAttended(row.id, $event)"
-            /></label>
-            <div class="row-text">
-              <span class="row-title">{{ row.subject }}</span
-              ><span class="row-meta"
-                ><span class="row-time">{{ row.time }}</span
-                >{{ row.meta }}</span
+    <div class="meeting-list">
+      @for (row of day.rows; track row.occurrenceId) {
+        <div class="meeting-item" [class.is-off]="!row.ticked">
+          <label class="check"
+            ><input
+              type="checkbox"
+              [checked]="row.ticked"
+              [disabled]="row.alreadyLogged"
+              [attr.aria-label]="row.label"
+              (change)="onAttended(row.occurrenceId, $event)"
+          /></label>
+          <div class="row-text">
+            <span class="row-title"
+              >{{ row.title }}
+              @if (row.alreadyLogged) {
+                <span class="badge">Already logged</span>
+              }</span
+            ><span class="row-meta"
+              ><span class="row-time">{{ row.time }}</span
+              ><span class="key">{{ row.issueKey }}</span
+              ><span
+                ><svg class="icon icon-sm" aria-hidden="true"><use href="#i-repeat"></use></svg>
+                {{ row.summary }}</span
               >
-            </div>
+              @for (note of row.notes; track note) {
+                <span>{{ note }}</span>
+              }
+            </span>
+            @if (row.error; as error) {
+              <span class="field-error">{{ error }}</span>
+            }
           </div>
-          @if (row.ticked) {
-            <div class="row-controls">
-              <app-ticket-input
-                size="sm"
-                [value]="row.issueKey"
-                [label]="'Ticket for ' + row.subject"
-                [labelHidden]="true"
-                [options]="options()"
-                [error]="row.error"
-                (valueChange)="ticketChange.emit({ id: row.id, issueKey: $event })"
-              />
-            </div>
-          }
+          <div class="meeting-actions">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [attr.aria-label]="'Edit ' + row.title"
+              (click)="edit.emit(row.meetingId)"
+            >
+              Edit
+            </button>
+          </div>
         </div>
       }
     </div>
+  } @empty {
+    <p class="muted">No meetings in your schedule this week.</p>
   }
+
+  <div class="meeting-foot">
+    <button type="button" class="btn btn-sm" (click)="add.emit()">
+      <app-icon name="plus" />Add meeting
+    </button>
+    <span class="field-hint"
+      >Recurring meetings are kept in your
+      <a href="/schedule" (click)="onSchedule($event)">Schedule</a>.</span
+    >
+  </div>
 </div>
